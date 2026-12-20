@@ -1,0 +1,164 @@
+package com.painkke.rodae
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val Navy = Color(0xFF1B2238)
+val Orange = Color(0xFFF2722B)
+val DarkOrange = Color(0xFFC9521A)
+val Yellow = Color(0xFFFFC94A)
+val Green = Color(0xFF2E9E6A)
+val Cream = Color(0xFFFFF4DC)
+val Slate = Color(0xFF4A5468)
+val Gold = Color(0xFFB8871A)
+
+val PixelFont = FontFamily(Font(R.font.pixelify_sans))
+fun pixel(size: Int, color: Color = Navy) = TextStyle(fontFamily = PixelFont, fontSize = size.sp, color = color)
+fun body(size: Int = 15, color: Color = Navy) = TextStyle(fontSize = size.sp, color = color)
+
+private val PALETTE = mapOf(
+    'k' to Navy, 'o' to Orange, 'O' to DarkOrange, 'y' to Yellow,
+    'g' to Color(0xFF8A93A6), 'G' to Color(0xFF4A5468), 'w' to Cream,
+)
+
+val MOTO = listOf(
+    "..............kkk.......",
+    ".............kGGk.......",
+    "..............kk........",
+    "........kkkkkkokk.......",
+    ".......koooooooOoky.....",
+    "..kkkkkoooooooooOkk.....",
+    ".kGGGGkkOOOOOOOkkGk.....",
+    "..kkkkk.kkGGGkk.kk......",
+    "...kkkk...kGk...kkkk....",
+    "..kgggk...kkk..kgggk....",
+    ".kg.k.gk......kg.k.gk...",
+    ".kgkGkgk......kgkGkgk...",
+    ".kg.k.gk......kg.k.gk...",
+    "..kgggk........kgggk....",
+    "...kkk..........kkk.....",
+)
+
+val ICON_HOME = listOf("....k....", "...kkk...", "..kk.kk..", ".kk...kk.", "kkkkkkkkk", ".k.....k.", ".k.kkk.k.", ".k.k.k.k.", ".kkkkkkk.")
+val ICON_MOTO = listOf(".....kk..", "......k..", "..kkkkk..", ".kkkkkkk.", "kk.....kk", "k.k...k.k", "k.k...k.k", ".k.....k.", ".........")
+val ICON_FUEL = listOf("kkkkk....", "k...k.k..", "k...k..k.", "kkkkk..k.", "kkkkkk.k.", "kkkkk.kk.", "kkkkk.k..", "kkkkk....", "kkkkkk...")
+val ICON_DROP = listOf("....k....", "...kkk...", "...kkk...", "..kkkkk..", ".kkkkkkk.", ".kkkkkkk.", ".kkkkkkk.", "..kkkkk..", "...kkk...")
+
+/** Desenha um sprite a partir de linhas de texto: cada letra é um pixel colorido. */
+@Composable
+fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null) {
+    val w = rows.maxOf { it.length }
+    val h = rows.size
+    Canvas(Modifier.size(pixelSize * w, pixelSize * h)) {
+        val p = pixelSize.toPx()
+        rows.forEachIndexed { y, row ->
+            row.forEachIndexed { x, c ->
+                if (c != '.') {
+                    val color = tint ?: PALETTE[c] ?: Navy
+                    drawRect(color, Offset(x * p, y * p), Size(p + 0.5f, p + 0.5f))
+                }
+            }
+        }
+    }
+}
+
+/** Cartão com borda grossa e sombra deslocada, estilo pixel. */
+@Composable
+fun PixelCard(
+    modifier: Modifier = Modifier,
+    bg: Color = Color.White,
+    shadow: Color = Navy,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .padding(end = 4.dp, bottom = 4.dp)
+            .drawBehind {
+                val o = 4.dp.toPx()
+                drawRect(shadow, Offset(o, o), size)
+            }
+            .background(bg)
+            .border(3.dp, Navy)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun PixelButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    bg: Color = Orange,
+    icon: List<String>? = null,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .padding(end = 4.dp, bottom = 4.dp)
+            .drawBehind {
+                val o = 4.dp.toPx()
+                drawRect(Navy, Offset(o, o), size)
+            }
+            .background(bg)
+            .border(3.dp, Navy)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (icon != null) PixelSprite(icon, 2.dp, Navy)
+            Text(text, style = pixel(18))
+        }
+    }
+}
+
+/** Barra de progresso quadrada. fraction de 0 a 1. */
+@Composable
+fun PixelBar(fraction: Float, color: Color) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(16.dp)
+            .border(2.dp, Navy)
+            .background(Cream)
+            .padding(2.dp)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(color)
+        )
+    }
+}
