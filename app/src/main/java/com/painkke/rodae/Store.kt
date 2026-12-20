@@ -13,14 +13,22 @@ data class Moto(
     val kmUltimaTroca: Int = 0,
 )
 
+/**
+ * Um abastecimento.
+ * odometro: km do painel na hora (0 nos registros antigos da v0.1).
+ * km: km rodados informados à mão (só nos registros antigos).
+ * cheio: se completou o tanque. Só entre dois tanques cheios o consumo é exato.
+ */
 data class Abastecimento(
     val data: Long,
     val km: Double,
     val litros: Double,
     val preco: Double,
+    val odometro: Double = 0.0,
+    val cheio: Boolean = true,
+    val valorPago: Double = 0.0,
 ) {
-    val consumo: Double get() = if (litros > 0) km / litros else 0.0
-    val total: Double get() = litros * preco
+    val total: Double get() = if (valorPago > 0) valorPago else litros * preco
 }
 
 /** Salva tudo no próprio celular (SharedPreferences + JSON). Sem internet, sem servidor. */
@@ -61,7 +69,15 @@ class Store(context: Context) {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                Abastecimento(o.getLong("data"), o.getDouble("km"), o.getDouble("litros"), o.getDouble("preco"))
+                Abastecimento(
+                    data = o.getLong("data"),
+                    km = o.optDouble("km", 0.0),
+                    litros = o.getDouble("litros"),
+                    preco = o.optDouble("preco", 0.0),
+                    odometro = o.optDouble("odometro", 0.0),
+                    cheio = o.optBoolean("cheio", true),
+                    valorPago = o.optDouble("valorPago", 0.0),
+                )
             }
         } catch (e: Exception) {
             emptyList()
@@ -71,18 +87,55 @@ class Store(context: Context) {
     fun saveAbastecimentos(list: List<Abastecimento>) {
         val arr = JSONArray()
         list.forEach {
-            arr.put(JSONObject().put("data", it.data).put("km", it.km).put("litros", it.litros).put("preco", it.preco))
+            arr.put(
+                JSONObject().put("data", it.data).put("km", it.km).put("litros", it.litros).put("preco", it.preco)
+                    .put("odometro", it.odometro).put("cheio", it.cheio).put("valorPago", it.valorPago)
+            )
         }
         prefs.edit().putString("abastecimentos", arr.toString()).apply()
     }
 }
 
-/** Consumo médio dos últimos 5 abastecimentos; sem registros, usa o consumo informado na moto. */
+/** Um trecho entre dois tanques cheios: km rodados e litros gastos nele. */
+data class Trecho(val km: Double, val litros: Double, val fimData: Long) {
+    val consumo: Double get() = km / litros
+}
+
+/**
+ * Trechos de consumo exato. Do tanque cheio A ao tanque cheio B, os litros gastos são
+ * a soma de tudo que foi colocado depois de A até B (abastecimentos parciais inclusive).
+ */
+fun trechos(lista: List<Abastecimento>): List<Trecho> {
+    val out = mutableListOf<Trecho>()
+    // Registros antigos (v0.1): km rodados digitados direto.
+    lista.filter { it.odometro <= 0 && it.km > 0 && it.litros > 0 }
+        .forEach { out += Trecho(it.km, it.litros, it.data) }
+    val comOdo = lista.filter { it.odometro > 0 }.sortedBy { it.odometro }
+    var inicio: Abastecimento? = null
+    var litrosDesde = 0.0
+    for (a in comOdo) {
+        if (inicio != null) litrosDesde += a.litros
+        if (a.cheio) {
+            if (inicio != null && litrosDesde > 0 && a.odometro > inicio.odometro) {
+                out += Trecho(a.odometro - inicio.odometro, litrosDesde, a.data)
+            }
+            inicio = a
+            litrosDesde = 0.0
+        }
+    }
+    return out.sortedBy { it.fimData }
+}
+
+/** Consumo médio dos últimos 3 trechos exatos; sem nenhum, usa o consumo informado na moto. */
 fun consumoMedio(moto: Moto, lista: List<Abastecimento>): Double {
-    val ult = lista.takeLast(5).filter { it.litros > 0 && it.km > 0 }
+    val ult = trechos(lista).takeLast(3)
     if (ult.isEmpty()) return moto.consumoPadrao
     return ult.sumOf { it.km } / ult.sumOf { it.litros }
 }
+
+/** Último tanque cheio com km do painel, se houver. */
+fun ultimoCheio(lista: List<Abastecimento>): Abastecimento? =
+    lista.filter { it.odometro > 0 && it.cheio }.maxByOrNull { it.odometro }
 
 fun oleoRestante(moto: Moto): Int = moto.kmUltimaTroca + moto.intervaloOleo - moto.kmAtual
 

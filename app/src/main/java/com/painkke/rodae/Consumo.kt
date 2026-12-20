@@ -1,0 +1,259 @@
+package com.painkke.rodae
+
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+
+enum class Alvo { BOMBA, PAINEL }
+
+private fun novaFoto(context: Context): Uri {
+    val dir = File(context.cacheDir, "fotos").apply { mkdirs() }
+    val f = File(dir, "foto_${System.currentTimeMillis()}.jpg")
+    return FileProvider.getUriForFile(context, "${context.packageName}.fotos", f)
+}
+
+/** Lê o texto da foto no próprio celular (ML Kit, sem internet). */
+private fun lerTexto(context: Context, uri: Uri, ok: (String) -> Unit, erro: (String) -> Unit) {
+    try {
+        val img = InputImage.fromFilePath(context, uri)
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            .process(img)
+            .addOnSuccessListener { ok(it.text) }
+            .addOnFailureListener { erro("Não consegui ler a foto. Tente de novo ou digite.") }
+    } catch (e: Exception) {
+        erro("Não consegui abrir a foto.")
+    }
+}
+
+/** Formata número para o campo de texto, sem separador de milhar ("3,883"). */
+private fun campo(n: Double, casas: Int): String = String.format(java.util.Locale("pt", "BR"), "%.${casas}f", n)
+
+@Composable
+fun Resultado(label: String, valor: String, grande: Boolean = false, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = body(12, Color(0xFFC3CADB)))
+        Text(valor, style = pixel(if (grande) 40 else 20, Cream))
+    }
+}
+
+@Composable
+fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) -> Unit) {
+    val context = LocalContext.current
+    var odo by remember { mutableStateOf("") }
+    var total by remember { mutableStateOf("") }
+    var litros by remember { mutableStateOf("") }
+    var preco by remember { mutableStateOf("") }
+    var cheio by remember { mutableStateOf(true) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+    var alvo by remember { mutableStateOf(Alvo.BOMBA) }
+    var fotoUri by remember { mutableStateOf<Uri?>(null) }
+
+    val ultimoOdo = lista.maxOfOrNull { it.odometro }?.takeIf { it > 0 } ?: moto.kmAtual.toDouble()
+
+    fun processar(uri: Uri) {
+        status = "Lendo a foto…"
+        val qual = alvo
+        lerTexto(context, uri, ok = { texto ->
+            if (qual == Alvo.BOMBA) {
+                val l = lerBomba(texto)
+                l.total?.let { total = campo(it, 2) }
+                l.litros?.let { litros = campo(it, 3) }
+                l.preco?.let { preco = campo(it, 2) }
+                status = if (l.total != null && l.litros != null && l.preco != null)
+                    "Bomba lida e conferida. Confira os números abaixo."
+                else "Li só parte da bomba. Complete o que faltou."
+            } else {
+                val km = lerHodometro(texto, ultimoOdo.toInt())
+                if (km != null) {
+                    odo = km.toString()
+                    status = "Painel lido: ${fmtInt(km)} km. Confira."
+                } else {
+                    status = "Não achei o km no painel. Tente mais perto ou digite."
+                }
+            }
+        }, erro = { status = it })
+    }
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = fotoUri
+        if (ok && u != null) processar(u)
+    }
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) processar(uri)
+    }
+    fun tirar(a: Alvo) {
+        alvo = a
+        val u = novaFoto(context)
+        fotoUri = u
+        camera.launch(u)
+    }
+    fun escolher(a: Alvo) {
+        alvo = a
+        galeria.launch("image/*")
+    }
+
+    // Valores digitados/lidos
+    val o = parseInt(odo)?.toDouble()
+    val t = parseNum(total)
+    val p = parseNum(preco)
+    val l = parseNum(litros) ?: if (t != null && p != null) t / p else null
+    val batem = valoresBatem(t, parseNum(litros), p)
+
+    // Conta do trecho: do último tanque cheio até agora (parciais no meio entram nos litros)
+    val base = ultimoCheio(lista)
+    val rodados = if (o != null && o > ultimoOdo) o - ultimoOdo else null
+    val consumo = if (cheio && base != null && o != null && l != null && o > base.odometro) {
+        val litrosTrecho = lista.filter { it.odometro > base.odometro }.sumOf { it.litros } + l
+        (o - base.odometro) / litrosTrecho
+    } else null
+
+    Titulo("Abastecimento", "Tire as fotos ou digite. O app faz a conta.")
+
+    PixelCard {
+        Text("Ler das fotos", style = pixel(19))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PixelButton("Bomba", { tirar(Alvo.BOMBA) }, Modifier.weight(1f), bg = Yellow, icon = ICON_FUEL)
+            PixelButton("Painel", { tirar(Alvo.PAINEL) }, Modifier.weight(1f), bg = Yellow, icon = ICON_MOTO)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { escolher(Alvo.BOMBA) }) { Text("Bomba da galeria", style = body(13, DarkOrange)) }
+            TextButton(onClick = { escolher(Alvo.PAINEL) }) { Text("Painel da galeria", style = body(13, DarkOrange)) }
+        }
+        status?.let { Text(it, style = body(13, Slate)) }
+    }
+
+    PixelCard {
+        Campo("Km no painel", odo, { odo = it; aviso = null }, KeyboardType.Number, "km")
+        if (ultimoOdo > 0) Text("Último registro: ${fmtInt(ultimoOdo.toInt())} km", style = body(12, Slate))
+        Campo("Valor pago", total, { total = it; aviso = null }, KeyboardType.Decimal, "R$")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Campo("Litros", litros, { litros = it; aviso = null }, KeyboardType.Decimal, "L", Modifier.weight(1f))
+            Campo("Preço do litro", preco, { preco = it; aviso = null }, KeyboardType.Decimal, "R$", Modifier.weight(1f))
+        }
+        if (batem == false) {
+            Text("Os valores não batem: litros × preço dá ${reais(parseNum(litros)!! * p!!)}. Confira a leitura.", style = body(13, DarkOrange))
+        }
+        if (parseNum(litros) == null && l != null) {
+            Text("Litros calculados pelo valor e preço: ${fmt(l, 3)} L", style = body(12, Slate))
+        }
+    }
+
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { cheio = !cheio },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = cheio, onCheckedChange = { cheio = it }, colors = CheckboxDefaults.colors(checkedColor = Orange))
+        Text("Completei o tanque", style = body(15))
+    }
+
+    Column(
+        Modifier.fillMaxWidth().background(Navy).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PixelSprite(ICON_FUEL, 2.dp, Yellow)
+            Text("SEU CONSUMO", style = pixel(14, Yellow))
+        }
+        when {
+            consumo != null -> Resultado("Quilômetros por litro", "${fmt(consumo, 1)} km/L", grande = true)
+            !cheio -> Text("Abastecimento parcial: entra na conta quando você completar o tanque.", style = body(14, Cream))
+            base == null -> Text("Primeiro tanque cheio: o consumo aparece no próximo tanque cheio.", style = body(14, Cream))
+            else -> Resultado("Quilômetros por litro", "-- km/L", grande = true)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Resultado("Rodados", if (rodados != null) "${fmt(rodados, 0)} km" else "-- km", modifier = Modifier.weight(1f))
+            Resultado("Custo por km", if (consumo != null && p != null) reais(p / consumo) else "R$ --", modifier = Modifier.weight(1f))
+            Resultado("Autonomia", if (consumo != null) "${fmt(consumo * moto.tanque, 0)} km" else "-- km", modifier = Modifier.weight(1f))
+        }
+    }
+
+    PixelButton("Salvar abastecimento", {
+        when {
+            o == null -> aviso = "Informe o km do painel."
+            l == null -> aviso = "Informe os litros (ou o valor pago e o preço do litro)."
+            o < ultimoOdo -> aviso = "O km está menor que o último registro (${fmtInt(ultimoOdo.toInt())}). Confira."
+            else -> {
+                salvar(
+                    Abastecimento(
+                        data = System.currentTimeMillis(), km = 0.0, litros = l, preco = p ?: 0.0,
+                        odometro = o, cheio = cheio, valorPago = t ?: 0.0,
+                    )
+                )
+                odo = ""; total = ""; litros = ""; preco = ""; status = null
+                aviso = "Abastecimento salvo!"
+            }
+        }
+    })
+    aviso?.let { Text(it, style = body(14, DarkOrange)) }
+
+    Text(
+        "Dica: para o número mais exato, complete o tanque. Abastecendo por valor, o app soma os parciais e calcula quando você completar.",
+        style = body(13, Slate),
+    )
+
+    if (lista.isNotEmpty()) {
+        val df = remember { SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR")) }
+        val porFim = trechos(lista).associateBy { it.fimData }
+        Text("Últimos abastecimentos", style = pixel(20))
+        lista.takeLast(10).reversed().forEach { a ->
+            PixelCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        df.format(Date(a.data)) + if (a.odometro > 0) " · ${fmtInt(a.odometro.toInt())} km" else "",
+                        style = body(13, Slate),
+                    )
+                    Text(
+                        porFim[a.data]?.let { "${fmt(it.consumo, 1)} km/L" } ?: if (a.cheio) "tanque cheio" else "parcial",
+                        style = pixel(16),
+                    )
+                }
+                Text(
+                    "${fmt(a.litros, 3)} L" + if (a.total > 0) " · ${reais(a.total)}" else "",
+                    style = body(13),
+                )
+            }
+        }
+    }
+}
+
+/** Atalho usado no Painel: caixa de aviso laranja. */
+@Composable
+fun Aviso(texto: String) {
+    Box(Modifier.fillMaxWidth().background(Color(0xFFFFE7D6)).border(3.dp, DarkOrange).padding(12.dp)) {
+        Text(texto, style = body(14))
+    }
+}

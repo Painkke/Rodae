@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Aba(val titulo: String, val icone: List<String>) {
-    PAINEL("Painel", ICON_HOME), MOTO("Moto", ICON_MOTO), CONSUMO("Consumo", ICON_FUEL)
+    PAINEL("Painel", ICON_HOME), MOTO("Moto", ICON_MOTO), CONSUMO("Abastecer", ICON_FUEL)
 }
 
 @Composable
@@ -92,11 +92,12 @@ fun RodaeApp() {
             when (aba) {
                 Aba.PAINEL -> Painel(moto, lista, ::salvarMoto) { aba = Aba.CONSUMO }
                 Aba.MOTO -> TelaMoto(moto) { salvarMoto(it); aba = Aba.PAINEL }
-                Aba.CONSUMO -> TelaConsumo(moto, lista) { a, somar ->
+                Aba.CONSUMO -> TelaConsumo(moto, lista) { a ->
                     val nova = lista + a
                     lista = nova
                     store.saveAbastecimentos(nova)
-                    if (somar) salvarMoto(moto.copy(kmAtual = moto.kmAtual + a.km.toInt()))
+                    val odo = a.odometro.toInt()
+                    if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo))
                 }
             }
         }
@@ -145,7 +146,7 @@ fun Painel(moto: Moto, lista: List<Abastecimento>, salvar: (Moto) -> Unit, irCon
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("Fase 1 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.2 · protótipo", style = pixel(13, DarkOrange))
     }
 
     PixelCard {
@@ -291,95 +292,4 @@ fun TelaMoto(moto: Moto, salvar: (Moto) -> Unit) {
             )
         )
     })
-}
-
-@Composable
-fun Resultado(label: String, valor: String, grande: Boolean = false, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = body(12, Color(0xFFC3CADB)))
-        Text(valor, style = pixel(if (grande) 40 else 20, Cream))
-    }
-}
-
-@Composable
-fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento, Boolean) -> Unit) {
-    var km by remember { mutableStateOf("") }
-    var litros by remember { mutableStateOf("") }
-    var preco by remember { mutableStateOf("") }
-    var somar by remember { mutableStateOf(true) }
-    var aviso by remember { mutableStateOf<String?>(null) }
-
-    val k = parseNum(km)
-    val l = parseNum(litros)
-    val p = parseNum(preco)
-    val c = if (k != null && l != null) k / l else null
-
-    Titulo("Consumo", "Preencha e o resultado aparece na hora.")
-    PixelCard {
-        Campo("Km rodados desde o último tanque cheio", km, { km = it; aviso = null }, KeyboardType.Decimal, "km")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Campo("Litros", litros, { litros = it; aviso = null }, KeyboardType.Decimal, "L", Modifier.weight(1f))
-            Campo("Preço do litro", preco, { preco = it; aviso = null }, KeyboardType.Decimal, "R$", Modifier.weight(1f))
-        }
-    }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Navy)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PixelSprite(ICON_FUEL, 2.dp, Yellow)
-            Text("SEU CONSUMO", style = pixel(14, Yellow))
-        }
-        Resultado("Quilômetros por litro", if (c != null) "${fmt(c, 1)} km/L" else "-- km/L", grande = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Resultado("Gasto", if (l != null && p != null) reais(l * p) else "R$ --", modifier = Modifier.weight(1f))
-            Resultado("Custo por km", if (c != null && p != null) reais(p / c) else "R$ --", modifier = Modifier.weight(1f))
-            Resultado("Autonomia", if (c != null) "${fmt(c * moto.tanque, 0)} km" else "-- km", modifier = Modifier.weight(1f))
-        }
-    }
-
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { somar = !somar },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = somar, onCheckedChange = { somar = it }, colors = CheckboxDefaults.colors(checkedColor = Orange))
-        Text("Somar esses km ao hodômetro", style = body(14))
-    }
-
-    PixelButton("Salvar abastecimento", {
-        if (k == null || l == null) {
-            aviso = "Preencha pelo menos os km rodados e os litros."
-        } else {
-            salvar(Abastecimento(System.currentTimeMillis(), k, l, p ?: 0.0), somar)
-            km = ""; litros = ""; preco = ""
-            aviso = "Abastecimento salvo!"
-        }
-    })
-    aviso?.let { Text(it, style = body(14, DarkOrange)) }
-
-    Text(
-        "Como medir certo: encha o tanque até a boca e anote o km. No próximo abastecimento, encha até a boca de novo: os litros que couberem são o que você gastou nos km rodados.",
-        style = body(13, Slate),
-    )
-
-    if (lista.isNotEmpty()) {
-        Text("Últimos abastecimentos", style = pixel(20))
-        val df = remember { SimpleDateFormat("dd/MM", BR) }
-        lista.takeLast(10).reversed().forEach { a ->
-            PixelCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(df.format(Date(a.data)), style = body(13, Slate))
-                    Text("${fmt(a.consumo, 1)} km/L", style = pixel(18))
-                }
-                Text(
-                    "${fmt(a.km, 0)} km · ${fmt(a.litros, 2)} L" + if (a.preco > 0) " · ${reais(a.total)}" else "",
-                    style = body(13),
-                )
-            }
-        }
-    }
 }
