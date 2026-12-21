@@ -22,3 +22,15 @@ class PassaporteTest {
         assertTrue("Calçoene" in municipiosApVisitados(mapOf("Calcoene/AP" to 1L)))
     }
 }
+
+class DesafioTest {
+    @Test fun mesmaCidadeIgnoraAcento() {
+        assertTrue(mesmaCidade("Porto Grande/AP", "Porto Grande", "AP"))
+        assertTrue(mesmaCidade("Calcoene/AP", "Calçoene", "AP"))
+        assertTrue(!mesmaCidade("Santana/AP", "Macapá", "AP"))
+        assertTrue(!mesmaCidade("Amapá/PA", "Amapá", "AP"))
+        assertTrue(!mesmaCidade(null, "Macapá", "AP"))
+    }
+
+    @Test fun vinteSeteEstados() = assertEquals(27, UFS.distinct().size)
+}

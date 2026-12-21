@@ -197,6 +197,7 @@ fun RodaeApp() {
                     ) { salvarMoto(it); sub = null; aba = Aba.PAINEL }
                 }
                 Sub.PASSAPORTE -> TelaPassaporte(store, mudou = { conferir() }, voltar = voltarMais)
+                Sub.DESAFIOS -> TelaDesafios(store, moto, mudou = { conferir() }, voltar = voltarMais)
                 Sub.VIAGENS -> TelaViagens(
                     viagens, cor, store,
                     apagar = { v ->
@@ -309,7 +310,7 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.6.1 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.7 · protótipo", style = pixel(13, DarkOrange))
     }
 
     if (novas.isNotEmpty()) {
