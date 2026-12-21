@@ -224,7 +224,7 @@ fun TelaMapa(
                             Planejador.status = "Não dá ainda: escreva para onde vai."
                         } else {
                             Planejador.calculando = true
-                            Planejador.status = "Buscando rota, postos, cidades, estrada de terra e clima… pode levar até 1 minuto."
+                            Planejador.status = "Buscando rota, postos, cidades, estrada de terra e clima… pode levar 1 a 2 minutos em viagens longas."
                             val consumo = consumoMedio(moto, abastecimentos)
                             val cfg = ConfigViagem(
                                 saida = Planejador.saida,

@@ -58,7 +58,7 @@ fun buscarDadosDaRota(rota: Rede.Rota): DadosRota {
     var cidades = emptyList<NaRota>()
     var apoio = emptyList<Pair<Lugar, Double>>()
     try {
-        val q = "[out:json][timeout:150];(" +
+        val q = "[out:json][timeout:80];(" +
             "nwr[\"amenity\"=\"fuel\"](around:1500,$linha);" +
             "nwr[\"shop\"~\"^(tyres|motorcycle|motorcycle_repair)$\"](around:2000,$linha);" +
             "nwr[\"craft\"=\"motorcycle_repair\"](around:2000,$linha);" +
@@ -82,7 +82,7 @@ fun buscarDadosDaRota(rota: Rede.Rota): DadosRota {
     var terra = emptyList<TrechoKm>()
     try {
         val linhaFina = amostrar(rota.pontos, 500).joinToString(",") { coord(it) }
-        val q = "[out:json][timeout:150];way(around:60,$linhaFina)[\"highway\"][\"surface\"~\"$TERRA\"];out geom;"
+        val q = "[out:json][timeout:80];way(around:60,$linhaFina)[\"highway\"][\"surface\"~\"$TERRA\"];out geom;"
         terra = lerTerra(Rede.overpass(q), t)
     } catch (e: Exception) {
         avisos += "Não consegui ver se a rota tem estrada de terra agora."
