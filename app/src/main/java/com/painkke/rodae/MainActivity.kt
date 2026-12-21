@@ -91,7 +91,7 @@ fun RodaeApp() {
     var itens by remember { mutableStateOf(store.loadItens(store.loadMoto())) }
     var manutencoes by remember { mutableStateOf(store.loadManutencoes()) }
     var conquistas by remember { mutableStateOf(store.loadConquistas()) }
-    var sprite by remember { mutableStateOf(store.loadMotoPixel()) }
+    var cor by remember { mutableStateOf(corMoto(store.loadCorMoto())) }
     var docs by remember { mutableStateOf(store.loadDocumentos()) }
     var novas by remember { mutableStateOf<List<Conquista>>(emptyList()) }
     var aba by remember { mutableStateOf(if (store.loadMoto().kmAtual == 0) Aba.MOTO else Aba.PAINEL) }
@@ -157,7 +157,7 @@ fun RodaeApp() {
                 TelaChecklist(store, mudou = { docs = store.loadDocumentos(); conferir() }, voltar = { naChecklist = false })
             } else when (aba) {
                 Aba.PAINEL -> Painel(
-                    moto, lista, itens, docs, sprite, novas,
+                    moto, lista, itens, docs, cor, novas,
                     salvar = ::salvarMoto,
                     trocarOleo = { km ->
                         val oleo = itens.firstOrNull { it.id == "oleo" }
@@ -186,8 +186,8 @@ fun RodaeApp() {
                 Aba.REVISAO -> TelaRevisao(moto, itens, manutencoes, lista, ::registrarManutencao, ::salvarItens)
                 Aba.CONQUISTAS -> TelaConquistas(dados(), conquistas)
                 Aba.MOTO -> TelaMoto(
-                    moto, sprite,
-                    mudarSprite = { sprite = it; store.saveMotoPixel(it) },
+                    moto, cor,
+                    mudarCor = { cor = it; store.saveCorMoto(it.id) },
                 ) { salvarMoto(it); aba = Aba.PAINEL }
             }
         }
@@ -231,7 +231,7 @@ fun Painel(
     lista: List<Abastecimento>,
     itens: List<ItemRevisao>,
     docs: Documentos,
-    sprite: SpriteMoto?,
+    cor: CorMoto,
     novas: List<Conquista>,
     salvar: (Moto) -> Unit,
     trocarOleo: (Int) -> Unit,
@@ -255,7 +255,7 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.4.1 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.4.2 · protótipo", style = pixel(13, DarkOrange))
     }
 
     if (novas.isNotEmpty()) {
@@ -280,7 +280,7 @@ fun Painel(
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.background(Cream).border(2.dp, Navy).padding(10.dp)) {
-                MotoSprite(sprite, 96.dp)
+                MotoSprite(cor, 96.dp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Minha moto", style = body(13, Slate))
@@ -380,14 +380,14 @@ fun Campo(label: String, valor: String, onChange: (String) -> Unit, tipo: Keyboa
 }
 
 @Composable
-fun TelaMoto(moto: Moto, sprite: SpriteMoto?, mudarSprite: (SpriteMoto?) -> Unit, salvar: (Moto) -> Unit) {
+fun TelaMoto(moto: Moto, cor: CorMoto, mudarCor: (CorMoto) -> Unit, salvar: (Moto) -> Unit) {
     var modelo by remember { mutableStateOf(moto.modelo) }
     var tanque by remember { mutableStateOf(fmt(moto.tanque, 1)) }
     var consumo by remember { mutableStateOf(fmt(moto.consumoPadrao, 0)) }
     var km by remember { mutableStateOf(if (moto.kmAtual > 0) moto.kmAtual.toString() else "") }
 
     Titulo("Minha moto", "Esses dados calculam autonomia e alertas.")
-    CartaoMotoPixel(sprite, mudarSprite)
+    CartaoCorMoto(cor, mudarCor)
     PixelCard {
         Campo("Modelo", modelo, { modelo = it }, KeyboardType.Text)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -204,39 +204,10 @@ class Store(context: Context) {
     fun loadKmInicial(): Int = prefs.getString("kmInicial", "")?.toIntOrNull() ?: 0
     fun saveKmInicial(km: Int) = prefs.edit().putString("kmInicial", km.toString()).apply()
 
-    // ---------- Moto em pixel art (linhas de letras, como os outros sprites) ----------
+    // ---------- Cor da moto no desenho ----------
 
-    fun loadMotoPixel(): SpriteMoto? {
-        val raw = prefs.getString("motoPixel", null) ?: return null
-        return try {
-            if (raw.trim().startsWith("[")) {
-                // formato antigo (v0.4): só as linhas, com as cores padrão do app
-                val arr = JSONArray(raw)
-                SpriteMoto((0 until arr.length()).map { arr.getString(it) }, emptyMap())
-            } else {
-                val o = JSONObject(raw)
-                val arr = o.getJSONArray("rows")
-                val c = o.getJSONObject("cores")
-                SpriteMoto(
-                    (0 until arr.length()).map { arr.getString(it) },
-                    c.keys().asSequence().associate { it[0] to c.getInt(it) },
-                )
-            }.takeIf { it.rows.isNotEmpty() }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    fun saveMotoPixel(sprite: SpriteMoto?) {
-        if (sprite == null) {
-            prefs.edit().remove("motoPixel").apply()
-            return
-        }
-        val cores = JSONObject()
-        sprite.cores.forEach { (k, v) -> cores.put(k.toString(), v) }
-        val o = JSONObject().put("rows", JSONArray(sprite.rows)).put("cores", cores)
-        prefs.edit().putString("motoPixel", o.toString()).apply()
-    }
+    fun loadCorMoto(): String = prefs.getString("corMoto", "laranja") ?: "laranja"
+    fun saveCorMoto(id: String) = prefs.edit().putString("corMoto", id).remove("motoPixel").apply()
 
     // ---------- Último aviso mandado (para não repetir todo dia) ----------
 

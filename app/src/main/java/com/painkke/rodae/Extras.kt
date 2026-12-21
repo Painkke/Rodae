@@ -8,7 +8,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -21,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
@@ -31,102 +36,58 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** A moto da pessoa (se ela fez a pixel art) ou o desenho padrão, cabendo em [largura]. */
+/** Cores da carenagem: (principal, sombra). O desenho usa 'o' e 'O' para a carenagem. */
+data class CorMoto(val id: String, val nome: String, val principal: Long, val sombra: Long)
+
+val CORES_MOTO = listOf(
+    CorMoto("laranja", "Laranja", 0xFFF2722B, 0xFFC9521A),
+    CorMoto("azul", "Azul", 0xFF2A4BA8, 0xFF1C327A),
+    CorMoto("vermelha", "Vermelha", 0xFFD63A2F, 0xFF9E2A22),
+    CorMoto("preta", "Preta", 0xFF3A3F4B, 0xFF22262F),
+    CorMoto("branca", "Branca", 0xFFF2F2F2, 0xFFC9CED8),
+    CorMoto("prata", "Prata", 0xFFB8BEC8, 0xFF8A93A6),
+    CorMoto("amarela", "Amarela", 0xFFFFC94A, 0xFFC99A20),
+    CorMoto("verde", "Verde", 0xFF2E9E6A, 0xFF1E7A50),
+    CorMoto("roxa", "Roxa", 0xFF7A2E8E, 0xFF56206A),
+)
+
+fun corMoto(id: String): CorMoto = CORES_MOTO.firstOrNull { it.id == id } ?: CORES_MOTO.first()
+
+/** A moto do app, pintada na cor escolhida, cabendo em [largura]. */
 @Composable
-fun MotoSprite(sprite: SpriteMoto?, largura: Dp) {
-    val r = sprite?.rows ?: MOTO
-    val extra = remember(sprite) { sprite?.cores?.mapValues { (_, v) -> Color(0xFF000000.toInt() or v) } ?: emptyMap() }
-    Box(Modifier.semantics { contentDescription = "Sua moto em pixel art" }) {
-        PixelSprite(r, largura / r.maxOf { it.length }, extra = extra)
+fun MotoSprite(cor: CorMoto, largura: Dp) {
+    val extra = remember(cor) { mapOf('o' to Color(cor.principal), 'O' to Color(cor.sombra)) }
+    Box(Modifier.semantics { contentDescription = "Sua moto, cor ${cor.nome.lowercase()}" }) {
+        PixelSprite(MOTO, largura / MOTO.maxOf { it.length }, extra = extra)
     }
 }
 
-/** Cartão da tela Moto: foto da moto vira pixel art. */
+/** Cartão da tela Moto: escolher a cor da moto do desenho. */
 @Composable
-fun CartaoMotoPixel(sprite: SpriteMoto?, mudar: (SpriteMoto?) -> Unit) {
-    val context = LocalContext.current
-    val store = remember { Store(context) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var fotoUri by remember { mutableStateOf<Uri?>(null) }
-    val main = remember { Handler(Looper.getMainLooper()) }
-
-    fun mostrar(sprite: SpriteMoto?, aviso: String) {
-        if (sprite != null) {
-            mudar(sprite)
-            status = aviso
-        } else {
-            status = "Não consegui desenhar com essa foto. Tente outra."
-        }
-    }
-
-    /** Desenho feito no próprio celular a partir da foto (recortando pela caixa, se houver). */
-    fun montar(uri: Uri, caixa: List<Int>?, aviso: String?) {
-        status = "Desenhando sua moto…"
-        thread {
-            val sprite = try { motoDaFoto(context, uri, caixa) } catch (e: Exception) { null }
-            main.post { mostrar(sprite, aviso ?: "Pronto! Se não gostou, tente outra foto: de lado, com a moto inteira e fundo liso.") }
-        }
-    }
-
-    /** Sem a IA de desenho: acha a moto na foto e desenha aqui. */
-    fun recortarEMontar(uri: Uri, chave: String, motivo: String?) {
-        status = "Procurando a moto na foto…"
-        Gemini.ler(context, chave, uri, Gemini.PROMPT_MOTO,
-            ok = { json ->
-                val caixa = json.optJSONArray("box_2d")?.let { a -> (0 until a.length()).map { a.optInt(it) } }
-                montar(uri, caixa, motivo ?: if (caixa == null) "A IA não achou a moto; usei o centro da foto." else null)
-            },
-            erro = { msg -> montar(uri, null, "$msg Usei o centro da foto.") },
-        )
-    }
-
-    fun processar(uri: Uri) {
-        val chave = store.loadChave()
-        if (chave.isBlank()) {
-            montar(uri, null, "Pronto! Com a chave da IA (mais abaixo) o desenho fica bem melhor.")
-            return
-        }
-        status = "A IA está redesenhando sua moto em pixel art… (leva uns 20 segundos)"
-        Gemini.desenhar(context, chave, uri,
-            ok = { bmp ->
-                thread {
-                    val sprite = try { motoDoDesenho(bmp) } catch (e: Exception) { null }
-                    main.post {
-                        if (sprite != null) mostrar(sprite, "Pronto! Desenhada pela IA. Não gostou? É só tentar de novo, cada vez sai diferente.")
-                        else recortarEMontar(uri, chave, null)
-                    }
-                }
-            },
-            erro = { msg ->
-                recortarEMontar(uri, chave, "A IA de desenho não respondeu ($msg), então desenhei aqui mesmo.")
-            },
-        )
-    }
-
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val u = fotoUri
-        if (ok && u != null) processar(u)
-    }
-    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) processar(uri)
-    }
-
+fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
     PixelCard {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(Modifier.background(Cream).border(2.dp, Navy).padding(vertical = 16.dp, horizontal = 24.dp)) {
-                MotoSprite(sprite, 150.dp)
+                MotoSprite(cor, 150.dp)
             }
         }
-        PixelButton("Tirar foto da minha moto", {
-            val u = novaFoto(context)
-            fotoUri = u
-            camera.launch(u)
-        }, bg = Yellow, icon = ICON_MOTO)
-        TextButton(onClick = { galeria.launch("image/*") }) { Text("Escolher foto da galeria", style = body(14, DarkOrange)) }
-        if (sprite != null) {
-            TextButton(onClick = { mudar(null); status = null }) { Text("Voltar ao desenho padrão", style = body(13, Slate)) }
+        Text("Cor da sua moto: ${cor.nome}", style = pixel(16))
+        CORES_MOTO.chunked(5).forEach { linha ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                linha.forEach { c ->
+                    val on = c.id == cor.id
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clickable(role = Role.RadioButton, onClickLabel = c.nome) { mudar(c) }
+                            .border(if (on) 4.dp else 2.dp, if (on) DarkOrange else Navy)
+                            .padding(if (on) 6.dp else 4.dp)
+                            .background(Color(c.principal))
+                            .semantics { contentDescription = c.nome + if (on) ", escolhida" else "" },
+                    )
+                }
+            }
         }
-        Text(status ?: "Foto de lado, com a moto inteira e fundo liso dá o melhor resultado.", style = body(12, Slate))
     }
 }
 
