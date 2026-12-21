@@ -102,7 +102,10 @@ fun TelaMapa(
             },
             erro = { msg ->
                 buscando = false
-                statusPerto = msg
+                // Se já tem lugares na tela, deixa claro que eles continuam valendo.
+                statusPerto = if (lugares.isNotEmpty())
+                    "Mostrando a busca anterior (${lugares.size} lugares). O serviço do mapa está ocupado para atualizar; tente de novo em 1 minuto."
+                else msg
                 pendente?.let { prox -> pendente = null; buscar(prox) }
             },
         )
