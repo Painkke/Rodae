@@ -1,0 +1,86 @@
+[
+ {
+  "asset_id": "673345ab-d60c-415e-b06f-8c8af284ef19",
+  "label": "moto teste (gpt-image-2 low)"
+ },
+ {
+  "asset_id": "3ab4fcb6-7cfc-41fc-b58e-427dcac720b9",
+  "label": "moto A1 (nano-banana-3, ref teste)"
+ },
+ {
+  "asset_id": "3253bd9a-1085-48da-acc6-98a71a2800b0",
+  "label": "moto A2 (nano-banana-3, ref teste)"
+ },
+ {
+  "asset_id": "7100e3a5-9007-432d-b73b-b5360350dcd1",
+  "label": "moto B1 (pixel-engine 128x96)"
+ },
+ {
+  "asset_id": "26146b0a-04ef-43e6-add7-5bb2bcdba50b",
+  "label": "moto B2 (pixel-engine 128x96)"
+ },
+ {
+  "asset_id": "e836aefa-1d0c-4e1c-a100-8a4f5fa3b508",
+  "label": "marca R estrada 1"
+ },
+ {
+  "asset_id": "e9c07367-9f67-48b0-bc25-2c087c655617",
+  "label": "marca R estrada 2"
+ },
+ {
+  "asset_id": "702a90de-69a8-4a2d-85a0-fd14749ba939",
+  "label": "marca pino roda 1"
+ },
+ {
+  "asset_id": "cbdcf997-8434-495f-b34d-add39e2d9cf3",
+  "label": "marca pino roda 2"
+ },
+ {
+  "asset_id": "c253c2bf-c23a-4244-bb4b-b1ad56664a63",
+  "label": "marca capacete 1"
+ },
+ {
+  "asset_id": "e518902a-09e8-4b0e-a853-0cd72ed3ebf0",
+  "label": "marca capacete 2"
+ },
+ {
+  "asset_id": "3cca5cad-3592-48af-9af3-9c5c241bb7a8",
+  "label": "street 1"
+ },
+ {
+  "asset_id": "ac82fbc1-c8a1-443d-83f4-d143f44eabbf",
+  "label": "street 2"
+ },
+ {
+  "asset_id": "f939f43f-e68d-40e0-9139-90792b8171ee",
+  "label": "trail 1"
+ },
+ {
+  "asset_id": "816823c8-13e6-48cb-b966-1ac04ce26b7c",
+  "label": "trail 2"
+ },
+ {
+  "asset_id": "c1ab3cea-6650-42a0-8731-cbab1efd65e8",
+  "label": "big trail 1"
+ },
+ {
+  "asset_id": "285eccf7-3581-4ea4-a14d-23035b78e567",
+  "label": "big trail 2"
+ },
+ {
+  "asset_id": "3d5b2520-ef2c-4980-8270-78f6f5c5a388",
+  "label": "esportiva 1"
+ },
+ {
+  "asset_id": "d55aff9c-f635-4ff4-9330-97ccd36d711a",
+  "label": "esportiva 2"
+ },
+ {
+  "asset_id": "94ae82a7-b63c-4f87-a608-0265b887a485",
+  "label": "custom 1"
+ },
+ {
+  "asset_id": "7d3bc880-7e3b-4ed0-a9e2-27008bde5510",
+  "label": "custom 2"
+ }
+]
