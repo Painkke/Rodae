@@ -61,8 +61,8 @@ val CartaoFundo: Color get() = if (Tema.escuro) Color(0xFF1F2740) else Color.Whi
 val Tinta: Color get() = if (Tema.escuro) Color(0xFFF3E9D2) else Navy
 val Borda: Color get() = if (Tema.escuro) Color(0xFF6B7590) else Navy
 val Sombra: Color get() = if (Tema.escuro) Color(0xFF05070D) else Navy
-val AvisoFundo: Color get() = if (Tema.escuro) Color(0xFF3A2418) else AvisoFundo
-val Apagado: Color get() = if (Tema.escuro) Color(0xFF2A3045) else Apagado
+val AvisoFundo: Color get() = if (Tema.escuro) Color(0xFF3A2418) else Color(0xFFFFE7D6)
+val Apagado: Color get() = if (Tema.escuro) Color(0xFF2A3045) else Color(0xFFEDEAE2)
 val Slate: Color get() = if (Tema.escuro) Color(0xFFA9B2C6) else Color(0xFF4A5468)
 
 /** Cor de texto que dá para ler em cima do fundo: azul-escuro no claro, creme no escuro. */

@@ -11,8 +11,8 @@ android {
         applicationId = "com.painkke.rodae"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "0.8.1"
+        versionCode = 20
+        versionName = "0.8.2"
     }
 
     // Chave fixa: todo APK gerado pelo GitHub Actions sai com a mesma assinatura,
@@ -40,6 +40,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"

@@ -69,6 +69,7 @@ fun parseInt(s: String): Int? = s.trim().replace(".", "").replace(",", "").toInt
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        guardarErros(this)
         val store = Store(this)
         Tema.modo = store.prefsTexto("tema") ?: "claro"
         Tema.grande = store.prefsTexto("grande") == "1"
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = esquema) {
                 RodaeApp()
+                AvisoDeErro()
             }
         }
     }
@@ -326,7 +328,7 @@ fun Painel(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
         Column(horizontalAlignment = Alignment.End) {
-            Text("v0.8.1 · protótipo", style = pixel(13, DarkOrange))
+            Text("v0.8.2 · protótipo", style = pixel(13, DarkOrange))
             val ctxTema = LocalContext.current
             Box(
                 Modifier
@@ -569,4 +571,42 @@ fun CartaoAparencia() {
             Text("Letras e botões grandes (bom para usar de luva)", style = body(14))
         }
     }
+}
+
+// ---------- Quando o app fecha sozinho ----------
+
+private fun arquivoDeErro(context: android.content.Context) = java.io.File(context.filesDir, "ultimo_erro.txt")
+
+/** Se o app fechar por erro, guarda o motivo para mostrar na próxima vez que abrir. */
+fun guardarErros(context: android.content.Context) {
+    val anterior = Thread.getDefaultUncaughtExceptionHandler()
+    val app = context.applicationContext
+    Thread.setDefaultUncaughtExceptionHandler { thread, erro ->
+        try {
+            val pilha = android.util.Log.getStackTraceString(erro).lines().take(40).joinToString("\n")
+            arquivoDeErro(app).writeText("Rodaê ${BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MODEL}\n$pilha")
+        } catch (_: Exception) { }
+        anterior?.uncaughtException(thread, erro)
+    }
+}
+
+/** Na abertura seguinte a um erro, mostra o motivo e deixa mandar para quem está consertando. */
+@Composable
+fun AvisoDeErro() {
+    val context = LocalContext.current
+    var texto by remember { mutableStateOf(arquivoDeErro(context).takeIf { it.exists() }?.readText()) }
+    val t = texto ?: return
+    fun fechar() { arquivoDeErro(context).delete(); texto = null }
+    AlertDialog(
+        onDismissRequest = ::fechar,
+        title = { Text("O app fechou da última vez", style = pixel(20)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Mande o texto do erro para corrigir. Não tem nenhum dado seu nele.", style = body(14))
+                Text(t.lines().take(6).joinToString("\n"), style = body(11, Slate))
+            }
+        },
+        confirmButton = { TextButton(onClick = { compartilharTexto(context, t); fechar() }) { Text("Mandar o erro") } },
+        dismissButton = { TextButton(onClick = ::fechar) { Text("Fechar") } },
+    )
 }
