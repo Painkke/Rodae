@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -37,12 +40,33 @@ val DarkOrange = Color(0xFFC9521A)
 val Yellow = Color(0xFFFFC94A)
 val Green = Color(0xFF2E9E6A)
 val Cream = Color(0xFFFFF4DC)
-val Slate = Color(0xFF4A5468)
 val Gold = Color(0xFFB8871A)
 
+/**
+ * Aparência escolhida pela pessoa. Como são estados do Compose, a tela muda na hora.
+ * modo: "auto" (segue o celular), "claro" ou "escuro". grande: letras e botões maiores.
+ */
+object Tema {
+    var modo by mutableStateOf("auto")
+    var sistemaEscuro by mutableStateOf(false)
+    var grande by mutableStateOf(false)
+    val escuro: Boolean get() = when (modo) { "escuro" -> true; "claro" -> false; else -> sistemaEscuro }
+    val escala: Float get() = if (grande) 1.18f else 1f
+}
+
+/** Cores que mudam com o modo noturno. */
+val Fundo: Color get() = if (Tema.escuro) Color(0xFF12182A) else Cream
+val CartaoFundo: Color get() = if (Tema.escuro) Color(0xFF1F2740) else Color.White
+val Tinta: Color get() = if (Tema.escuro) Color(0xFFF3E9D2) else Navy
+val Borda: Color get() = if (Tema.escuro) Color(0xFF6B7590) else Navy
+val Sombra: Color get() = if (Tema.escuro) Color(0xFF05070D) else Navy
+val AvisoFundo: Color get() = if (Tema.escuro) Color(0xFF3A2418) else AvisoFundo
+val Apagado: Color get() = if (Tema.escuro) Color(0xFF2A3045) else Apagado
+val Slate: Color get() = if (Tema.escuro) Color(0xFFA9B2C6) else Color(0xFF4A5468)
+
 val PixelFont = FontFamily(Font(R.font.pixelify_sans))
-fun pixel(size: Int, color: Color = Navy) = TextStyle(fontFamily = PixelFont, fontSize = size.sp, color = color)
-fun body(size: Int = 15, color: Color = Navy) = TextStyle(fontSize = size.sp, color = color)
+fun pixel(size: Int, color: Color = Tinta) = TextStyle(fontFamily = PixelFont, fontSize = (size * Tema.escala).sp, color = color)
+fun body(size: Int = 15, color: Color = Tinta) = TextStyle(fontSize = (size * Tema.escala).sp, color = color)
 
 /** Paleta dos sprites: cada letra é uma cor. Também usada para converter a foto da moto. */
 val PALETTE = mapOf(
@@ -135,8 +159,8 @@ fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null, cinza: B
 @Composable
 fun PixelCard(
     modifier: Modifier = Modifier,
-    bg: Color = Color.White,
-    shadow: Color = Navy,
+    bg: Color = CartaoFundo,
+    shadow: Color = Sombra,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -147,7 +171,7 @@ fun PixelCard(
                 drawRect(shadow, Offset(o, o), size)
             }
             .background(bg)
-            .border(3.dp, Navy)
+            .border(3.dp, Borda)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
@@ -175,10 +199,10 @@ fun PixelButton(
                     drawRect(Navy, Offset(o, o), size)
                 }
             }
-            .background(if (enabled) bg else Color(0xFFE6E2D8))
+            .background(if (enabled) bg else Apagado)
             .border(3.dp, if (enabled) Navy else cinza)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 52.dp)
+            .heightIn(min = if (Tema.grande) 64.dp else 52.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -196,8 +220,8 @@ fun PixelBar(fraction: Float, color: Color) {
         Modifier
             .fillMaxWidth()
             .height(16.dp)
-            .border(2.dp, Navy)
-            .background(Cream)
+            .border(2.dp, Borda)
+            .background(Fundo)
             .padding(2.dp)
     ) {
         Box(

@@ -88,7 +88,7 @@ fun TelaMais(abrir: (Sub) -> Unit) {
     PixelButton("Conquistas", { abrir(Sub.CONQUISTAS) }, bg = Yellow, icon = ICON_TROPHY)
     PixelButton("Minhas viagens", { abrir(Sub.VIAGENS) }, icon = ICON_PIN)
     PixelButton("Desafios (selfie na prefeitura)", { abrir(Sub.DESAFIOS) }, bg = Orange, icon = ICON_TROPHY)
-    PixelButton("Passaporte de cidades", { abrir(Sub.PASSAPORTE) }, bg = androidx.compose.ui.graphics.Color(0xFFFFE7D6), icon = ICON_CHECK)
+    PixelButton("Passaporte de cidades", { abrir(Sub.PASSAPORTE) }, bg = androidx.compose.ui.graphics.AvisoFundo, icon = ICON_CHECK)
     PixelButton("Checklist e documentos", { abrir(Sub.CHECKLIST) }, bg = androidx.compose.ui.graphics.Color.White, icon = ICON_CHECK)
     PixelButton("Minha moto e configurações", { abrir(Sub.MOTO) }, bg = androidx.compose.ui.graphics.Color.White, icon = ICON_MOTO)
     PixelButton("Emergência", { abrir(Sub.EMERGENCIA) }, bg = Vermelho)

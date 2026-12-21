@@ -187,7 +187,7 @@ fun TelaMapa(
             )
             if (permitido) {
                 Box(
-                    Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp).background(Color.White).border(3.dp, Navy)
+                    Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp).background(CartaoFundo).border(3.dp, Borda)
                         .clickable(role = Role.Button, onClickLabel = "Voltar para onde estou") { atualizarPosicao() }
                         .semantics { contentDescription = "Voltar para onde estou" },
                     contentAlignment = Alignment.Center,
@@ -199,7 +199,7 @@ fun TelaMapa(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 330.dp)
-                .background(Cream)
+                .background(Fundo)
                 .verticalScroll(rememberScrollState())
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -282,14 +282,14 @@ private fun PainelPerto(
                         .weight(1f)
                         .heightIn(min = 40.dp)
                         .border(2.dp, if (on) Navy else Color(0xFFC3CADB))
-                        .background(if (on) Color.White else Color(0xFFEDEAE2))
+                        .background(if (on) CartaoFundo else Apagado)
                         .clickable(role = Role.Checkbox) { alternar(c) }
                         .padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Box(Modifier.size(12.dp).background(if (on) Color(c.cor) else Color(0xFFC3CADB)))
-                    Text(c.nome, style = body(12, if (on) Navy else Slate), maxLines = 1)
+                    Text(c.nome, style = body(12, if (on) Tinta else Slate), maxLines = 1)
                 }
             }
             repeat(3 - linha.size) { Box(Modifier.weight(1f)) }
@@ -304,11 +304,11 @@ private fun PainelPerto(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
-                    .background(if (on) Orange else Color.White)
+                    .background(if (on) Orange else CartaoFundo)
                     .border(2.dp, if (buscando) Color(0xFFC3CADB) else Navy)
                     .clickable(enabled = !buscando, role = Role.RadioButton) { mudarRaio(r) },
                 contentAlignment = Alignment.Center,
-            ) { Text("$r km", style = pixel(15, if (buscando && !on) Slate else Navy)) }
+            ) { Text("$r km", style = pixel(15, if (on) Navy else if (buscando) Slate else Tinta)) }
         }
     }
     var segundos by remember { mutableStateOf(0) }
@@ -326,7 +326,7 @@ private fun PainelPerto(
     status?.let { Text(it, style = body(12, Slate)) }
     lugares.take(25).forEach { l ->
         Row(
-            Modifier.fillMaxWidth().background(Color.White).border(2.dp, Navy).clickable { focar(l) }.padding(8.dp),
+            Modifier.fillMaxWidth().background(CartaoFundo).border(2.dp, Borda).clickable { focar(l) }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

@@ -22,6 +22,7 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
 
 /** Um marcador no mapa. */
@@ -111,12 +112,15 @@ fun MapaOsm(
             mapa.post { mapa.zoomToBoundingBox(caixa.increaseByScale(1.15f), true, 60) }
         }
     }
+    val escuro = Tema.escuro
     AndroidView(
         factory = { mapa },
         // Sem isso o mapa desenha por cima dos botões em volta dele.
         modifier = modifier.clipToBounds(),
         update = { m ->
             val d = m.context.resources.displayMetrics.density
+            // No modo noturno o mapa fica escuro (cores invertidas) para não ofuscar na estrada.
+            m.overlayManager.tilesOverlay.setColorFilter(if (escuro) TilesOverlay.INVERT_COLORS else null)
             m.overlays.clear()
             linhas.forEach { l ->
                 m.overlays.add(Polyline(m).apply {

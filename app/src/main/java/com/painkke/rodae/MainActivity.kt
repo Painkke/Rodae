@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,8 +69,18 @@ fun parseInt(s: String): Int? = s.trim().replace(".", "").replace(",", "").toInt
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val store = Store(this)
+        Tema.modo = store.prefsTexto("tema") ?: "auto"
+        Tema.grande = store.prefsTexto("grande") == "1"
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Orange, background = Cream)) {
+            val sistema = isSystemInDarkTheme()
+            SideEffect { Tema.sistemaEscuro = sistema }
+            val esquema = if (Tema.escuro) {
+                darkColorScheme(primary = Orange, secondary = Yellow, background = Fundo, surface = CartaoFundo, onSurface = Tinta, onBackground = Tinta)
+            } else {
+                lightColorScheme(primary = Navy, secondary = Orange, background = Cream)
+            }
+            MaterialTheme(colorScheme = esquema) {
                 RodaeApp()
             }
         }
@@ -165,7 +178,7 @@ fun RodaeApp() {
     }
     fun abrirSub(s: Sub) { aba = Aba.MAIS; sub = s }
 
-    Column(Modifier.fillMaxSize().background(Cream)) {
+    Column(Modifier.fillMaxSize().background(Fundo)) {
         if (aba == Aba.MAPA && sub == null) {
             Box(Modifier.weight(1f)) {
                 TelaMapa(
@@ -247,8 +260,8 @@ fun RodaeApp() {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(Color.White)
-                .border(width = 3.dp, color = Navy)
+                .background(CartaoFundo)
+                .border(width = 3.dp, color = Borda)
                 .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
             Aba.values().forEach { a ->
@@ -334,7 +347,7 @@ fun Painel(
 
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.background(Cream).border(2.dp, Navy).padding(10.dp)) {
+            Box(Modifier.background(Fundo).border(2.dp, Borda).padding(10.dp)) {
                 MotoSprite(cor, 96.dp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -348,7 +361,7 @@ fun Painel(
 
     if (avisos.isNotEmpty()) {
         Column(
-            Modifier.fillMaxWidth().background(Color(0xFFFFE7D6)).border(3.dp, DarkOrange).padding(12.dp),
+            Modifier.fillMaxWidth().background(AvisoFundo).border(3.dp, DarkOrange).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("ATENÇÃO", style = pixel(14, DarkOrange))
@@ -367,7 +380,7 @@ fun Painel(
         }
         PixelCard(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelSprite(ICON_DROP, 2.dp, Navy)
+                PixelSprite(ICON_DROP, 2.dp, Tinta)
                 Text("Troca de óleo", style = body(13, Slate))
             }
             Text("${fmtInt(restante.coerceAtLeast(0))} km", style = pixel(26))
@@ -466,6 +479,7 @@ fun TelaMoto(moto: Moto, cor: CorMoto, mudarCor: (CorMoto) -> Unit, salvar: (Mot
             )
         )
     })
+    CartaoAparencia()
     ChaveIa()
     CartaoBackup()
 }
@@ -502,5 +516,41 @@ fun ChaveIa() {
             }
         }
         salvo?.let { Text(it, style = body(13, Green)) }
+    }
+}
+
+/** Modo noturno e letras grandes (a escolha fica salva). */
+@Composable
+fun CartaoAparencia() {
+    val context = LocalContext.current
+    val store = remember { Store(context) }
+    PixelCard {
+        Text("Aparência", style = pixel(19))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("auto" to "Automático", "claro" to "Claro", "escuro" to "Noturno").forEach { (id, nome) ->
+                val on = Tema.modo == id
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .background(if (on) Orange else CartaoFundo)
+                        .border(2.dp, Borda)
+                        .clickable(role = Role.RadioButton) { Tema.modo = id; store.salvarTexto("tema", id) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(nome, style = body(13, if (on) Navy else Tinta)) }
+            }
+        }
+        Text("Automático segue o modo escuro do celular.", style = body(12, Slate))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Switch) {
+                Tema.grande = !Tema.grande; store.salvarTexto("grande", if (Tema.grande) "1" else "0")
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = Tema.grande, onCheckedChange = {
+                Tema.grande = it; store.salvarTexto("grande", if (it) "1" else "0")
+            }, colors = CheckboxDefaults.colors(checkedColor = Orange))
+            Text("Letras e botões grandes (bom para usar de luva)", style = body(14))
+        }
     }
 }

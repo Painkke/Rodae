@@ -195,7 +195,7 @@ private fun Selo(nome: String, ok: Boolean, data: String?, giro: Float, modifier
             Modifier
                 .fillMaxWidth()
                 .rotate(if (ok) giro else 0f)
-                .background(if (ok) Color(0xFFFFF1E8) else Color(0xFFF3F0E8))
+                .background(if (ok) Color(0xFFFFF1E8) else Apagado)
                 .border(3.dp, cor)
                 .padding(3.dp)
                 .border(1.dp, cor)

@@ -87,7 +87,7 @@ fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             linha.forEach { uf ->
                                 Box(
-                                    Modifier.size(46.dp).border(2.dp, Navy).background(Color.White)
+                                    Modifier.size(46.dp).border(2.dp, Borda).background(CartaoFundo)
                                         .clickable(role = Role.Button) {
                                             escolherUf = false
                                             baixando = true
@@ -191,7 +191,7 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
         .forEach { cid ->
             val p = provas[cid]
             Column(
-                Modifier.fillMaxWidth().border(2.dp, if (p != null) Green else Navy).background(Color.White).padding(10.dp),
+                Modifier.fillMaxWidth().border(2.dp, if (p != null) Green else Navy).background(CartaoFundo).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

@@ -108,7 +108,7 @@ fun TelaRevisao(
     Titulo("Revisão", "Alertas por quilometragem. Você registra, o app acompanha.")
 
     pioraNoConsumo(abastecimentos)?.let { q ->
-        Box(Modifier.fillMaxWidth().background(Color(0xFFFFE7D6)).border(3.dp, DarkOrange).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().background(AvisoFundo).border(3.dp, DarkOrange).padding(12.dp)) {
             Text(
                 "Consumo piorou ${fmt(q * 100, 0)}% no último tanque. Vale olhar calibragem dos pneus, corrente e filtro de ar.",
                 style = body(14),

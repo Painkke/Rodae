@@ -142,9 +142,9 @@ fun TelaConquistas(dados: DadosConquista, desbloqueadas: Map<String, Long>) {
 @Composable
 private fun CelulaConquista(c: Conquista, dados: DadosConquista, feita: Boolean, modifier: Modifier) {
     val fundo = when {
-        feita && c.aviso -> Color(0xFFFFE7D6)
-        feita -> Color.White
-        else -> Color(0xFFEDEAE2)
+        feita && c.aviso -> AvisoFundo
+        feita -> CartaoFundo
+        else -> Apagado
     }
     val borda = if (feita && c.aviso) DarkOrange else Navy
     val estado = when {

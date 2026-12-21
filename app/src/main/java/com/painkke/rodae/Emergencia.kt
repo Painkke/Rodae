@@ -152,7 +152,7 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
     if (!buscando && pos != null && perto.isEmpty()) Text("Nada encontrado no mapa por perto.", style = body(13, Slate))
     perto.forEach { l ->
         Row(
-            Modifier.fillMaxWidth().border(2.dp, Navy).background(Color.White).padding(10.dp),
+            Modifier.fillMaxWidth().border(2.dp, Borda).background(CartaoFundo).padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {

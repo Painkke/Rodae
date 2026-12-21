@@ -200,7 +200,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
                 Text(if (verLido) "Esconder o que o app leu" else "Ver o que o app leu", style = body(12, Slate))
             }
             if (verLido) {
-                Text(t.replace("\n", " · "), style = body(12, Slate), modifier = Modifier.background(Cream).padding(8.dp))
+                Text(t.replace("\n", " · "), style = body(12, Slate), modifier = Modifier.background(Fundo).padding(8.dp))
             }
         }
     }
@@ -327,7 +327,7 @@ private fun ConfirmarApagar(a: Abastecimento, sim: () -> Unit, nao: () -> Unit) 
 /** Atalho usado no Painel: caixa de aviso laranja. */
 @Composable
 fun Aviso(texto: String) {
-    Box(Modifier.fillMaxWidth().background(Color(0xFFFFE7D6)).border(3.dp, DarkOrange).padding(12.dp)) {
+    Box(Modifier.fillMaxWidth().background(AvisoFundo).border(3.dp, DarkOrange).padding(12.dp)) {
         Text(texto, style = body(14))
     }
 }

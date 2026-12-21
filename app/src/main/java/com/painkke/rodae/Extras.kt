@@ -67,7 +67,7 @@ fun MotoSprite(cor: CorMoto, largura: Dp) {
 fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
     PixelCard {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.background(Cream).border(2.dp, Navy).padding(vertical = 16.dp, horizontal = 24.dp)) {
+            Box(Modifier.background(Fundo).border(2.dp, Borda).padding(vertical = 16.dp, horizontal = 24.dp)) {
                 MotoSprite(cor, 150.dp)
             }
         }
