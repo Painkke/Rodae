@@ -337,7 +337,7 @@ fun Painel(
             Text("RODAÊ", style = pixel(26))
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("v0.9.1 · protótipo", style = pixel(13, DarkOrange))
+            Text("v0.9.2 · protótipo", style = pixel(13, DarkOrange))
             val ctxTema = LocalContext.current
             Box(
                 Modifier
