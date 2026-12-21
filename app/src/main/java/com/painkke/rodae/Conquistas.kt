@@ -28,6 +28,7 @@ data class DadosConquista(
     val manutencoes: List<Manutencao>,
     val checklistCompleto: Boolean,
     val documentos: Documentos,
+    val viagens: List<Viagem> = emptyList(),
 ) {
     val kmComApp: Int get() = if (kmInicial > 0) (moto.kmAtual - kmInicial).coerceAtLeast(0) else 0
 }
@@ -70,6 +71,10 @@ val CONQUISTAS = listOf(
     },
     Conquista("madrugador", "Madrugador", "Abasteceu antes das 6h da manhã") {
         sim(it.abastecimentos.any { a -> Calendar.getInstance().apply { timeInMillis = a.data }.get(Calendar.HOUR_OF_DAY) < 6 })
+    },
+    Conquista("primeira_viagem", "Pé na Estrada", "Gravou uma viagem de 30 km ou mais") { sim(it.viagens.any { v -> v.km >= 30 }) },
+    Conquista("longa_estrada", "Longa Estrada", "Uma viagem gravada de 300 km ou mais", "km") {
+        Pair((it.viagens.maxOfOrNull { v -> v.km } ?: 0.0).toInt(), 300)
     },
     Conquista("fe_no_tanque", "Fé no Tanque", "Chegou ao posto com o tanque quase seco. Não repita!", aviso = true) {
         sim(it.abastecimentos.any { a -> a.litros >= it.moto.tanque * 0.9 })

@@ -103,6 +103,9 @@ val MEDALHA = listOf(
     "....RRk....kooo...",
 )
 
+val ICON_PIN = listOf("..kkkkk..", ".kkkkkkk.", "kkk...kkk", "kkk...kkk", ".kkkkkkk.", "..kkkkk..", "...kkk...", "....k....", "....k....")
+val ICON_MAIS = listOf(".........", "kk..kk..k", "kk..kk..k", ".........", ".........", "kk..kk..k", "kk..kk..k", ".........", ".........")
+
 val ICON_DROP = listOf("....k....", "...kkk...", "...kkk...", "..kkkkk..", ".kkkkkkk.", ".kkkkkkk.", ".kkkkkkk.", "..kkkkk..", "...kkk...")
 
 /** Desenha um sprite a partir de linhas de texto: cada letra é um pixel colorido. */

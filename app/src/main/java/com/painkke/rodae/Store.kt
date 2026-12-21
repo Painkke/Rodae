@@ -63,6 +63,10 @@ class Store(context: Context) {
         prefs.edit().putString("moto", o.toString()).apply()
     }
 
+    /** Leitura e gravação simples de um texto (usado pelas partes novas: viagens, contato...). */
+    fun prefsTexto(chave: String): String? = prefs.getString(chave, null)
+    fun salvarTexto(chave: String, valor: String) = prefs.edit().putString(chave, valor).apply()
+
     /** Chave gratuita do Gemini (Google AI Studio). Fica só neste celular. */
     fun loadChave(): String = prefs.getString("geminiChave", "") ?: ""
     fun saveChave(chave: String) = prefs.edit().putString("geminiChave", chave.trim()).apply()

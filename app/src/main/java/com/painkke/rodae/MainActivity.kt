@@ -77,9 +77,9 @@ class MainActivity : ComponentActivity() {
 enum class Aba(val titulo: String, val icone: List<String>) {
     PAINEL("Painel", ICON_HOME),
     CONSUMO("Abastecer", ICON_FUEL),
+    MAPA("Mapa", ICON_PIN),
     REVISAO("Revisão", ICON_WRENCH),
-    CONQUISTAS("Conquistas", ICON_TROPHY),
-    MOTO("Moto", ICON_MOTO),
+    MAIS("Mais", ICON_MAIS),
 }
 
 @Composable
@@ -94,11 +94,13 @@ fun RodaeApp() {
     var cor by remember { mutableStateOf(corMoto(store.loadCorMoto())) }
     var docs by remember { mutableStateOf(store.loadDocumentos()) }
     var novas by remember { mutableStateOf<List<Conquista>>(emptyList()) }
-    var aba by remember { mutableStateOf(if (store.loadMoto().kmAtual == 0) Aba.MOTO else Aba.PAINEL) }
-    var naChecklist by remember { mutableStateOf(false) }
+    var aba by remember { mutableStateOf(if (store.loadMoto().kmAtual == 0) Aba.MAIS else Aba.PAINEL) }
+    var sub by remember { mutableStateOf(if (store.loadMoto().kmAtual == 0) Sub.MOTO else null) }
+    var modoMapa by remember { mutableStateOf(ModoMapa.PERTO) }
+    var viagens by remember { mutableStateOf(store.loadViagens()) }
     val rolagem = rememberScrollState()
 
-    fun dados() = DadosConquista(moto, store.loadKmInicial(), lista, manutencoes, store.checklistJaCompleto(), docs)
+    fun dados() = DadosConquista(moto, store.loadKmInicial(), lista, manutencoes, store.checklistJaCompleto(), docs, viagens)
 
     /** Confere conquistas novas depois de qualquer mudança. */
     fun conferir() {
@@ -143,52 +145,91 @@ fun RodaeApp() {
             pedirAviso.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    LaunchedEffect(aba, naChecklist) { rolagem.scrollTo(0) }
+    LaunchedEffect(aba, sub) { rolagem.scrollTo(0) }
+    // Quando uma gravação termina, atualiza a lista de viagens e as conquistas.
+    LaunchedEffect(TrajetoAtual.ultimaSalva) {
+        if (TrajetoAtual.ultimaSalva != null) {
+            viagens = store.loadViagens()
+            conferir()
+        }
+    }
+    fun abrirSub(s: Sub) { aba = Aba.MAIS; sub = s }
 
     Column(Modifier.fillMaxSize().background(Cream)) {
-        Column(
+        if (aba == Aba.MAPA && sub == null) {
+            Box(Modifier.weight(1f)) {
+                TelaMapa(
+                    modoMapa, { modoMapa = it }, moto, lista,
+                    abrirEmergencia = { abrirSub(Sub.EMERGENCIA) },
+                    abrirViagens = { abrirSub(Sub.VIAGENS) },
+                    somarKm = { km -> salvarMoto(moto.copy(kmAtual = moto.kmAtual + km.toInt())) },
+                )
+            }
+        } else Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rolagem)
                 .padding(horizontal = 18.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (naChecklist) {
-                TelaChecklist(store, mudou = { docs = store.loadDocumentos(); conferir() }, voltar = { naChecklist = false })
-            } else when (aba) {
-                Aba.PAINEL -> Painel(
-                    moto, lista, itens, docs, cor, novas,
-                    salvar = ::salvarMoto,
-                    trocarOleo = { km ->
-                        val oleo = itens.firstOrNull { it.id == "oleo" }
-                        val noPrazo = if (oleo != null && oleo.restante(km) >= 0) listOf("oleo") else emptyList()
-                        registrarManutencao(
-                            Manutencao(System.currentTimeMillis(), km, listOf("oleo"), 0.0, noPrazo),
-                            itens.map { if (it.id == "oleo") it.copy(ultima = km) else it },
-                        )
+            val voltarMais = { sub = null }
+            when (sub) {
+                Sub.CHECKLIST -> TelaChecklist(store, mudou = { docs = store.loadDocumentos(); conferir() }, voltar = voltarMais)
+                Sub.CONQUISTAS -> {
+                    TextButton(onClick = voltarMais) { Text("‹ Voltar", style = body(14, DarkOrange)) }
+                    TelaConquistas(dados(), conquistas)
+                }
+                Sub.MOTO -> {
+                    TextButton(onClick = voltarMais) { Text("‹ Voltar", style = body(14, DarkOrange)) }
+                    TelaMoto(
+                        moto, cor,
+                        mudarCor = { cor = it; store.saveCorMoto(it.id) },
+                    ) { salvarMoto(it); sub = null; aba = Aba.PAINEL }
+                }
+                Sub.VIAGENS -> TelaViagens(
+                    viagens,
+                    apagar = { v ->
+                        viagens = viagens.filter { it.id != v.id }
+                        store.saveViagens(viagens)
+                        apagarPercurso(context, v.id)
                     },
-                    irConsumo = { aba = Aba.CONSUMO },
-                    irChecklist = { naChecklist = true },
-                    irConquistas = { novas = emptyList(); aba = Aba.CONQUISTAS },
-                    fecharNovas = { novas = emptyList() },
+                    voltar = voltarMais,
                 )
-                Aba.CONSUMO -> TelaConsumo(
-                    moto, lista,
-                    salvar = { a ->
-                        val nova = lista + a
-                        lista = nova
-                        store.saveAbastecimentos(nova)
-                        val odo = a.odometro.toInt()
-                        if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo)) else conferir()
-                    },
-                    alterar = { nova -> lista = nova; store.saveAbastecimentos(nova); conferir() },
-                )
-                Aba.REVISAO -> TelaRevisao(moto, itens, manutencoes, lista, ::registrarManutencao, ::salvarItens)
-                Aba.CONQUISTAS -> TelaConquistas(dados(), conquistas)
-                Aba.MOTO -> TelaMoto(
-                    moto, cor,
-                    mudarCor = { cor = it; store.saveCorMoto(it.id) },
-                ) { salvarMoto(it); aba = Aba.PAINEL }
+                Sub.EMERGENCIA -> TelaEmergencia(store, voltar = voltarMais)
+                null -> when (aba) {
+                    Aba.PAINEL -> Painel(
+                        moto, lista, itens, docs, cor, novas,
+                        salvar = ::salvarMoto,
+                        trocarOleo = { km ->
+                            val oleo = itens.firstOrNull { it.id == "oleo" }
+                            val noPrazo = if (oleo != null && oleo.restante(km) >= 0) listOf("oleo") else emptyList()
+                            registrarManutencao(
+                                Manutencao(System.currentTimeMillis(), km, listOf("oleo"), 0.0, noPrazo),
+                                itens.map { if (it.id == "oleo") it.copy(ultima = km) else it },
+                            )
+                        },
+                        irConsumo = { aba = Aba.CONSUMO },
+                        irChecklist = { abrirSub(Sub.CHECKLIST) },
+                        irConquistas = { novas = emptyList(); abrirSub(Sub.CONQUISTAS) },
+                        fecharNovas = { novas = emptyList() },
+                        irGravar = { modoMapa = ModoMapa.GRAVAR; aba = Aba.MAPA },
+                        irEmergencia = { abrirSub(Sub.EMERGENCIA) },
+                    )
+                    Aba.CONSUMO -> TelaConsumo(
+                        moto, lista,
+                        salvar = { a ->
+                            val nova = lista + a
+                            lista = nova
+                            store.saveAbastecimentos(nova)
+                            val odo = a.odometro.toInt()
+                            if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo)) else conferir()
+                        },
+                        alterar = { nova -> lista = nova; store.saveAbastecimentos(nova); conferir() },
+                    )
+                    Aba.REVISAO -> TelaRevisao(moto, itens, manutencoes, lista, ::registrarManutencao, ::salvarItens)
+                    Aba.MAIS -> TelaMais(::abrirSub)
+                    Aba.MAPA -> {}
+                }
             }
         }
         Row(
@@ -199,12 +240,12 @@ fun RodaeApp() {
                 .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
             Aba.values().forEach { a ->
-                val on = a == aba && !naChecklist
+                val on = a == aba
                 Column(
                     Modifier
                         .weight(1f)
                         .heightIn(min = 56.dp)
-                        .clickable(role = Role.Tab) { aba = a; naChecklist = false },
+                        .clickable(role = Role.Tab) { aba = a; sub = null },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -239,6 +280,8 @@ fun Painel(
     irChecklist: () -> Unit,
     irConquistas: () -> Unit,
     fecharNovas: () -> Unit,
+    irGravar: () -> Unit,
+    irEmergencia: () -> Unit,
 ) {
     var editarKm by remember { mutableStateOf(false) }
     var confirmarOleo by remember { mutableStateOf(false) }
@@ -255,7 +298,7 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.4.2 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.5 · protótipo", style = pixel(13, DarkOrange))
     }
 
     if (novas.isNotEmpty()) {
@@ -324,6 +367,10 @@ fun Painel(
     PixelButton("Registrar abastecimento", irConsumo, bg = Orange, icon = ICON_FUEL)
     PixelButton("Antes de sair: checklist", irChecklist, bg = Yellow, icon = ICON_CHECK)
     PixelButton("Troquei o óleo", { confirmarOleo = true }, bg = Color.White, icon = ICON_DROP)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PixelButton(if (TrajetoAtual.gravando) "Gravando…" else "Gravar viagem", irGravar, Modifier.weight(1f), bg = Green, icon = ICON_PIN)
+        PixelButton("SOS", irEmergencia, Modifier.weight(0.6f), bg = Vermelho)
+    }
 
     if (editarKm) {
         var txt by remember { mutableStateOf(moto.kmAtual.toString()) }

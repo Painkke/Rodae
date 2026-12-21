@@ -11,8 +11,8 @@ android {
         applicationId = "com.painkke.rodae"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.4.2"
+        versionCode = 9
+        versionName = "0.5.0"
     }
 
     // Chave fixa: todo APK gerado pelo GitHub Actions sai com a mesma assinatura,
@@ -58,6 +58,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Avisos diários de manutenção, mesmo com o app fechado
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // Mapa do OpenStreetMap (gratuito, guarda o mapa já visto para usar sem sinal)
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
     // Corrige a rotação das fotos da câmera
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     testImplementation("junit:junit:4.13.2")
