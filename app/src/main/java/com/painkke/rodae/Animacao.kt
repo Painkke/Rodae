@@ -299,7 +299,7 @@ fun BotaoVideo(v: Viagem, cor: CorMoto, store: Store) {
             gerando = false
             if (arquivo != null) Card.compartilhar(context, arquivo, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)", "video/mp4")
         }
-    }) { Text("Vídeo", style = body(14, DarkOrange)) }
+    }) { Text("Postar vídeo", style = body(14, DarkOrange)) }
 
     if (gerando) {
         AlertDialog(

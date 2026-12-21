@@ -395,7 +395,7 @@ private fun PainelGravar(
                 if (TrajetoAtual.carimbosNovos.isNotEmpty()) {
                     Text("Novos carimbos no passaporte: ${TrajetoAtual.carimbosNovos.joinToString(", ")}", style = body(14, Vermelho))
                 }
-                TextButton(onClick = compartilharUltima) { Text("Compartilhar a viagem (imagem)", style = body(14, Green)) }
+                TextButton(onClick = compartilharUltima) { Text("Postar imagem da viagem", style = body(14, Green)) }
                 val ctxV = LocalContext.current
                 val stV = remember { Store(ctxV) }
                 BotaoVideo(v, corMoto(stV.loadCorMoto()), stV)

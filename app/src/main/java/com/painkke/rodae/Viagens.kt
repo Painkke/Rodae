@@ -53,7 +53,7 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
                 TextButton(onClick = {
                     val f = Card.viagem(context, v, lerPercurso(context, v.id), cor, store.cidadesDaViagem(v.id))
                     Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
-                }) { Text("Imagem", style = body(14, Green)) }
+                }) { Text("Postar imagem", style = body(14, Green)) }
                 BotaoVideo(v, cor, store)
             }
             if (aberta == v.id) {

@@ -248,13 +248,8 @@ object Card {
     }
 
     /** Abre o "compartilhar" do Android com a imagem (WhatsApp, Instagram, galeria...). */
+    /** Abre a janela "Postar" (Instagram, WhatsApp, Facebook, galeria ou outros apps). */
     fun compartilhar(context: Context, arquivo: File, texto: String, tipo: String = "image/png") {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fotos", arquivo)
-        val i = Intent(Intent.ACTION_SEND)
-            .setType(tipo)
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_TEXT, texto)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        try { context.startActivity(Intent.createChooser(i, "Compartilhar")) } catch (e: Exception) { }
+        Postar.pendente = PedidoPostar(arquivo, texto, tipo)
     }
 }

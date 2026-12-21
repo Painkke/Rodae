@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = esquema) {
                 RodaeApp()
                 AvisoDeErro()
+                JanelaPostar()
             }
         }
     }
@@ -337,7 +338,7 @@ fun Painel(
             Text("RODAÊ", style = pixel(26))
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("v0.9.3 · protótipo", style = pixel(13, DarkOrange))
+            Text("v0.9.4 · protótipo", style = pixel(13, DarkOrange))
             val ctxTema = LocalContext.current
             Box(
                 Modifier
