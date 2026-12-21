@@ -68,6 +68,8 @@ fun MapaOsm(
     aoMover: ((Ponto) -> Unit)? = null,
     /** Mude este número para pedir de novo "vá para o centro" (mesmo que o ponto seja o mesmo). */
     pedidoCentro: Int = 0,
+    /** Se passar, tocar num marcador chama isto (em vez do balãozinho padrão). */
+    aoTocar: ((Marcador) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val mapa = remember {
@@ -137,6 +139,7 @@ fun MapaOsm(
                     snippet = mk.detalhe
                     icon = bolinha(m.context, mk.cor, mk.tamanhoDp)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    if (aoTocar != null) setOnMarkerClickListener { _, _ -> aoTocar(mk); true }
                 })
             }
             minhaPosicao?.let { p ->

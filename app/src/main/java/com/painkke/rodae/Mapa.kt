@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +64,7 @@ fun TelaMapa(
     var categorias by remember { mutableStateOf(Categoria.values().toSet()) }
     var raio by remember { mutableStateOf(5) }
     var lugares by remember { mutableStateOf<List<Lugar>>(emptyList()) }
+    var tocado by remember { mutableStateOf<Lugar?>(null) }
     var statusPerto by remember { mutableStateOf<String?>(null) }
     var buscando by remember { mutableStateOf(false) }
 
@@ -184,7 +186,9 @@ fun TelaMapa(
             MapaOsm(
                 Modifier.fillMaxSize(), centro, marcadores, linhas, minhaPos, enquadrar,
                 aoMover = { centroDoMapa = it }, pedidoCentro = pedidoCentro,
+                aoTocar = if (modo == ModoMapa.PERTO) { mk -> tocado = lugares.firstOrNull { it.ponto == mk.ponto } } else null,
             )
+            tocado?.let { l -> JanelaRota(l) { tocado = null } }
             if (permitido) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp).background(CartaoFundo).border(3.dp, Borda)
@@ -311,6 +315,7 @@ private fun PainelPerto(
             ) { Text("$r km", style = pixel(15, if (on) Navy else if (buscando) Slate else Tinta)) }
         }
     }
+    var escolhido by remember { mutableStateOf<Lugar?>(null) }
     var segundos by remember { mutableStateOf(0) }
     LaunchedEffect(buscando) {
         segundos = 0
@@ -324,7 +329,8 @@ private fun PainelPerto(
         enabled = !buscando,
     )
     status?.let { Text(it, style = body(12, Slate)) }
-    lugares.take(25).forEach { l ->
+    var mostrar by remember(lugares) { mutableStateOf(25) }
+    lugares.take(mostrar).forEach { l ->
         Row(
             Modifier.fillMaxWidth().background(CartaoFundo).border(2.dp, Borda).clickable { focar(l) }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -335,9 +341,16 @@ private fun PainelPerto(
                 Text(l.nome, style = body(14), maxLines = 1)
                 Text("${l.categoria.nome} · ${fmt(l.distanciaKm, 1)} km", style = body(12, Slate))
             }
-            TextButton(onClick = { abrirNoMapa(context, l.ponto, l.nome) }) { Text("Ir", style = pixel(15, DarkOrange)) }
+            TextButton(onClick = { escolhido = l }) { Text("Ir", style = pixel(15, DarkOrange)) }
         }
     }
+    if (lugares.size > mostrar) {
+        TextButton(onClick = { mostrar += 25 }) {
+            Text("Mostrar mais (${lugares.size - mostrar} mais longe)", style = body(14, DarkOrange))
+        }
+    }
+    Text("Dica: toque numa bolinha do mapa para traçar a rota até ela.", style = body(12, Slate))
+    escolhido?.let { l -> JanelaRota(l) { escolhido = null } }
     Text("Dados do OpenStreetMap, um mapa colaborativo: pode faltar lugar.", style = body(11, Slate))
 }
 
@@ -397,4 +410,23 @@ private fun PainelGravar(
         if (!permitido) Text("Vai pedir a permissão de localização.", style = body(12, Slate))
         TextButton(onClick = abrirViagens) { Text("Minhas viagens gravadas", style = body(14, DarkOrange)) }
     }
+}
+
+/** Janela com o lugar escolhido e os botões de rota (Google Maps ou Waze). */
+@Composable
+fun JanelaRota(l: Lugar, fechar: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = fechar,
+        title = { Text(l.nome, style = pixel(20)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${l.categoria.nome} · ${fmt(l.distanciaKm, 1)} km", style = body(14, Slate))
+                PixelButton("Rota no Google Maps", { rotaNoGoogleMaps(context, l.ponto); fechar() }, Modifier.fillMaxWidth(), bg = Yellow, icon = ICON_PIN)
+                PixelButton("Rota no Waze", { rotaNoWaze(context, l.ponto); fechar() }, Modifier.fillMaxWidth(), bg = CartaoFundo, icon = ICON_PIN)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = fechar) { Text("Fechar") } },
+    )
 }

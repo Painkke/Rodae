@@ -49,6 +49,21 @@ fun mandarWhatsApp(context: Context, telefone: String, texto: String) {
 }
 
 /** Abre o lugar no app de mapas (Google Maps, Waze...). */
+/** Abre o Google Maps já traçando a rota até o ponto. */
+fun rotaNoGoogleMaps(context: Context, p: Ponto) {
+    val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=driving")
+    val i = Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")
+    try { context.startActivity(i) } catch (e: Exception) {
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
+    }
+}
+
+/** Abre o Waze já navegando até o ponto (sem Waze, abre a página dele). */
+fun rotaNoWaze(context: Context, p: Ponto) {
+    val uri = Uri.parse("https://waze.com/ul?ll=${p.lat},${p.lon}&navigate=yes")
+    try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
+}
+
 fun abrirNoMapa(context: Context, p: Ponto, nome: String) {
     val uri = Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}(${Uri.encode(nome)})")
     try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (e: Exception) { }
