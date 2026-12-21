@@ -221,6 +221,8 @@ fun RodaeApp() {
                     voltar = voltarMais,
                 )
                 Sub.EMERGENCIA -> TelaEmergencia(store, voltar = voltarMais)
+                Sub.DIARIO -> TelaDiario(store, voltar = voltarMais)
+                Sub.RETROSPECTIVA -> TelaRetrospectiva(store, viagens, lista, manutencoes, conquistas, cor, voltar = voltarMais)
                 null -> when (aba) {
                     Aba.PAINEL -> Painel(
                         moto, lista, itens, docs, cor, novas,
@@ -323,7 +325,7 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.7 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.8 · protótipo", style = pixel(13, DarkOrange))
     }
 
     if (novas.isNotEmpty()) {

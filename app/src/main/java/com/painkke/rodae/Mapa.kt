@@ -369,6 +369,11 @@ private fun PainelGravar(
         }
         if (TrajetoAtual.semSinal) Text("Esperando sinal do GPS… fique em lugar aberto.", style = body(13, DarkOrange))
         Text("Pode desligar a tela e guardar o celular: a gravação continua (aparece uma notificação).", style = body(12, Slate))
+        val ctx = LocalContext.current
+        val st = remember { Store(ctx) }
+        var anotadas by remember { mutableStateOf(0) }
+        BotaoAnotar(st) { anotadas++ }
+        if (anotadas > 0) Text("$anotadas nota(s) nesta viagem.", style = body(12, Green))
         PixelButton("Parar e salvar", parar, bg = Vermelho)
     } else {
         TrajetoAtual.ultimaSalva?.let { v ->
@@ -377,7 +382,10 @@ private fun PainelGravar(
                 if (TrajetoAtual.carimbosNovos.isNotEmpty()) {
                     Text("Novos carimbos no passaporte: ${TrajetoAtual.carimbosNovos.joinToString(", ")}", style = body(14, Vermelho))
                 }
-                TextButton(onClick = compartilharUltima) { Text("Compartilhar a viagem", style = body(14, Green)) }
+                TextButton(onClick = compartilharUltima) { Text("Compartilhar a viagem (imagem)", style = body(14, Green)) }
+                val ctxV = LocalContext.current
+                val stV = remember { Store(ctxV) }
+                BotaoVideo(v, corMoto(stV.loadCorMoto()), stV)
                 TextButton(onClick = { somarKm(v.km); TrajetoAtual.ultimaSalva = null }) {
                     Text("Somar ${fmt(v.km, 0)} km ao hodômetro do app", style = body(14, DarkOrange))
                 }

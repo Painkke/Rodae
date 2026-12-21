@@ -10,6 +10,14 @@ App Android de apoio ao motociclista, pensado para quem está começando a viaja
 
 Tudo fica salvo no próprio celular. Sem internet, sem login.
 
+## Versão 0.8
+
+- **Vídeo da viagem:** animação estilo Relive (rota sendo desenhada, moto andando, km subindo, notas do diário aparecendo), MP4 vertical pronto para story
+- **Diário de viagem:** notas com foto presas no lugar onde foram feitas; aparecem no mapa e em cada viagem
+- **Retrospectiva do ano:** km, viagens, mês mais rodado, cidades novas, gasto e conquistas, com card para compartilhar
+- **Modo noturno e letras grandes:** tema escuro (automático, claro ou noturno), mapa escurecido e botões maiores para usar de luva
+- **Lista de bagagem:** o que levar por tipo de viagem (bate-volta, vários dias, chuva, garupa, terra)
+
 ## Como baixar o APK
 
 Cada envio para a branch `main` gera o APK no GitHub Actions: aba **Actions** → execução mais recente → **Artifacts** → `Rodae-apk`.

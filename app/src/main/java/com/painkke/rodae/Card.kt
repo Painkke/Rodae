@@ -22,26 +22,26 @@ import kotlin.math.cos
  * A rota é desenhada estilizada, sem o mapa de fundo: fica limpa e não depende de internet.
  */
 object Card {
-    private const val W = 1080
-    private const val H = 1920
-    private val CREME = 0xFFFFF4DC.toInt()
-    private val AZUL = 0xFF1B2238.toInt()
-    private val LARANJA = 0xFFF2722B.toInt()
-    private val LARANJA_ESC = 0xFFC9521A.toInt()
-    private val AMARELO = 0xFFFFC94A.toInt()
-    private val CINZA = 0xFF4A5468.toInt()
+    internal const val W = 1080
+    internal const val H = 1920
+    internal val CREME = 0xFFFFF4DC.toInt()
+    internal val AZUL = 0xFF1B2238.toInt()
+    internal val LARANJA = 0xFFF2722B.toInt()
+    internal val LARANJA_ESC = 0xFFC9521A.toInt()
+    internal val AMARELO = 0xFFFFC94A.toInt()
+    internal val CINZA = 0xFF4A5468.toInt()
 
-    private fun fonte(context: Context): Typeface =
+    internal fun fonte(context: Context): Typeface =
         ResourcesCompat.getFont(context, R.font.pixelify_sans) ?: Typeface.MONOSPACE
 
-    private fun pincel(cor: Int, tamanho: Float, tipo: Typeface? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal fun pincel(cor: Int, tamanho: Float, tipo: Typeface? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = cor
         textSize = tamanho
         if (tipo != null) typeface = tipo
     }
 
     /** Quebra o texto em linhas que caibam em [largura]. */
-    private fun linhas(texto: String, p: Paint, largura: Float): List<String> {
+    internal fun linhas(texto: String, p: Paint, largura: Float): List<String> {
         val out = mutableListOf<String>()
         var atual = ""
         texto.split(" ").forEach { palavra ->
@@ -53,7 +53,7 @@ object Card {
     }
 
     /** Desenha um sprite de letras (mesma paleta do app) com o canto superior esquerdo em (x, y). */
-    private fun sprite(c: Canvas, rows: List<String>, x: Float, y: Float, px: Float, extra: Map<Char, Int> = emptyMap()) {
+    internal fun sprite(c: Canvas, rows: List<String>, x: Float, y: Float, px: Float, extra: Map<Char, Int> = emptyMap()) {
         val p = Paint()
         rows.forEachIndexed { j, row ->
             row.forEachIndexed { i, ch ->
@@ -65,20 +65,20 @@ object Card {
     }
 
     /** Caixa com borda grossa e sombra deslocada, estilo pixel. */
-    private fun caixa(c: Canvas, r: RectF, fundo: Int) {
+    internal fun caixa(c: Canvas, r: RectF, fundo: Int) {
         c.drawRect(r.left + 14, r.top + 14, r.right + 14, r.bottom + 14, pincel(AZUL, 0f))
         c.drawRect(r, pincel(fundo, 0f))
         val borda = pincel(AZUL, 0f).apply { style = Paint.Style.STROKE; strokeWidth = 10f }
         c.drawRect(r, borda)
     }
 
-    private fun topo(c: Canvas, f: Typeface, subtitulo: String) {
+    internal fun topo(c: Canvas, f: Typeface, subtitulo: String) {
         c.drawRect(0f, 0f, W.toFloat(), 230f, pincel(AZUL, 0f))
         c.drawText("RODAÊ", 70f, 140f, pincel(CREME, 110f, f))
         c.drawText(subtitulo, 74f, 200f, pincel(AMARELO, 40f, f))
     }
 
-    private fun rodape(c: Canvas, f: Typeface) {
+    internal fun rodape(c: Canvas, f: Typeface) {
         val p = pincel(CINZA, 34f, f).apply { textAlign = Paint.Align.CENTER }
         c.drawText("feito com o Rodaê · app de quem roda de moto", W / 2f, H - 60f, p)
     }
@@ -185,11 +185,66 @@ object Card {
         return salvar(context, bmp, "conquista-${cq.id}.png")
     }
 
+    /** Card da retrospectiva do ano: km grande, frase e uma grade de números. */
+    fun retrospectiva(context: Context, r: Retrospectiva, cor: CorMoto): File {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val f = fonte(context)
+        c.drawColor(CREME)
+        topo(c, f, "retrospectiva ${r.ano}")
+
+        val box = RectF(70f, 300f, W - 84f, 820f)
+        caixa(c, box, AZUL)
+        c.drawText("EU RODEI", box.left + 60, box.top + 110, pincel(AMARELO, 52f, f))
+        val kmTxt = "${fmt(r.km, 0)} km"
+        var tam = 190f
+        val pKm = pincel(CREME, tam, f)
+        while (pKm.measureText(kmTxt) > box.width() - 120 && tam > 80) { tam -= 10; pKm.textSize = tam }
+        c.drawText(kmTxt, box.left + 60, box.top + 320, pKm)
+        val pf = pincel(CREME, 40f)
+        var yf = box.top + 410
+        linhas(fraseDoAno(r.km), pf, box.width() - 120).take(2).forEach { c.drawText(it, box.left + 60, yf, pf); yf += 52 }
+
+        // Grade 2 x 3 de números
+        val itens = buildList {
+            add("VIAGENS" to "${r.viagens}")
+            add("HORAS" to duracaoTexto(r.horas))
+            add("MAIOR VIAGEM" to "${fmt(r.maiorViagemKm, 0)} km")
+            add("CIDADES NOVAS" to "${r.cidadesNovas.size}")
+            add("COMBUSTÍVEL" to "R$ ${fmt(r.gastoCombustivel, 0)}")
+            add("CONQUISTAS" to "${r.conquistas}")
+        }
+        val rot = pincel(CINZA, 34f)
+        val num = pincel(AZUL, 76f, f)
+        itens.forEachIndexed { i, (t, v) ->
+            val x = 70f + (i % 2) * 500f
+            val y = 930f + (i / 2) * 190f
+            c.drawText(t, x, y, rot)
+            var ts = 76f
+            num.textSize = ts
+            while (num.measureText(v) > 440 && ts > 40) { ts -= 4; num.textSize = ts }
+            c.drawText(v, x, y + 90, num)
+        }
+        r.melhorMes?.let { (mes, km) ->
+            c.drawText("Mês mais rodado: ${MESES[mes - 1]} (${fmt(km, 0)} km)", 70f, 1540f, pincel(LARANJA_ESC, 42f, f))
+        }
+        if (r.cidadesNovas.isNotEmpty()) {
+            val p = pincel(AZUL, 36f)
+            var y = 1620f
+            linhas(r.cidadesNovas.joinToString(", ") { it.substringBefore("/") }, p, W - 420f).take(2).forEach {
+                c.drawText(it, 70f, y, p); y += 50f
+            }
+        }
+        sprite(c, MOTO, W - 70f - 24 * 11f, 1640f, 11f, mapOf('o' to cor.principal.toInt(), 'O' to cor.sombra.toInt()))
+        rodape(c, f)
+        return salvar(context, bmp, "retrospectiva-${r.ano}.png")
+    }
+
     /** Abre o "compartilhar" do Android com a imagem (WhatsApp, Instagram, galeria...). */
-    fun compartilhar(context: Context, arquivo: File, texto: String) {
+    fun compartilhar(context: Context, arquivo: File, texto: String, tipo: String = "image/png") {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fotos", arquivo)
         val i = Intent(Intent.ACTION_SEND)
-            .setType("image/png")
+            .setType(tipo)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_TEXT, texto)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

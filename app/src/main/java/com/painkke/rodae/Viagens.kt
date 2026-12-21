@@ -25,6 +25,7 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
     var aberta by remember { mutableStateOf<String?>(null) }
     var confirmar by remember { mutableStateOf<Viagem?>(null) }
     val df = remember { SimpleDateFormat("dd/MM/yy 'às' HH:mm", Locale("pt", "BR")) }
+    val notas = remember { store.loadNotas() }
 
     TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
     Titulo("Minhas viagens", "${viagens.size} gravada(s) · ${fmt(viagens.sumOf { it.km }, 0)} km no total")
@@ -38,17 +39,22 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
                 Text("${fmt(v.km, 1)} km", style = pixel(18))
             }
             val media = if (v.horas > 0) v.km / v.horas else 0.0
+            val qtdNotas = notasDaViagem(v, notas).size
+            if (qtdNotas > 0) Text("$qtdNotas nota(s) no diário", style = body(12, DarkOrange))
             Text("${duracaoTexto(v.horas)} · média ${fmt(media, 0)} km/h · máx. ${fmt(v.velMaxKmh, 0)} km/h", style = body(13))
             if (v.velMaxKmh > 130) Text("Velocidade bem alta para moto: talvez parte foi de carro ou ônibus.", style = body(12, DarkOrange))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { aberta = if (aberta == v.id) null else v.id }) {
                     Text(if (aberta == v.id) "Fechar mapa" else "Ver no mapa", style = body(14, DarkOrange))
                 }
+                TextButton(onClick = { confirmar = v }) { Text("Apagar", style = body(14, Slate)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
                     val f = Card.viagem(context, v, lerPercurso(context, v.id), cor, store.cidadesDaViagem(v.id))
                     Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
-                }) { Text("Compartilhar", style = body(14, Green)) }
-                TextButton(onClick = { confirmar = v }) { Text("Apagar", style = body(14, Slate)) }
+                }) { Text("Imagem", style = body(14, Green)) }
+                BotaoVideo(v, cor, store)
             }
             if (aberta == v.id) {
                 val pontos = remember(v.id) { lerPercurso(context, v.id) }
@@ -58,13 +64,14 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
                         listOf(
                             Marcador(pontos.first(), "Saída", cor = 0xFF2E9E6A.toInt(), tamanhoDp = 18),
                             Marcador(pontos.last(), "Chegada", cor = 0xFFC0392B.toInt(), tamanhoDp = 18),
-                        ),
+                        ) + marcadoresDasNotas(notasDaViagem(v, notas)),
                         listOf(Linha(pontos, 0xFFC9521A.toInt(), 6f)),
                         enquadrar = v.id,
                     )
                 } else {
                     Text("O percurso dessa viagem não ficou salvo.", style = body(13, Slate))
                 }
+                notasDaViagem(v, notas).forEach { CartaoNota(it) }
             }
         }
     }
@@ -80,7 +87,7 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
     }
 }
 
-enum class Sub { CONQUISTAS, MOTO, CHECKLIST, VIAGENS, EMERGENCIA, PASSAPORTE, DESAFIOS }
+enum class Sub { CONQUISTAS, MOTO, CHECKLIST, VIAGENS, EMERGENCIA, PASSAPORTE, DESAFIOS, DIARIO, RETROSPECTIVA }
 
 @Composable
 fun TelaMais(abrir: (Sub) -> Unit) {
@@ -88,8 +95,10 @@ fun TelaMais(abrir: (Sub) -> Unit) {
     PixelButton("Conquistas", { abrir(Sub.CONQUISTAS) }, bg = Yellow, icon = ICON_TROPHY)
     PixelButton("Minhas viagens", { abrir(Sub.VIAGENS) }, icon = ICON_PIN)
     PixelButton("Desafios (selfie na prefeitura)", { abrir(Sub.DESAFIOS) }, bg = Orange, icon = ICON_TROPHY)
-    PixelButton("Passaporte de cidades", { abrir(Sub.PASSAPORTE) }, bg = androidx.compose.ui.graphics.AvisoFundo, icon = ICON_CHECK)
-    PixelButton("Checklist e documentos", { abrir(Sub.CHECKLIST) }, bg = androidx.compose.ui.graphics.Color.White, icon = ICON_CHECK)
-    PixelButton("Minha moto e configurações", { abrir(Sub.MOTO) }, bg = androidx.compose.ui.graphics.Color.White, icon = ICON_MOTO)
+    PixelButton("Passaporte de cidades", { abrir(Sub.PASSAPORTE) }, bg = AvisoFundo, icon = ICON_CHECK)
+    PixelButton("Diário de viagem", { abrir(Sub.DIARIO) }, bg = Yellow, icon = ICON_PIN)
+    PixelButton("Retrospectiva do ano", { abrir(Sub.RETROSPECTIVA) }, bg = Orange, icon = ICON_TROPHY)
+    PixelButton("Checklist, bagagem e documentos", { abrir(Sub.CHECKLIST) }, bg = CartaoFundo, icon = ICON_CHECK)
+    PixelButton("Minha moto e configurações", { abrir(Sub.MOTO) }, bg = CartaoFundo, icon = ICON_MOTO)
     PixelButton("Emergência", { abrir(Sub.EMERGENCIA) }, bg = Vermelho)
 }
