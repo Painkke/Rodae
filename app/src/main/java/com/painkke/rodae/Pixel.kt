@@ -107,7 +107,7 @@ val ICON_DROP = listOf("....k....", "...kkk...", "...kkk...", "..kkkkk..", ".kkk
 
 /** Desenha um sprite a partir de linhas de texto: cada letra é um pixel colorido. */
 @Composable
-fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null, cinza: Boolean = false) {
+fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null, cinza: Boolean = false, extra: Map<Char, Color> = emptyMap()) {
     val w = rows.maxOf { it.length }
     val h = rows.size
     Canvas(Modifier.size(pixelSize * w, pixelSize * h)) {
@@ -115,7 +115,7 @@ fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null, cinza: B
         rows.forEachIndexed { y, row ->
             row.forEachIndexed { x, c ->
                 if (c != '.') {
-                    var color = tint ?: PALETTE[c] ?: Navy
+                    var color = tint ?: extra[c] ?: PALETTE[c] ?: Navy
                     if (cinza) {
                         val lum = 0.3f * color.red + 0.59f * color.green + 0.11f * color.blue
                         val v = 0.45f + lum * 0.45f

@@ -50,11 +50,25 @@ fun reduzir(bmp: Bitmap, largura: Int, altura: Int): Bitmap {
     return Bitmap.createScaledBitmap(atual, largura, altura, true)
 }
 
+/** Reduz o recorte para no máximo 44 × 32 e converte em pixel art. */
+fun pixelizarBitmap(recorte: Bitmap): SpriteMoto? {
+    var tw = 44
+    var th = (recorte.height * tw / recorte.width).coerceAtLeast(8)
+    if (th > 32) {
+        th = 32
+        tw = (recorte.width * th / recorte.height).coerceAtLeast(8)
+    }
+    val pequeno = reduzir(recorte, tw, th)
+    val px = IntArray(tw * th)
+    pequeno.getPixels(px, 0, tw, 0, 0, tw, th)
+    return pixelizar(px, tw, th).takeIf { it.rows.isNotEmpty() }
+}
+
 /**
  * Transforma a foto da moto em pixel art. [caixa] é a área da moto (ymin, xmin, ymax, xmax de 0 a 1000)
  * vinda da IA; sem ela, usa o centro da foto.
  */
-fun motoDaFoto(context: Context, uri: Uri, caixa: List<Int>?): List<String>? {
+fun motoDaFoto(context: Context, uri: Uri, caixa: List<Int>?): SpriteMoto? {
     val bmp = carregarBitmap(context, uri, 1600) ?: return null
     val w = bmp.width
     val h = bmp.height
@@ -69,19 +83,32 @@ fun motoDaFoto(context: Context, uri: Uri, caixa: List<Int>?): List<String>? {
     } else {
         listOf(h / 10, w / 10, h * 9 / 10, w * 9 / 10)
     }
-    val cw = (x1 - x0).coerceAtLeast(1)
-    val ch = (y1 - y0).coerceAtLeast(1)
-    val recorte = Bitmap.createBitmap(bmp, x0, y0, cw.coerceAtMost(w - x0), ch.coerceAtMost(h - y0))
+    val cw = (x1 - x0).coerceAtLeast(1).coerceAtMost(w - x0)
+    val ch = (y1 - y0).coerceAtLeast(1).coerceAtMost(h - y0)
+    return pixelizarBitmap(Bitmap.createBitmap(bmp, x0, y0, cw, ch))
+}
 
-    // Até 44 de largura e 32 de altura, mantendo a proporção
-    var tw = 44
-    var th = (recorte.height * tw / recorte.width).coerceAtLeast(8)
-    if (th > 32) {
-        th = 32
-        tw = (recorte.width * th / recorte.height).coerceAtLeast(8)
+/**
+ * O desenho que a IA devolve vem com bastante fundo liso em volta:
+ * corta essa sobra (pela cor dos cantos) antes de converter.
+ */
+fun motoDoDesenho(desenho: Bitmap): SpriteMoto? {
+    val w = desenho.width
+    val h = desenho.height
+    val cantos = listOf(desenho.getPixel(0, 0), desenho.getPixel(w - 1, 0), desenho.getPixel(0, h - 1), desenho.getPixel(w - 1, h - 1))
+        .map { it and 0xFFFFFF }
+    var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+    val passo = maxOf(1, minOf(w, h) / 256)
+    for (y in 0 until h step passo) for (x in 0 until w step passo) {
+        val c = desenho.getPixel(x, y) and 0xFFFFFF
+        if (cantos.all { distCor(c, it) > 35 }) {
+            if (x < x0) x0 = x; if (x > x1) x1 = x
+            if (y < y0) y0 = y; if (y > y1) y1 = y
+        }
     }
-    val pequeno = reduzir(recorte, tw, th)
-    val px = IntArray(tw * th)
-    pequeno.getPixels(px, 0, tw, 0, 0, tw, th)
-    return pixelizar(px, tw, th).takeIf { it.isNotEmpty() }
+    if (x1 <= x0 || y1 <= y0) return null
+    val m = maxOf(2, (x1 - x0) / 30)
+    x0 = (x0 - m).coerceAtLeast(0); y0 = (y0 - m).coerceAtLeast(0)
+    x1 = (x1 + m).coerceAtMost(w - 1); y1 = (y1 + m).coerceAtMost(h - 1)
+    return pixelizarBitmap(Bitmap.createBitmap(desenho, x0, y0, x1 - x0 + 1, y1 - y0 + 1))
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
@@ -32,50 +33,73 @@ import kotlin.concurrent.thread
 
 /** A moto da pessoa (se ela fez a pixel art) ou o desenho padrão, cabendo em [largura]. */
 @Composable
-fun MotoSprite(rows: List<String>?, largura: Dp) {
-    val r = rows ?: MOTO
+fun MotoSprite(sprite: SpriteMoto?, largura: Dp) {
+    val r = sprite?.rows ?: MOTO
+    val extra = remember(sprite) { sprite?.cores?.mapValues { (_, v) -> Color(0xFF000000.toInt() or v) } ?: emptyMap() }
     Box(Modifier.semantics { contentDescription = "Sua moto em pixel art" }) {
-        PixelSprite(r, largura / r.maxOf { it.length })
+        PixelSprite(r, largura / r.maxOf { it.length }, extra = extra)
     }
 }
 
 /** Cartão da tela Moto: foto da moto vira pixel art. */
 @Composable
-fun CartaoMotoPixel(sprite: List<String>?, mudar: (List<String>?) -> Unit) {
+fun CartaoMotoPixel(sprite: SpriteMoto?, mudar: (SpriteMoto?) -> Unit) {
     val context = LocalContext.current
     val store = remember { Store(context) }
     var status by remember { mutableStateOf<String?>(null) }
     var fotoUri by remember { mutableStateOf<Uri?>(null) }
     val main = remember { Handler(Looper.getMainLooper()) }
 
+    fun mostrar(sprite: SpriteMoto?, aviso: String) {
+        if (sprite != null) {
+            mudar(sprite)
+            status = aviso
+        } else {
+            status = "Não consegui desenhar com essa foto. Tente outra."
+        }
+    }
+
+    /** Desenho feito no próprio celular a partir da foto (recortando pela caixa, se houver). */
     fun montar(uri: Uri, caixa: List<Int>?, aviso: String?) {
         status = "Desenhando sua moto…"
         thread {
-            val rows = try { motoDaFoto(context, uri, caixa) } catch (e: Exception) { null }
-            main.post {
-                if (rows != null) {
-                    mudar(rows)
-                    status = aviso ?: "Pronto! Se não gostou, tente outra foto: de lado, com a moto inteira e fundo liso."
-                } else {
-                    status = "Não consegui desenhar com essa foto. Tente outra."
-                }
-            }
+            val sprite = try { motoDaFoto(context, uri, caixa) } catch (e: Exception) { null }
+            main.post { mostrar(sprite, aviso ?: "Pronto! Se não gostou, tente outra foto: de lado, com a moto inteira e fundo liso.") }
         }
+    }
+
+    /** Sem a IA de desenho: acha a moto na foto e desenha aqui. */
+    fun recortarEMontar(uri: Uri, chave: String, motivo: String?) {
+        status = "Procurando a moto na foto…"
+        Gemini.ler(context, chave, uri, Gemini.PROMPT_MOTO,
+            ok = { json ->
+                val caixa = json.optJSONArray("box_2d")?.let { a -> (0 until a.length()).map { a.optInt(it) } }
+                montar(uri, caixa, motivo ?: if (caixa == null) "A IA não achou a moto; usei o centro da foto." else null)
+            },
+            erro = { msg -> montar(uri, null, "$msg Usei o centro da foto.") },
+        )
     }
 
     fun processar(uri: Uri) {
         val chave = store.loadChave()
         if (chave.isBlank()) {
-            montar(uri, null, "Pronto! Com a chave da IA (mais abaixo) o recorte da moto fica bem melhor.")
+            montar(uri, null, "Pronto! Com a chave da IA (mais abaixo) o desenho fica bem melhor.")
             return
         }
-        status = "Procurando a moto na foto…"
-        Gemini.ler(context, chave, uri, Gemini.PROMPT_MOTO,
-            ok = { json ->
-                val caixa = json.optJSONArray("box_2d")?.let { a -> (0 until a.length()).map { a.optInt(it) } }
-                montar(uri, caixa, if (caixa == null) "A IA não achou a moto; usei o centro da foto." else null)
+        status = "A IA está redesenhando sua moto em pixel art… (leva uns 20 segundos)"
+        Gemini.desenhar(context, chave, uri,
+            ok = { bmp ->
+                thread {
+                    val sprite = try { motoDoDesenho(bmp) } catch (e: Exception) { null }
+                    main.post {
+                        if (sprite != null) mostrar(sprite, "Pronto! Desenhada pela IA. Não gostou? É só tentar de novo, cada vez sai diferente.")
+                        else recortarEMontar(uri, chave, null)
+                    }
+                }
             },
-            erro = { msg -> montar(uri, null, "$msg Usei o centro da foto.") },
+            erro = { msg ->
+                recortarEMontar(uri, chave, "A IA de desenho não respondeu ($msg), então desenhei aqui mesmo.")
+            },
         )
     }
 
@@ -136,7 +160,7 @@ fun CartaoBackup() {
         PixelButton("Salvar backup", {
             val dia = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             salvar.launch("rodae-backup-$dia.json")
-        }, bg = androidx.compose.ui.graphics.Color.White)
+        }, bg = Color.White)
         TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }) {
             Text("Restaurar de um backup", style = body(14, DarkOrange))
         }

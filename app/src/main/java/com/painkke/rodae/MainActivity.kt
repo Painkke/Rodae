@@ -231,7 +231,7 @@ fun Painel(
     lista: List<Abastecimento>,
     itens: List<ItemRevisao>,
     docs: Documentos,
-    sprite: List<String>?,
+    sprite: SpriteMoto?,
     novas: List<Conquista>,
     salvar: (Moto) -> Unit,
     trocarOleo: (Int) -> Unit,
@@ -255,7 +255,7 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.4 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.4.1 · protótipo", style = pixel(13, DarkOrange))
     }
 
     if (novas.isNotEmpty()) {
@@ -380,7 +380,7 @@ fun Campo(label: String, valor: String, onChange: (String) -> Unit, tipo: Keyboa
 }
 
 @Composable
-fun TelaMoto(moto: Moto, sprite: List<String>?, mudarSprite: (List<String>?) -> Unit, salvar: (Moto) -> Unit) {
+fun TelaMoto(moto: Moto, sprite: SpriteMoto?, mudarSprite: (SpriteMoto?) -> Unit, salvar: (Moto) -> Unit) {
     var modelo by remember { mutableStateOf(moto.modelo) }
     var tanque by remember { mutableStateOf(fmt(moto.tanque, 1)) }
     var consumo by remember { mutableStateOf(fmt(moto.consumoPadrao, 0)) }
