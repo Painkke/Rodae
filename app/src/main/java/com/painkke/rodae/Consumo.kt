@@ -40,7 +40,7 @@ import java.util.Date
 
 enum class Alvo { BOMBA, PAINEL }
 
-private fun novaFoto(context: Context): Uri {
+fun novaFoto(context: Context): Uri {
     val dir = File(context.cacheDir, "fotos").apply { mkdirs() }
     val f = File(dir, "foto_${System.currentTimeMillis()}.jpg")
     return FileProvider.getUriForFile(context, "${context.packageName}.fotos", f)

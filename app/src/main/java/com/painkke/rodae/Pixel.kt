@@ -44,9 +44,15 @@ val PixelFont = FontFamily(Font(R.font.pixelify_sans))
 fun pixel(size: Int, color: Color = Navy) = TextStyle(fontFamily = PixelFont, fontSize = size.sp, color = color)
 fun body(size: Int = 15, color: Color = Navy) = TextStyle(fontSize = size.sp, color = color)
 
-private val PALETTE = mapOf(
+/** Paleta dos sprites: cada letra é uma cor. Também usada para converter a foto da moto. */
+val PALETTE = mapOf(
     'k' to Navy, 'o' to Orange, 'O' to DarkOrange, 'y' to Yellow,
     'g' to Color(0xFF8A93A6), 'G' to Color(0xFF4A5468), 'w' to Cream,
+    'p' to Color(0xFFE8B931), 'P' to Color(0xFFB8871A), 'R' to Color(0xFFB23A1E),
+    'r' to Color(0xFF3B4256), 'e' to Green, 'E' to Color(0xFF1E7A50),
+    'b' to Color(0xFF2B6CB0), 'B' to Color(0xFF1E3A6E), 'x' to Color(0xFFC0392B),
+    'K' to Color(0xFF111111), 'W' to Color(0xFFFFFFFF), 'L' to Color(0xFFC9CED8),
+    'M' to Color(0xFF6B4A2B), 'v' to Color(0xFF7A2E8E), 'c' to Color(0xFF3FA7C9),
 )
 
 val MOTO = listOf(
@@ -70,11 +76,38 @@ val MOTO = listOf(
 val ICON_HOME = listOf("....k....", "...kkk...", "..kk.kk..", ".kk...kk.", "kkkkkkkkk", ".k.....k.", ".k.kkk.k.", ".k.k.k.k.", ".kkkkkkk.")
 val ICON_MOTO = listOf(".....kk..", "......k..", "..kkkkk..", ".kkkkkkk.", "kk.....kk", "k.k...k.k", "k.k...k.k", ".k.....k.", ".........")
 val ICON_FUEL = listOf("kkkkk....", "k...k.k..", "k...k..k.", "kkkkk..k.", "kkkkkk.k.", "kkkkk.kk.", "kkkkk.k..", "kkkkk....", "kkkkkk...")
+val ICON_WRENCH = listOf("......kk.", ".....k..k", ".....k.k.", "....kkk..", "...kkk...", "..kkk....", ".kkk.....", "kkk......", "kk.......")
+val ICON_TROPHY = listOf("kkkkkkkkk", "k.kkkkk.k", "k.kkkkk.k", ".kkkkkkk.", "..kkkkk..", "...kkk...", "....k....", "...kkk...", "..kkkkk..")
+val ICON_CHECK = listOf("kkkkkkkkk", "k.......k", "k......kk", "k.....k.k", "kk...k..k", "k.k.k...k", "k..k....k", "k.......k", "kkkkkkkkk")
+
+/** Medalha das conquistas (estrela). Bloqueada aparece em cinza; de aviso, em laranja. */
+val MEDALHA = listOf(
+    "....kkkkkkkkkk....",
+    "..kkppppppppppkk..",
+    ".kppPPPPPPPPPPppk.",
+    ".kpPPPPPPwwPPPPpk.",
+    "kpPPPPPPwwwPPPPPpk",
+    "kpPPPPPwwwwPPPPPpk",
+    "kpPwwwwwwwwwwwwPpk",
+    "kpPPwwwwwwwwwwPPpk",
+    "kpPPPwwwwwwwwPPPpk",
+    "kpPPPPwwwwwwPPPPpk",
+    "kpPPPwwwPPwwwPPPpk",
+    "kpPPPwwPPPPwwPPPpk",
+    ".kpPPPPPPPPPPPPpk.",
+    ".kppPPPPPPPPPPppk.",
+    "..kkppppppppppkk..",
+    "....kkkkkkkkkk....",
+    ".....RRk..koo.....",
+    "....RRRk..kooo....",
+    "....RRk....kooo...",
+)
+
 val ICON_DROP = listOf("....k....", "...kkk...", "...kkk...", "..kkkkk..", ".kkkkkkk.", ".kkkkkkk.", ".kkkkkkk.", "..kkkkk..", "...kkk...")
 
 /** Desenha um sprite a partir de linhas de texto: cada letra é um pixel colorido. */
 @Composable
-fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null) {
+fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null, cinza: Boolean = false) {
     val w = rows.maxOf { it.length }
     val h = rows.size
     Canvas(Modifier.size(pixelSize * w, pixelSize * h)) {
@@ -82,7 +115,12 @@ fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null) {
         rows.forEachIndexed { y, row ->
             row.forEachIndexed { x, c ->
                 if (c != '.') {
-                    val color = tint ?: PALETTE[c] ?: Navy
+                    var color = tint ?: PALETTE[c] ?: Navy
+                    if (cinza) {
+                        val lum = 0.3f * color.red + 0.59f * color.green + 0.11f * color.blue
+                        val v = 0.45f + lum * 0.45f
+                        color = Color(v, v, v)
+                    }
                     drawRect(color, Offset(x * p, y * p), Size(p + 0.5f, p + 0.5f))
                 }
             }

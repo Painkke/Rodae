@@ -98,6 +98,163 @@ class Store(context: Context) {
         }
         prefs.edit().putString("abastecimentos", arr.toString()).apply()
     }
+
+    // ---------- Revisão ----------
+
+    fun loadItens(moto: Moto): List<ItemRevisao> {
+        val raw = prefs.getString("itens", null) ?: return itensPadrao(moto)
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                ItemRevisao(o.getString("id"), o.getString("nome"), o.getInt("intervalo"), o.getInt("ultima"))
+            }
+        } catch (e: Exception) {
+            itensPadrao(moto)
+        }
+    }
+
+    fun temItens(): Boolean = prefs.contains("itens")
+
+    fun saveItens(itens: List<ItemRevisao>) {
+        val arr = JSONArray()
+        itens.forEach { arr.put(JSONObject().put("id", it.id).put("nome", it.nome).put("intervalo", it.intervalo).put("ultima", it.ultima)) }
+        prefs.edit().putString("itens", arr.toString()).apply()
+    }
+
+    fun loadManutencoes(): List<Manutencao> {
+        val raw = prefs.getString("manutencoes", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                Manutencao(
+                    data = o.getLong("data"),
+                    km = o.getInt("km"),
+                    itens = o.getJSONArray("itens").let { a -> (0 until a.length()).map { a.getString(it) } },
+                    valor = o.optDouble("valor", 0.0),
+                    noPrazo = o.optJSONArray("noPrazo")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveManutencoes(lista: List<Manutencao>) {
+        val arr = JSONArray()
+        lista.forEach {
+            arr.put(
+                JSONObject().put("data", it.data).put("km", it.km).put("itens", JSONArray(it.itens))
+                    .put("valor", it.valor).put("noPrazo", JSONArray(it.noPrazo))
+            )
+        }
+        prefs.edit().putString("manutencoes", arr.toString()).apply()
+    }
+
+    // ---------- Conquistas: id -> quando desbloqueou ----------
+
+    fun loadConquistas(): Map<String, Long> {
+        val raw = prefs.getString("conquistas", null) ?: return emptyMap()
+        return try {
+            val o = JSONObject(raw)
+            o.keys().asSequence().associateWith { o.getLong(it) }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveConquistas(m: Map<String, Long>) {
+        val o = JSONObject()
+        m.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("conquistas", o.toString()).apply()
+    }
+
+    // ---------- Checklist e documentos ----------
+
+    fun loadChecklist(): Set<Int> = prefs.getString("checklist", "")!!
+        .split(",").mapNotNull { it.toIntOrNull() }.toSet()
+
+    fun saveChecklist(marcados: Set<Int>) = prefs.edit().putString("checklist", marcados.joinToString(",")).apply()
+
+    fun checklistJaCompleto(): Boolean = prefs.getString("checklistCompleto", "") == "1"
+    fun marcarChecklistCompleto() = prefs.edit().putString("checklistCompleto", "1").apply()
+
+    fun loadDocumentos(): Documentos {
+        val raw = prefs.getString("documentos", null) ?: return Documentos()
+        return try {
+            val o = JSONObject(raw)
+            fun dia(k: String): Long? = if (o.has(k) && !o.isNull(k)) o.getLong(k) else null
+            Documentos(dia("ipva"), dia("licenciamento"), dia("cnh"))
+        } catch (e: Exception) {
+            Documentos()
+        }
+    }
+
+    fun saveDocumentos(d: Documentos) {
+        val o = JSONObject()
+        d.ipva?.let { o.put("ipva", it) }
+        d.licenciamento?.let { o.put("licenciamento", it) }
+        d.cnh?.let { o.put("cnh", it) }
+        prefs.edit().putString("documentos", o.toString()).apply()
+    }
+
+    // ---------- Km em que a pessoa começou a usar o app (para as conquistas de km) ----------
+
+    fun loadKmInicial(): Int = prefs.getString("kmInicial", "")?.toIntOrNull() ?: 0
+    fun saveKmInicial(km: Int) = prefs.edit().putString("kmInicial", km.toString()).apply()
+
+    // ---------- Moto em pixel art (linhas de letras, como os outros sprites) ----------
+
+    fun loadMotoPixel(): List<String>? {
+        val raw = prefs.getString("motoPixel", null) ?: return null
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { arr.getString(it) }.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun saveMotoPixel(rows: List<String>?) {
+        if (rows == null) prefs.edit().remove("motoPixel").apply()
+        else prefs.edit().putString("motoPixel", JSONArray(rows).toString()).apply()
+    }
+
+    // ---------- Último aviso mandado (para não repetir todo dia) ----------
+
+    fun loadUltimoAviso(): Pair<String, Long> =
+        Pair(prefs.getString("ultimoAvisoTexto", "") ?: "", prefs.getString("ultimoAvisoDia", "")?.toLongOrNull() ?: 0L)
+
+    fun saveUltimoAviso(texto: String, dia: Long) =
+        prefs.edit().putString("ultimoAvisoTexto", texto).putString("ultimoAvisoDia", dia.toString()).apply()
+
+    // ---------- Backup ----------
+
+    /** Tudo o que o app guarda, num JSON. A chave da IA fica de fora por segurança. */
+    fun exportar(): String {
+        val dados = JSONObject()
+        prefs.all.forEach { (k, v) -> if (k != "geminiChave" && v is String) dados.put(k, v) }
+        return JSONObject()
+            .put("app", "rodae")
+            .put("versaoBackup", 1)
+            .put("criadoEm", System.currentTimeMillis())
+            .put("dados", dados)
+            .toString(2)
+    }
+
+    /** Restaura um backup. Devolve false se o arquivo não for um backup do Rodaê. */
+    fun importar(texto: String): Boolean {
+        val o = try { JSONObject(texto) } catch (e: Exception) { return false }
+        if (o.optString("app") != "rodae") return false
+        val dados = o.optJSONObject("dados") ?: return false
+        val chave = loadChave()
+        val ed = prefs.edit().clear()
+        dados.keys().forEach { k -> ed.putString(k, dados.getString(k)) }
+        if (chave.isNotBlank()) ed.putString("geminiChave", chave)
+        ed.apply()
+        return true
+    }
 }
 
 /** Um trecho entre dois tanques cheios: km rodados e litros gastos nele. */

@@ -2,7 +2,6 @@ package com.painkke.rodae
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -34,21 +33,16 @@ object Gemini {
             "(dígito em caixa de outra cor), não o inclua. " +
             "Responda apenas com JSON no formato {\"km\": 7302}, com null se não der para ler."
 
-    /** Reduz a foto para no máximo 1600 px e transforma em JPEG base64. */
+    const val PROMPT_MOTO =
+        "Encontre a motocicleta principal nesta foto. Responda apenas com JSON no formato " +
+            "{\"box_2d\": [ymin, xmin, ymax, xmax]}, com coordenadas inteiras de 0 a 1000. " +
+            "Se não houver moto, responda {\"box_2d\": null}."
+
+    /** Foto na posição certa, com no máximo 1600 px, em JPEG base64. */
     private fun fotoBase64(context: Context, uri: Uri): String {
-        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-        var amostra = 1
-        while (opts.outWidth / amostra > 3200 || opts.outHeight / amostra > 3200) amostra *= 2
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = amostra })
-        val maior = maxOf(bmp.width, bmp.height)
-        val final = if (maior > 1600) {
-            val f = 1600f / maior
-            Bitmap.createScaledBitmap(bmp, (bmp.width * f).toInt(), (bmp.height * f).toInt(), true)
-        } else bmp
+        val bmp = carregarBitmap(context, uri, 1600) ?: throw IllegalStateException("foto")
         val out = ByteArrayOutputStream()
-        final.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 

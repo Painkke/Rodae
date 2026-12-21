@@ -1,0 +1,169 @@
+package com.painkke.rodae
+
+import android.app.Activity
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.concurrent.thread
+
+/** A moto da pessoa (se ela fez a pixel art) ou o desenho padrão, cabendo em [largura]. */
+@Composable
+fun MotoSprite(rows: List<String>?, largura: Dp) {
+    val r = rows ?: MOTO
+    Box(Modifier.semantics { contentDescription = "Sua moto em pixel art" }) {
+        PixelSprite(r, largura / r.maxOf { it.length })
+    }
+}
+
+/** Cartão da tela Moto: foto da moto vira pixel art. */
+@Composable
+fun CartaoMotoPixel(sprite: List<String>?, mudar: (List<String>?) -> Unit) {
+    val context = LocalContext.current
+    val store = remember { Store(context) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var fotoUri by remember { mutableStateOf<Uri?>(null) }
+    val main = remember { Handler(Looper.getMainLooper()) }
+
+    fun montar(uri: Uri, caixa: List<Int>?, aviso: String?) {
+        status = "Desenhando sua moto…"
+        thread {
+            val rows = try { motoDaFoto(context, uri, caixa) } catch (e: Exception) { null }
+            main.post {
+                if (rows != null) {
+                    mudar(rows)
+                    status = aviso ?: "Pronto! Se não gostou, tente outra foto: de lado, com a moto inteira e fundo liso."
+                } else {
+                    status = "Não consegui desenhar com essa foto. Tente outra."
+                }
+            }
+        }
+    }
+
+    fun processar(uri: Uri) {
+        val chave = store.loadChave()
+        if (chave.isBlank()) {
+            montar(uri, null, "Pronto! Com a chave da IA (mais abaixo) o recorte da moto fica bem melhor.")
+            return
+        }
+        status = "Procurando a moto na foto…"
+        Gemini.ler(context, chave, uri, Gemini.PROMPT_MOTO,
+            ok = { json ->
+                val caixa = json.optJSONArray("box_2d")?.let { a -> (0 until a.length()).map { a.optInt(it) } }
+                montar(uri, caixa, if (caixa == null) "A IA não achou a moto; usei o centro da foto." else null)
+            },
+            erro = { msg -> montar(uri, null, "$msg Usei o centro da foto.") },
+        )
+    }
+
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = fotoUri
+        if (ok && u != null) processar(u)
+    }
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) processar(uri)
+    }
+
+    PixelCard {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.background(Cream).border(2.dp, Navy).padding(vertical = 16.dp, horizontal = 24.dp)) {
+                MotoSprite(sprite, 150.dp)
+            }
+        }
+        PixelButton("Tirar foto da minha moto", {
+            val u = novaFoto(context)
+            fotoUri = u
+            camera.launch(u)
+        }, bg = Yellow, icon = ICON_MOTO)
+        TextButton(onClick = { galeria.launch("image/*") }) { Text("Escolher foto da galeria", style = body(14, DarkOrange)) }
+        if (sprite != null) {
+            TextButton(onClick = { mudar(null); status = null }) { Text("Voltar ao desenho padrão", style = body(13, Slate)) }
+        }
+        Text(status ?: "Foto de lado, com a moto inteira e fundo liso dá o melhor resultado.", style = body(12, Slate))
+    }
+}
+
+/** Cartão de backup: salvar tudo num arquivo e restaurar depois. */
+@Composable
+fun CartaoBackup() {
+    val context = LocalContext.current
+    val store = remember { Store(context) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var confirmar by remember { mutableStateOf<Uri?>(null) }
+
+    val salvar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        status = try {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportar().toByteArray()) }
+            "Backup salvo! Guarde o arquivo no Drive ou mande para você no WhatsApp."
+        } catch (e: Exception) {
+            "Não consegui salvar o backup."
+        }
+    }
+    val abrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) confirmar = uri
+    }
+
+    PixelCard {
+        Text("Backup", style = pixel(19))
+        Text(
+            "Salve tudo (moto, abastecimentos, revisões, conquistas) num arquivo. Se trocar de celular ou reinstalar, é só restaurar. A chave da IA não vai junto.",
+            style = body(13, Slate),
+        )
+        PixelButton("Salvar backup", {
+            val dia = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            salvar.launch("rodae-backup-$dia.json")
+        }, bg = androidx.compose.ui.graphics.Color.White)
+        TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }) {
+            Text("Restaurar de um backup", style = body(14, DarkOrange))
+        }
+        status?.let { Text(it, style = body(13, Green)) }
+    }
+
+    confirmar?.let { uri ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmar = null },
+            title = { Text("Restaurar backup?", style = pixel(20)) },
+            text = { Text("Os dados atuais do app serão trocados pelos do arquivo. Não dá para desfazer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmar = null
+                    val texto = try {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (texto != null && store.importar(texto)) {
+                        (context as? Activity)?.recreate()
+                    } else {
+                        status = "Esse arquivo não é um backup do Rodaê."
+                    }
+                }) { Text("Restaurar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmar = null }) { Text("Cancelar") } },
+        )
+    }
+}
