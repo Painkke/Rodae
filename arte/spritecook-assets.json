@@ -82,5 +82,73 @@
  {
   "asset_id": "7d3bc880-7e3b-4ed0-a9e2-27008bde5510",
   "label": "custom 2"
+ },
+ {
+  "asset_id": "a3e82021-1eeb-48e9-869b-7ea8c8c0777a",
+  "label": "medalha primeira_gota"
+ },
+ {
+  "asset_id": "67042c0f-ac3a-4a0d-80fe-768cd23390f0",
+  "label": "medalha medidor"
+ },
+ {
+  "asset_id": "6be41577-a0df-48a2-bf38-cee940897a89",
+  "label": "medalha fregues"
+ },
+ {
+  "asset_id": "264beff9-3c31-4273-a96c-584bff66f91a",
+  "label": "medalha mil_grau"
+ },
+ {
+  "asset_id": "928e385a-4d04-4c9b-bd8c-4580c5315138",
+  "label": "medalha estradeiro"
+ },
+ {
+  "asset_id": "bd38f7b8-608b-44e8-9d2f-6e807ea0ebea",
+  "label": "medalha volta_brasil"
+ },
+ {
+  "asset_id": "1d7a30f3-4268-4eda-b991-2e8bdca342ef",
+  "label": "medalha pe_leve"
+ },
+ {
+  "asset_id": "4012ca0f-6ffd-45ed-b518-5ad4d6f4bbaa",
+  "label": "medalha oleo_em_dia"
+ },
+ {
+  "asset_id": "aae18ef6-38c7-4aeb-a11e-a66290b7e33d",
+  "label": "medalha mecanico"
+ },
+ {
+  "asset_id": "60ec883f-59f9-47ea-8972-d10909e4c742",
+  "label": "medalha preparado"
+ },
+ {
+  "asset_id": "2dc1a1e8-df9d-4cd8-ae2f-5ac3ee55a417",
+  "label": "medalha tudo_em_dia"
+ },
+ {
+  "asset_id": "b922de08-8d96-467d-a033-19debba60a67",
+  "label": "medalha madrugador"
+ },
+ {
+  "asset_id": "f64c3202-3cbf-49d4-8c01-38580e61dc78",
+  "label": "medalha primeira_viagem"
+ },
+ {
+  "asset_id": "1dcdfb74-359a-4971-859a-cf6687a5b096",
+  "label": "medalha longa_estrada"
+ },
+ {
+  "asset_id": "2de031d6-fdbf-47db-b7ad-0c82d967cda2",
+  "label": "medalha turista"
+ },
+ {
+  "asset_id": "8a7d3046-fe43-4c88-9d5d-eec9509929e5",
+  "label": "medalha desbravador_ap"
+ },
+ {
+  "asset_id": "48cd0d01-23c1-41aa-abfe-6663de7ca85a",
+  "label": "medalha fe_no_tanque"
  }
 ]
