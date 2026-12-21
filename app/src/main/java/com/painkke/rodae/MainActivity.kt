@@ -204,6 +204,7 @@ fun RodaeApp() {
                     abrirEmergencia = { abrirSub(Sub.EMERGENCIA) },
                     abrirViagens = { abrirSub(Sub.VIAGENS) },
                     somarKm = { km -> salvarMoto(moto.copy(kmAtual = moto.kmAtual + km.toInt())) },
+                    abrirChecklist = { abrirSub(Sub.CHECKLIST) },
                 )
             }
         } else Column(
@@ -350,7 +351,7 @@ fun Painel(
             Text("RODAÊ", style = marca(26))
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("v0.9.4 · protótipo", style = pixel(13, DarkOrange))
+            Text("v0.10 · protótipo", style = pixel(13, DarkOrange))
             val ctxTema = LocalContext.current
             Box(
                 Modifier

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +51,7 @@ fun TelaMapa(
     abrirEmergencia: () -> Unit,
     abrirViagens: () -> Unit,
     somarKm: (Double) -> Unit,
+    abrirChecklist: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var permitido by remember { mutableStateOf(temLocalizacao(context)) }
@@ -68,14 +70,8 @@ fun TelaMapa(
     var statusPerto by remember { mutableStateOf<String?>(null) }
     var buscando by remember { mutableStateOf(false) }
 
-    // Planejar
-    var origem by rememberSaveable { mutableStateOf("") }
-    var destino by rememberSaveable { mutableStateOf("") }
-    var kmDia by rememberSaveable { mutableStateOf("250") }
-    var velMedia by rememberSaveable { mutableStateOf("60") }
-    var calculando by remember { mutableStateOf(false) }
-    var statusPlano by remember { mutableStateOf<String?>(null) }
-    var plano by remember { mutableStateOf<ResultadoPlano?>(null) }
+    // Planejar (o estado fica em Planejador, para não sumir ao trocar de aba)
+    var paradaTocada by remember { mutableStateOf<Parada?>(null) }
 
     val pedirLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permitido = temLocalizacao(context)
@@ -143,14 +139,9 @@ fun TelaMapa(
             linhas = emptyList()
         }
         ModoMapa.PLANEJAR -> {
-            val r = plano
-            marcadores = if (r == null) emptyList() else buildList {
-                add(Marcador(r.origem, "Saída", r.origemNome, 0xFF2E9E6A.toInt(), 20))
-                add(Marcador(r.destino, "Destino", r.destinoNome, 0xFFC0392B.toInt(), 20))
-                r.etapas.dropLast(1).forEach { add(Marcador(it.ponto, "Fim do dia ${it.dia}", it.cidade ?: "", 0xFF1B2238.toInt(), 18)) }
-                r.combustivel?.paradas?.forEach { add(Marcador(it.ponto, it.nome, "Abastecer no km ${fmt(it.km, 0)}", 0xFFF2722B.toInt())) }
-            }
-            linhas = if (r == null) emptyList() else listOf(Linha(r.rota, 0xFFF2722B.toInt()))
+            val d = Planejador.plano?.let { desenhoDoPlano(it) }
+            marcadores = d?.first ?: emptyList()
+            linhas = d?.second ?: emptyList()
         }
         ModoMapa.GRAVAR -> {
             marcadores = emptyList()
@@ -182,13 +173,19 @@ fun TelaMapa(
             ) { Text("SOS", style = pixel(16, Color.White)) }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val alturaMapa = if (modo == ModoMapa.PLANEJAR) Modifier.height(if (Planejador.plano != null && !Planejador.editando) 230.dp else 150.dp) else Modifier.weight(1f)
+        Box(alturaMapa.fillMaxWidth()) {
             MapaOsm(
                 Modifier.fillMaxSize(), centro, marcadores, linhas, minhaPos, enquadrar,
                 aoMover = { centroDoMapa = it }, pedidoCentro = pedidoCentro,
-                aoTocar = if (modo == ModoMapa.PERTO) { mk -> tocado = lugares.firstOrNull { it.ponto == mk.ponto } } else null,
+                aoTocar = when (modo) {
+                    ModoMapa.PERTO -> { mk -> tocado = lugares.firstOrNull { it.ponto == mk.ponto } }
+                    ModoMapa.PLANEJAR -> { mk -> paradaTocada = Planejador.plano?.roteiro?.paradas?.firstOrNull { it.ponto == mk.ponto } }
+                    else -> null
+                },
             )
             tocado?.let { l -> JanelaRota(l) { tocado = null } }
+            paradaTocada?.let { x -> x.ponto?.let { pt -> JanelaRotaPonto(tituloDaParada(x), "${fmtHora(x.hora)} · ${detalheDaParada(x)}", pt) { paradaTocada = null } } }
             if (permitido) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp).background(CartaoFundo).border(3.dp, Borda)
@@ -202,7 +199,7 @@ fun TelaMapa(
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 330.dp)
+                .then(if (modo == ModoMapa.PLANEJAR) Modifier.weight(1f) else Modifier.heightIn(max = 330.dp))
                 .background(Fundo)
                 .verticalScroll(rememberScrollState())
                 .padding(14.dp),
@@ -221,26 +218,47 @@ fun TelaMapa(
                     focar = { centro = it.ponto },
                 )
                 ModoMapa.PLANEJAR -> PainelPlanejar(
-                    origem, { origem = it }, destino, { destino = it }, kmDia, { kmDia = it }, velMedia, { velMedia = it },
-                    calculando, statusPlano, plano, consumoMedio(moto, abastecimentos),
-                    abastecimentos.lastOrNull { it.preco > 0 }?.preco,
-                    calcular = {
-                        if (destino.isBlank()) {
-                            statusPlano = "Escreva o destino."
+                    moto, abastecimentos, minhaPos,
+                    aoCalcular = {
+                        if (Planejador.destino.isBlank()) {
+                            Planejador.status = "Não dá ainda: escreva para onde vai."
                         } else {
-                            calculando = true
-                            statusPlano = "Calculando rota, postos e clima… pode levar até 1 minuto."
-                            val autonomia = consumoMedio(moto, abastecimentos) * moto.tanque * 0.8
-                            val kd = parseNum(kmDia) ?: 250.0
+                            Planejador.calculando = true
+                            Planejador.status = "Buscando rota, postos, cidades, estrada de terra e clima… pode levar até 1 minuto."
+                            val consumo = consumoMedio(moto, abastecimentos)
+                            val cfg = ConfigViagem(
+                                saida = Planejador.saida,
+                                velAsfalto = Planejador.ritmo.toDouble(),
+                                pausaCadaMin = Planejador.pausaCada,
+                                maxHorasDia = Planejador.maxHoras.toDouble(),
+                                autonomiaKm = consumo * moto.tanque,
+                                consumoKmL = consumo,
+                                precoLitro = abastecimentos.lastOrNull { it.preco > 0 }?.preco,
+                            )
                             val pos = minhaPos
+                            val o = Planejador.origem
+                            val d = Planejador.destino
+                            val meio = Planejador.paradas.toList()
                             Rede.fundo(
-                                { calcularPlano(origem, pos, destino, kd, autonomia) },
-                                ok = { r -> calculando = false; plano = r; statusPlano = null; enquadrar = System.nanoTime() },
-                                erro = { calculando = false; statusPlano = "Não deu: $it" },
+                                { calcularPlanoCompleto(o, pos, d, meio, cfg) },
+                                ok = { r ->
+                                    Planejador.calculando = false
+                                    Planejador.plano = r
+                                    Planejador.editando = false
+                                    Planejador.aba = 0
+                                    Planejador.status = null
+                                    enquadrar = System.nanoTime()
+                                },
+                                erro = { Planejador.calculando = false; Planejador.status = "Não deu: $it" },
                             )
                         }
                     },
-                    abrirNoMaps = { plano?.let { abrirRotaNoMaps(context, it.origem, it.destino) } },
+                    comecar = { p ->
+                        Store(context).salvarPlanoAtivo(p, kmInicialDeHoje(p.roteiro))
+                        if (!permitido) pedirLocal.launch(permissoes()) else if (!TrajetoAtual.gravando) TrajetoService.iniciar(context)
+                        mudarModo(ModoMapa.GRAVAR)
+                    },
+                    abrirChecklist = abrirChecklist,
                 )
                 ModoMapa.GRAVAR -> PainelGravar(
                     permitido,
@@ -381,9 +399,10 @@ private fun PainelGravar(
             Column { Text("Vel. máx.", style = body(12, Slate)); Text("${fmt(TrajetoAtual.velMax, 0)}", style = pixel(26)) }
         }
         if (TrajetoAtual.semSinal) Text("Esperando sinal do GPS… fique em lugar aberto.", style = body(13, DarkOrange))
-        Text("Pode desligar a tela e guardar o celular: a gravação continua (aparece uma notificação).", style = body(12, Slate))
         val ctx = LocalContext.current
         val st = remember { Store(ctx) }
+        ProximaParada(st, TrajetoAtual.km)
+        Text("Pode desligar a tela e guardar o celular: a gravação continua (aparece uma notificação).", style = body(12, Slate))
         var anotadas by remember { mutableStateOf(0) }
         BotaoAnotar(st) { anotadas++ }
         if (anotadas > 0) Text("$anotadas nota(s) nesta viagem.", style = body(12, Green))
@@ -414,19 +433,53 @@ private fun PainelGravar(
 
 /** Janela com o lugar escolhido e os botões de rota (Google Maps ou Waze). */
 @Composable
-fun JanelaRota(l: Lugar, fechar: () -> Unit) {
+fun JanelaRota(l: Lugar, fechar: () -> Unit) =
+    JanelaRotaPonto(l.nome, "${l.categoria.nome} · ${fmt(l.distanciaKm, 1)} km", l.ponto, fechar)
+
+/** Janela com um lugar e os botões de rota até ele (Google Maps ou Waze). */
+@Composable
+fun JanelaRotaPonto(nome: String, detalhe: String, ponto: Ponto, fechar: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = fechar,
-        title = { Text(l.nome, style = pixel(20)) },
+        title = { Text(nome, style = pixel(20)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${l.categoria.nome} · ${fmt(l.distanciaKm, 1)} km", style = body(14, Slate))
-                PixelButton("Rota no Google Maps", { rotaNoGoogleMaps(context, l.ponto); fechar() }, Modifier.fillMaxWidth(), bg = Yellow, icon = ICON_PIN)
-                PixelButton("Rota no Waze", { rotaNoWaze(context, l.ponto); fechar() }, Modifier.fillMaxWidth(), bg = CartaoFundo, icon = ICON_PIN)
+                Text(detalhe, style = body(14, Slate))
+                PixelButton("Rota no Google Maps", { rotaNoGoogleMaps(context, ponto); fechar() }, Modifier.fillMaxWidth(), bg = Yellow, icon = ICON_PIN)
+                PixelButton("Rota no Waze", { rotaNoWaze(context, ponto); fechar() }, Modifier.fillMaxWidth(), bg = CartaoFundo, icon = ICON_PIN)
             }
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = fechar) { Text("Fechar") } },
     )
+}
+
+/** Durante a gravação de uma viagem planejada: qual é a próxima parada e quanto falta. */
+@Composable
+private fun ProximaParada(st: Store, kmGravado: Double) {
+    var ativo by remember { mutableStateOf(st.lerPlanoAtivo()) }
+    var rota by remember { mutableStateOf(false) }
+    val (paradas, kmInicial) = ativo ?: return
+    val kmViagem = kmInicial + kmGravado
+    val prox = paradas.firstOrNull { it.km > kmViagem + 0.3 && it.tipo != "INICIO_DIA" } ?: return
+    val nomes = mapOf(
+        "ABASTECER" to "Abastecer", "GALAO" to "Completar com o galão", "PAUSA" to "Pausa", "TERRA" to "Começa a terra",
+        "FIM_DIA" to "Fim do dia", "CHEGADA" to "Chegada",
+    )
+    Column(
+        Modifier.fillMaxWidth().background(Navy).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text("PRÓXIMA PARADA", style = body(12, Yellow, androidx.compose.ui.text.font.FontWeight.SemiBold))
+        Text("${nomes[prox.tipo] ?: prox.tipo} · ${prox.nome}", style = pixel(22, Cream))
+        Text("faltam ${fmt(prox.km - kmViagem, 0)} km · previsto ${fmtHora(prox.hora)}", style = body(15, Cream))
+        Row {
+            if (prox.lat != null && prox.lon != null) TextButton(onClick = { rota = true }) { Text("Traçar rota", style = body(14, Yellow)) }
+            TextButton(onClick = { st.salvarTexto("planoAtivo", ""); ativo = null }) { Text("Encerrar o plano", style = body(14, Cream)) }
+        }
+    }
+    if (rota && prox.lat != null && prox.lon != null) {
+        JanelaRotaPonto(prox.nome, "faltam ${fmt(prox.km - kmViagem, 0)} km", Ponto(prox.lat, prox.lon)) { rota = false }
+    }
 }

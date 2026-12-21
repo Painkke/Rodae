@@ -9,6 +9,7 @@ enum class Categoria(val nome: String, val cor: Int, val filtros: List<String>) 
     OFICINA("Oficinas", 0xFF7A2E8E.toInt(), listOf("[\"shop\"=\"motorcycle\"]", "[\"shop\"=\"motorcycle_repair\"]", "[\"craft\"=\"motorcycle_repair\"]", "[\"shop\"=\"car_repair\"]")),
     POLICIA("Polícia/PRF", 0xFF2B6CB0.toInt(), listOf("[\"amenity\"=\"police\"]")),
     SAUDE("Hospitais", 0xFFC0392B.toInt(), listOf("[\"amenity\"=\"hospital\"]", "[\"amenity\"=\"clinic\"]")),
+    POUSADA("Pousadas", 0xFF2E9E6A.toInt(), listOf("[\"tourism\"~\"^(hotel|guest_house|motel|hostel)$\"]")),
 }
 
 data class Lugar(val nome: String, val categoria: Categoria, val ponto: Ponto, val distanciaKm: Double = 0.0)
@@ -20,6 +21,7 @@ private fun categoriaDe(tags: JSONObject): Categoria? = when {
         tags.optString("craft") == "motorcycle_repair" -> Categoria.OFICINA
     tags.optString("amenity") == "police" -> Categoria.POLICIA
     tags.optString("amenity") in listOf("hospital", "clinic") -> Categoria.SAUDE
+    tags.optString("tourism") in listOf("hotel", "guest_house", "motel", "hostel") -> Categoria.POUSADA
     else -> null
 }
 
@@ -32,12 +34,13 @@ private fun nomeDe(tags: JSONObject, c: Categoria): String {
             Categoria.OFICINA -> "Oficina"
             Categoria.POLICIA -> "Polícia"
             Categoria.SAUDE -> "Hospital/clínica"
+            Categoria.POUSADA -> "Pousada/hotel"
         }
     }
 }
 
 /** Lê a resposta do Overpass e devolve os lugares com a distância até [referencia]. */
-private fun lerLugares(json: JSONObject, referencia: Ponto?): List<Lugar> {
+internal fun lerLugares(json: JSONObject, referencia: Ponto?): List<Lugar> {
     val els = json.optJSONArray("elements") ?: return emptyList()
     val out = mutableListOf<Lugar>()
     for (i in 0 until els.length()) {
@@ -52,7 +55,7 @@ private fun lerLugares(json: JSONObject, referencia: Ponto?): List<Lugar> {
     return out.distinctBy { "${it.nome}|${"%.4f".format(it.ponto.lat)}|${"%.4f".format(it.ponto.lon)}" }
 }
 
-private fun coord(p: Ponto) = String.format(java.util.Locale.US, "%.5f,%.5f", p.lat, p.lon)
+internal fun coord(p: Ponto) = String.format(java.util.Locale.US, "%.5f,%.5f", p.lat, p.lon)
 
 /**
  * Pontos de apoio num raio de [raioKm] em volta de [centro]. Roda fora da tela (use dentro de Rede.fundo).
@@ -70,6 +73,7 @@ fun buscarPerto(centro: Ponto, raioKm: Int, categorias: Set<Categoria> = Categor
         "nwr[\"amenity\"~\"^(fuel|police|hospital|clinic)$\"];" +
         "nwr[\"shop\"~\"^(tyres|motorcycle|motorcycle_repair|car_repair)$\"];" +
         "nwr[\"craft\"=\"motorcycle_repair\"];" +
+        "nwr[\"tourism\"~\"^(hotel|guest_house|motel|hostel)$\"];" +
         ");out center 600;"
     return lerLugares(Rede.overpass(q), centro)
         .filter { it.distanciaKm <= raioKm && it.categoria in categorias }

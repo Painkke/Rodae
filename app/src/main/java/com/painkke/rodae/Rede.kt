@@ -85,9 +85,10 @@ object Rede {
 
     data class Rota(val pontos: List<Ponto>, val km: Double)
 
-    fun rota(de: Ponto, ate: Ponto): Rota? {
+    fun rota(de: Ponto, ate: Ponto, meio: List<Ponto> = emptyList()): Rota? {
+        val todos = (listOf(de) + meio + ate).joinToString(";") { String.format(java.util.Locale.US, "%.6f,%.6f", it.lon, it.lat) }
         val t = texto(
-            "https://router.project-osrm.org/route/v1/driving/${de.lon},${de.lat};${ate.lon},${ate.lat}" +
+            "https://router.project-osrm.org/route/v1/driving/$todos" +
                 "?overview=full&geometries=geojson",
             timeoutSeg = 45,
         )
