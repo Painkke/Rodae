@@ -65,6 +65,8 @@ fun MapaOsm(
     minhaPosicao: Ponto? = null,
     enquadrar: Any? = null,
     aoMover: ((Ponto) -> Unit)? = null,
+    /** Mude este número para pedir de novo "vá para o centro" (mesmo que o ponto seja o mesmo). */
+    pedidoCentro: Int = 0,
 ) {
     val context = LocalContext.current
     val mapa = remember {
@@ -98,8 +100,8 @@ fun MapaOsm(
         mapa.onResume()
         onDispose { mapa.onPause(); mapa.onDetach() }
     }
-    LaunchedEffect(centro) {
-        centro?.let { mapa.controller.animateTo(it.geo(), maxOf(mapa.zoomLevelDouble, 13.0), 600L) }
+    LaunchedEffect(centro, pedidoCentro) {
+        centro?.let { mapa.controller.animateTo(it.geo(), maxOf(mapa.zoomLevelDouble, 15.0), 600L) }
     }
     LaunchedEffect(enquadrar) {
         if (enquadrar == null) return@LaunchedEffect

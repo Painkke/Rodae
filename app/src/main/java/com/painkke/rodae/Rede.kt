@@ -104,6 +104,7 @@ object Rede {
     private val SERVIDORES_OVERPASS = listOf(
         "https://overpass-api.de/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     )
 
     /**
@@ -111,12 +112,12 @@ object Rede {
      * em vez de JSON: aí tenta o outro servidor e, se nada der, avisa com uma mensagem clara.
      */
     fun overpass(consulta: String): JSONObject {
-        for (s in SERVIDORES_OVERPASS) {
+        for (s in SERVIDORES_OVERPASS + SERVIDORES_OVERPASS.first()) {
             try {
                 val t = texto(s, "data=" + codificar(consulta), timeoutSeg = 90).trim()
                 if (t.startsWith("{")) return JSONObject(t)
             } catch (e: Exception) {
-                // tenta o próximo
+                Thread.sleep(1500) // dá um respiro antes de tentar o próximo
             }
         }
         throw ServicoOcupado()

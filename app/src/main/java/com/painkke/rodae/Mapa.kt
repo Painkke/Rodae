@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -54,6 +56,8 @@ fun TelaMapa(
     var centro by remember { mutableStateOf<Ponto?>(null) }
     var enquadrar by remember { mutableStateOf<Any?>(null) }
     var centroDoMapa by remember { mutableStateOf<Ponto?>(null) }
+    var pedidoCentro by remember { mutableStateOf(0) }
+    var localizando by remember { mutableStateOf(false) }
 
     // Perto
     var categorias by remember { mutableStateOf(Categoria.values().toSet()) }
@@ -105,10 +109,13 @@ fun TelaMapa(
     }
 
     fun atualizarPosicao(depois: (Ponto) -> Unit = {}) {
+        localizando = true
         localizacaoAtual(context) { l ->
+            localizando = false
             if (l != null) {
                 minhaPos = l.ponto()
                 centro = l.ponto()
+                pedidoCentro++
                 depois(l.ponto())
             } else {
                 statusPerto = "Não consegui sua localização. Ligue o GPS."
@@ -171,13 +178,17 @@ fun TelaMapa(
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            MapaOsm(Modifier.fillMaxSize(), centro, marcadores, linhas, minhaPos, enquadrar, aoMover = { centroDoMapa = it })
+            MapaOsm(
+                Modifier.fillMaxSize(), centro, marcadores, linhas, minhaPos, enquadrar,
+                aoMover = { centroDoMapa = it }, pedidoCentro = pedidoCentro,
+            )
             if (permitido) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp).background(Color.White).border(3.dp, Navy)
-                        .clickable(role = Role.Button) { atualizarPosicao() },
+                        .clickable(role = Role.Button, onClickLabel = "Voltar para onde estou") { atualizarPosicao() }
+                        .semantics { contentDescription = "Voltar para onde estou" },
                     contentAlignment = Alignment.Center,
-                ) { PixelSprite(ICON_PIN, 3.dp, Navy) }
+                ) { PixelSprite(ICON_PIN, 3.dp, if (localizando) Orange else Navy) }
             }
         }
 
