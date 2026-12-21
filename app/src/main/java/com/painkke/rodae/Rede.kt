@@ -49,6 +49,8 @@ object Rede {
             try {
                 val r = trabalho()
                 main.post { ok(r) }
+            } catch (e: ServicoOcupado) {
+                main.post { erro("O serviço do mapa está ocupado agora. Espere 1 minuto e tente de novo.") }
             } catch (e: java.io.IOException) {
                 main.post { erro("Sem internet ou serviço fora do ar. Tente de novo.") }
             } catch (e: Exception) {
@@ -104,16 +106,20 @@ object Rede {
         "https://overpass.private.coffee/api/interpreter",
     )
 
+    /**
+     * Pergunta ao Overpass. Quando ele está ocupado, às vezes responde uma página de erro
+     * em vez de JSON: aí tenta o outro servidor e, se nada der, avisa com uma mensagem clara.
+     */
     fun overpass(consulta: String): JSONObject {
-        var ultimo: Exception? = null
         for (s in SERVIDORES_OVERPASS) {
             try {
-                return JSONObject(texto(s, "data=" + codificar(consulta), timeoutSeg = 90))
+                val t = texto(s, "data=" + codificar(consulta), timeoutSeg = 90).trim()
+                if (t.startsWith("{")) return JSONObject(t)
             } catch (e: Exception) {
-                ultimo = e
+                // tenta o próximo
             }
         }
-        throw ultimo ?: java.io.IOException("overpass")
+        throw ServicoOcupado()
     }
 
     // ---------- Clima (Open-Meteo) ----------
@@ -137,6 +143,8 @@ object Rede {
         } else listOf(ler(JSONObject(t)))
     }
 }
+
+class ServicoOcupado : Exception("serviço ocupado")
 
 // ---------- Localização ----------
 

@@ -53,6 +53,7 @@ fun TelaMapa(
     var minhaPos by remember { mutableStateOf<Ponto?>(null) }
     var centro by remember { mutableStateOf<Ponto?>(null) }
     var enquadrar by remember { mutableStateOf<Any?>(null) }
+    var centroDoMapa by remember { mutableStateOf<Ponto?>(null) }
 
     // Perto
     var categorias by remember { mutableStateOf(Categoria.values().toSet()) }
@@ -80,6 +81,7 @@ fun TelaMapa(
     }.toTypedArray()
 
     fun buscar(p: Ponto) {
+        if (buscando) return
         buscando = true
         statusPerto = "Buscando pontos de apoio…"
         Rede.fundo(
@@ -87,7 +89,8 @@ fun TelaMapa(
             ok = { l ->
                 buscando = false
                 lugares = l
-                statusPerto = if (l.isEmpty()) "Nada encontrado em $raio km. Aumente o raio." else "${l.size} lugares em até $raio km."
+                val onde = if (minhaPos != null && distanciaKm(p, minhaPos!!) > 1) "do centro do mapa" else "de você"
+                statusPerto = if (l.isEmpty()) "Nada encontrado em $raio km. Aumente o raio." else "${l.size} lugares em até $raio km $onde."
             },
             erro = { buscando = false; statusPerto = it },
         )
@@ -160,7 +163,7 @@ fun TelaMapa(
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            MapaOsm(Modifier.fillMaxSize(), centro, marcadores, linhas, minhaPos, enquadrar)
+            MapaOsm(Modifier.fillMaxSize(), centro, marcadores, linhas, minhaPos, enquadrar, aoMover = { centroDoMapa = it })
             if (permitido) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp).background(Color.White).border(3.dp, Navy)
@@ -186,9 +189,9 @@ fun TelaMapa(
             when (modo) {
                 ModoMapa.PERTO -> PainelPerto(
                     categorias, { c -> categorias = if (c in categorias) categorias - c else categorias + c },
-                    raio, { raio = it; minhaPos?.let { p -> buscar(p) } },
+                    raio, { raio = it; (centroDoMapa ?: minhaPos)?.let { p -> buscar(p) } },
                     lugares.filter { it.categoria in categorias }, statusPerto, buscando,
-                    buscarDeNovo = { minhaPos?.let { buscar(it) } ?: atualizarPosicao { buscar(it) } },
+                    buscarDeNovo = { (centroDoMapa ?: minhaPos)?.let { buscar(it) } ?: atualizarPosicao { buscar(it) } },
                     focar = { centro = it.ponto },
                 )
                 ModoMapa.PLANEJAR -> PainelPlanejar(

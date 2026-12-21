@@ -9,7 +9,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.draw.clipToBounds
 import org.osmdroid.config.Configuration
+import org.osmdroid.events.DelayedMapListener
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -34,6 +39,7 @@ private fun configurarOsm(context: Context) {
     c.osmdroidTileCache = File(context.cacheDir, "osmdroid/tiles")
     // Guarda bastante mapa no celular: o que você já viu continua aparecendo sem sinal.
     c.tileFileSystemCacheMaxBytes = 300L * 1024 * 1024
+    c.tileDownloadThreads = 4
 }
 
 private fun bolinha(context: Context, cor: Int, dp: Int): GradientDrawable {
@@ -58,6 +64,7 @@ fun MapaOsm(
     linhas: List<Linha> = emptyList(),
     minhaPosicao: Ponto? = null,
     enquadrar: Any? = null,
+    aoMover: ((Ponto) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val mapa = remember {
@@ -69,7 +76,23 @@ fun MapaOsm(
             controller.setZoom(13.0)
             controller.setCenter(GeoPoint(0.0349, -51.0694)) // Macapá, até achar a localização
             minZoomLevel = 3.0
+            isHorizontalMapRepetitionEnabled = false
+            isVerticalMapRepetitionEnabled = false
+            setScrollableAreaLimitLatitude(MapView.getTileSystem().maxLatitude, MapView.getTileSystem().minLatitude, 0)
         }
+    }
+    // Avisa a tela onde o centro do mapa parou (para o "Buscar aqui").
+    DisposableEffect(aoMover) {
+        val ouvinte = DelayedMapListener(object : MapListener {
+            override fun onScroll(event: ScrollEvent?): Boolean {
+                aoMover?.invoke(Ponto(mapa.mapCenter.latitude, mapa.mapCenter.longitude)); return false
+            }
+            override fun onZoom(event: ZoomEvent?): Boolean {
+                aoMover?.invoke(Ponto(mapa.mapCenter.latitude, mapa.mapCenter.longitude)); return false
+            }
+        }, 400)
+        mapa.addMapListener(ouvinte)
+        onDispose { mapa.removeMapListener(ouvinte) }
     }
     DisposableEffect(Unit) {
         mapa.onResume()
@@ -88,7 +111,8 @@ fun MapaOsm(
     }
     AndroidView(
         factory = { mapa },
-        modifier = modifier,
+        // Sem isso o mapa desenha por cima dos botões em volta dele.
+        modifier = modifier.clipToBounds(),
         update = { m ->
             val d = m.context.resources.displayMetrics.density
             m.overlays.clear()

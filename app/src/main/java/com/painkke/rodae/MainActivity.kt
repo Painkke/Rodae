@@ -298,7 +298,7 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.5 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.5.1 · protótipo", style = pixel(13, DarkOrange))
     }
 
     if (novas.isNotEmpty()) {
