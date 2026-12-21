@@ -101,7 +101,7 @@ object Card {
         c.drawText("VIAGEM DE $data", 70f, 330f, pincel(LARANJA_ESC, 46f, f))
 
         // Rota estilizada
-        val box = RectF(70f, 380f, W - 84f, 1260f)
+        val box = RectF(70f, 380f, W - 84f, 1200f)
         caixa(c, box, AZUL)
         if (pontos.size >= 2) {
             val latMed = pontos.map { it.lat }.average()
@@ -132,32 +132,27 @@ object Card {
             c.drawText("(percurso não salvo)", box.left + 60, box.centerY(), pincel(CREME, 40f, f))
         }
 
-        // Números
-        val y0 = 1400f
+        // Números: distância grande, tempo e média menores embaixo
         val rotulo = pincel(CINZA, 36f)
-        val valor = pincel(AZUL, 84f, f)
         val media = if (v.horas > 0) v.km / v.horas else 0.0
-        listOf(
-            "DISTÂNCIA" to "${fmt(v.km, 1)} km",
-            "TEMPO" to duracaoTexto(v.horas),
-            "MÉDIA" to "${fmt(media, 0)} km/h",
-        ).forEachIndexed { i, (r, t) ->
-            val x = 70f + i * 330f
-            c.drawText(r, x, y0, rotulo)
-            c.drawText(t, x, y0 + 90f, if (t.length > 8) pincel(AZUL, 66f, f) else valor)
-        }
+        c.drawText("DISTÂNCIA", 70f, 1290f, rotulo)
+        c.drawText("${fmt(v.km, 1)} km", 70f, 1420f, pincel(AZUL, 130f, f))
+        c.drawText("TEMPO", 70f, 1510f, rotulo)
+        c.drawText(duracaoTexto(v.horas), 70f, 1590f, pincel(AZUL, 64f, f))
+        c.drawText("MÉDIA", 560f, 1510f, rotulo)
+        c.drawText("${fmt(media, 0)} km/h", 560f, 1590f, pincel(AZUL, 64f, f))
 
         // Cidades
         if (cidades.isNotEmpty()) {
-            val p = pincel(AZUL, 40f)
-            var y = 1590f
-            linhas("Passou por: " + cidades.joinToString(", ") { it.substringBefore("/") }, p, W - 420f).take(3).forEach {
-                c.drawText(it, 70f, y, p); y += 54f
+            val p = pincel(AZUL, 38f)
+            var y = 1690f
+            linhas("Passou por: " + cidades.joinToString(", ") { it.substringBefore("/") }, p, W - 420f).take(2).forEach {
+                c.drawText(it, 70f, y, p); y += 52f
             }
         }
 
         // A moto, na cor escolhida
-        sprite(c, MOTO, W - 70f - 24 * 11f, 1560f, 11f, mapOf('o' to cor.principal.toInt(), 'O' to cor.sombra.toInt()))
+        sprite(c, MOTO, W - 70f - 24 * 11f, 1640f, 11f, mapOf('o' to cor.principal.toInt(), 'O' to cor.sombra.toInt()))
         rodape(c, f)
         return salvar(context, bmp, "viagem-${v.id}.png")
     }
