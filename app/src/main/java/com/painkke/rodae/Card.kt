@@ -170,7 +170,14 @@ object Card {
         val largura = MEDALHA[0].length * px
         val medalha = if (cq.aviso) MEDALHA.map { it.replace('p', 'o').replace('P', 'O') } else MEDALHA
         caixa(c, RectF(140f, 470f, W - 154f, 1270f), 0xFFFFFFFF.toInt())
-        sprite(c, medalha, (W - largura) / 2f, 540f, px)
+        val res = medalhaRes(context, cq.id)
+        if (res != 0) {
+            val bmp = android.graphics.BitmapFactory.decodeResource(context.resources, res, android.graphics.BitmapFactory.Options().apply { inScaled = false })
+            val lado = 672f
+            c.drawBitmap(bmp, null, RectF((W - lado) / 2f, 534f, (W + lado) / 2f, 534f + lado), Paint().apply { isFilterBitmap = false })
+        } else {
+            sprite(c, medalha, (W - largura) / 2f, 540f, px)
+        }
 
         val nome = pincel(AZUL, 96f, f).apply { textAlign = Paint.Align.CENTER }
         var y = 1420f

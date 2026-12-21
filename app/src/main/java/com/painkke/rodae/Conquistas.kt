@@ -13,9 +13,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -146,7 +148,7 @@ private fun CelulaConquista(c: Conquista, dados: DadosConquista, feita: Boolean,
         feita -> CartaoFundo
         else -> Apagado
     }
-    val borda = if (feita && c.aviso) DarkOrange else Navy
+    val borda = if (feita && c.aviso) DarkOrange else Borda
     val estado = when {
         feita && c.aviso -> "aviso"
         feita -> "desbloqueada"
@@ -161,7 +163,7 @@ private fun CelulaConquista(c: Conquista, dados: DadosConquista, feita: Boolean,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PixelSprite(if (c.aviso) MEDALHA_AVISO else MEDALHA, 3.dp, cinza = !feita)
+        MedalhaImagem(c, feita, 72.dp)
         Text(c.nome, style = pixel(14), textAlign = TextAlign.Center)
         Text(c.descricao, style = body(11, Slate), textAlign = TextAlign.Center)
         if (!feita && c.unidade != null) {
@@ -170,4 +172,31 @@ private fun CelulaConquista(c: Conquista, dados: DadosConquista, feita: Boolean,
         }
         if (feita && c.aviso) Text("AVISO", style = body(10, DarkOrange))
     }
+}
+
+/** Arte da medalha (SpriteCook). Bloqueada: cinza e apagada. */
+fun medalhaRes(context: android.content.Context, id: String): Int =
+    context.resources.getIdentifier("medalha_$id", "drawable", context.packageName)
+
+@androidx.compose.runtime.Composable
+fun MedalhaImagem(c: Conquista, feita: Boolean, tamanho: androidx.compose.ui.unit.Dp) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val res = androidx.compose.runtime.remember(c.id) { medalhaRes(context, c.id) }
+    if (res == 0) {
+        PixelSprite(if (c.aviso) MEDALHA_AVISO else MEDALHA, tamanho / 24, cinza = !feita)
+        return
+    }
+    val img = androidx.compose.ui.graphics.ImageBitmap.imageResource(res)
+    val filtro = androidx.compose.runtime.remember(feita) {
+        if (feita) null else androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+            androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }
+        )
+    }
+    androidx.compose.foundation.Image(
+        img, c.nome,
+        Modifier.size(tamanho),
+        alpha = if (feita) 1f else 0.45f,
+        colorFilter = filtro,
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+    )
 }
