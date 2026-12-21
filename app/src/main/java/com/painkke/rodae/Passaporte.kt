@@ -202,7 +202,7 @@ private fun Selo(nome: String, ok: Boolean, data: String?, giro: Float, modifier
                 .padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(nome.uppercase(), style = pixel(13, if (ok) cor else Slate), textAlign = TextAlign.Center)
+            Text(nome.uppercase(), style = marca(13, if (ok) cor else Slate), textAlign = TextAlign.Center)
             Text(if (ok) "★ $data ★" else "a visitar", style = body(11, if (ok) cor else Slate))
         }
     }

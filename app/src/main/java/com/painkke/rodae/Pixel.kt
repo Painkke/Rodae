@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,9 +69,32 @@ val Slate: Color get() = if (Tema.escuro) Color(0xFFA9B2C6) else Color(0xFF4A546
 /** Cor de texto que dá para ler em cima do fundo: azul-escuro no claro, creme no escuro. */
 fun textoSobre(fundo: Color): Color = if (fundo.luminance() < 0.2f) Cream else Navy
 
+/** Letra pixel: só na marca RODAÊ, nas medalhas e nos carimbos do passaporte. */
 val PixelFont = FontFamily(Font(R.font.pixelify_sans))
-fun pixel(size: Int, color: Color = Tinta) = TextStyle(fontFamily = PixelFont, fontSize = (size * Tema.escala).sp, color = color)
-fun body(size: Int = 15, color: Color = Tinta) = TextStyle(fontSize = (size * Tema.escala).sp, color = color)
+
+/** Barlow: inspirada nas placas de estrada. Texto, números e botões do app inteiro. */
+val Barlow = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_bold, FontWeight.Bold),
+)
+
+/** Barlow Condensed: títulos e números grandes (km, horas, preços). */
+val BarlowCondensed = FontFamily(
+    Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_condensed_bold, FontWeight.Bold),
+)
+
+/** Títulos e números de destaque. (O nome "pixel" ficou da primeira versão do app.) */
+fun pixel(size: Int, color: Color = Tinta) =
+    TextStyle(fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = (size * 1.1f * Tema.escala).sp, color = color)
+
+/** A marca RODAÊ e os carimbos: letra pixel. */
+fun marca(size: Int, color: Color = Tinta) = TextStyle(fontFamily = PixelFont, fontSize = (size * Tema.escala).sp, color = color)
+
+fun body(size: Int = 15, color: Color = Tinta, peso: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = Barlow, fontWeight = peso, fontSize = (size * 1.05f * Tema.escala).sp, color = color)
 
 /** Paleta dos sprites: cada letra é uma cor. Também usada para converter a foto da moto. */
 val PALETTE = mapOf(

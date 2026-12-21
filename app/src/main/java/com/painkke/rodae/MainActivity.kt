@@ -84,7 +84,19 @@ class MainActivity : ComponentActivity() {
             } else {
                 lightColorScheme(primary = Navy, secondary = Orange, background = Cream)
             }
-            MaterialTheme(colorScheme = esquema) {
+            val padrao = androidx.compose.material3.Typography()
+            val letras = androidx.compose.material3.Typography(
+                bodyLarge = padrao.bodyLarge.copy(fontFamily = Barlow),
+                bodyMedium = padrao.bodyMedium.copy(fontFamily = Barlow),
+                bodySmall = padrao.bodySmall.copy(fontFamily = Barlow),
+                labelLarge = padrao.labelLarge.copy(fontFamily = Barlow, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                labelMedium = padrao.labelMedium.copy(fontFamily = Barlow),
+                labelSmall = padrao.labelSmall.copy(fontFamily = Barlow),
+                titleLarge = padrao.titleLarge.copy(fontFamily = BarlowCondensed, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                titleMedium = padrao.titleMedium.copy(fontFamily = Barlow, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                headlineSmall = padrao.headlineSmall.copy(fontFamily = BarlowCondensed, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+            )
+            MaterialTheme(colorScheme = esquema, typography = letras) {
                 RodaeApp()
                 AvisoDeErro()
                 JanelaPostar()
@@ -335,7 +347,7 @@ fun Painel(
                 androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.marca_capacete), null,
                 Modifier.size(36.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
             )
-            Text("RODAÊ", style = pixel(26))
+            Text("RODAÊ", style = marca(26))
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("v0.9.4 · protótipo", style = pixel(13, DarkOrange))

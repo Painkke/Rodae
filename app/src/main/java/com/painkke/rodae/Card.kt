@@ -31,13 +31,22 @@ object Card {
     internal val AMARELO = 0xFFFFC94A.toInt()
     internal val CINZA = 0xFF4A5468.toInt()
 
-    internal fun fonte(context: Context): Typeface =
-        ResourcesCompat.getFont(context, R.font.pixelify_sans) ?: Typeface.MONOSPACE
+    /** Letra pixel, só para a marca RODAÊ no topo dos cards. */
+    private var marcaTf: Typeface? = null
+    /** Barlow, para o texto comum dos cards. */
+    private var corpoTf: Typeface? = null
+
+    /** Barlow Condensed Bold: títulos e números dos cards. Também carrega as outras letras. */
+    internal fun fonte(context: Context): Typeface {
+        if (marcaTf == null) marcaTf = ResourcesCompat.getFont(context, R.font.pixelify_sans)
+        if (corpoTf == null) corpoTf = ResourcesCompat.getFont(context, R.font.barlow_medium)
+        return ResourcesCompat.getFont(context, R.font.barlow_condensed_bold) ?: Typeface.DEFAULT_BOLD
+    }
 
     internal fun pincel(cor: Int, tamanho: Float, tipo: Typeface? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = cor
         textSize = tamanho
-        if (tipo != null) typeface = tipo
+        (tipo ?: corpoTf)?.let { typeface = it }
     }
 
     /** Quebra o texto em linhas que caibam em [largura]. */
@@ -74,12 +83,12 @@ object Card {
 
     internal fun topo(c: Canvas, f: Typeface, subtitulo: String) {
         c.drawRect(0f, 0f, W.toFloat(), 230f, pincel(AZUL, 0f))
-        c.drawText("RODAÊ", 70f, 140f, pincel(CREME, 110f, f))
-        c.drawText(subtitulo, 74f, 200f, pincel(AMARELO, 40f, f))
+        c.drawText("RODAÊ", 70f, 140f, pincel(CREME, 110f, marcaTf ?: f))
+        c.drawText(subtitulo.uppercase(), 74f, 200f, pincel(AMARELO, 44f, f).apply { letterSpacing = 0.06f })
     }
 
     internal fun rodape(c: Canvas, f: Typeface) {
-        val p = pincel(CINZA, 34f, f).apply { textAlign = Paint.Align.CENTER }
+        val p = pincel(CINZA, 34f).apply { textAlign = Paint.Align.CENTER }
         c.drawText("feito com o Rodaê · app de quem roda de moto", W / 2f, H - 60f, p)
     }
 
