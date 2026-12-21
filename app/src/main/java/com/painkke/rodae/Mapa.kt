@@ -80,19 +80,27 @@ fun TelaMapa(
         if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
 
+    var pendente by remember { mutableStateOf<Ponto?>(null) }
     fun buscar(p: Ponto) {
-        if (buscando) return
+        // Se já tem uma busca rodando, guarda o pedido e faz logo depois (ex.: trocou o raio no meio).
+        if (buscando) { pendente = p; return }
         buscando = true
-        statusPerto = "Buscando pontos de apoio…"
+        val r = raio
+        statusPerto = "Buscando pontos de apoio em $r km… (pode levar alguns segundos)"
         Rede.fundo(
-            { buscarPerto(p, raio, categorias) },
+            { buscarPerto(p, r) },
             ok = { l ->
                 buscando = false
                 lugares = l
                 val onde = if (minhaPos != null && distanciaKm(p, minhaPos!!) > 1) "do centro do mapa" else "de você"
-                statusPerto = if (l.isEmpty()) "Nada encontrado em $raio km. Aumente o raio." else "${l.size} lugares em até $raio km $onde."
+                statusPerto = if (l.isEmpty()) "Nada encontrado em $r km. Aumente o raio." else "${l.size} lugares em até $r km $onde."
+                pendente?.let { prox -> pendente = null; buscar(prox) }
             },
-            erro = { buscando = false; statusPerto = it },
+            erro = { msg ->
+                buscando = false
+                statusPerto = msg
+                pendente?.let { prox -> pendente = null; buscar(prox) }
+            },
         )
     }
 

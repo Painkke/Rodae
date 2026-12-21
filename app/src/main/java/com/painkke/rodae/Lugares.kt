@@ -54,13 +54,26 @@ private fun lerLugares(json: JSONObject, referencia: Ponto?): List<Lugar> {
 
 private fun coord(p: Ponto) = String.format(java.util.Locale.US, "%.5f,%.5f", p.lat, p.lon)
 
-/** Pontos de apoio num raio de [raioKm] em volta de [centro]. Roda fora da tela (use dentro de Rede.fundo). */
-fun buscarPerto(centro: Ponto, raioKm: Int, categorias: Set<Categoria>): List<Lugar> {
-    val r = raioKm * 1000
-    val partes = categorias.flatMap { c -> c.filtros.map { f -> "nwr$f(around:$r,${coord(centro)});" } }
-    if (partes.isEmpty()) return emptyList()
-    val q = "[out:json][timeout:60];(${partes.joinToString("")});out center 300;"
-    return lerLugares(Rede.overpass(q), centro).sortedBy { it.distanciaKm }
+/**
+ * Pontos de apoio num raio de [raioKm] em volta de [centro]. Roda fora da tela (use dentro de Rede.fundo).
+ * Busca num quadrado (bem mais rápido que "em volta de") com tudo de uma vez e depois corta pelo raio;
+ * assim ligar/desligar um tipo não precisa buscar de novo.
+ */
+fun buscarPerto(centro: Ponto, raioKm: Int, categorias: Set<Categoria> = Categoria.values().toSet()): List<Lugar> {
+    val dLat = raioKm / 111.0
+    val dLon = raioKm / (111.0 * Math.cos(Math.toRadians(centro.lat)).coerceAtLeast(0.2))
+    val caixa = String.format(
+        java.util.Locale.US, "%.5f,%.5f,%.5f,%.5f",
+        centro.lat - dLat, centro.lon - dLon, centro.lat + dLat, centro.lon + dLon,
+    )
+    val q = "[out:json][timeout:40][bbox:$caixa];(" +
+        "nwr[\"amenity\"~\"^(fuel|police|hospital|clinic)$\"];" +
+        "nwr[\"shop\"~\"^(tyres|motorcycle|motorcycle_repair|car_repair)$\"];" +
+        "nwr[\"craft\"=\"motorcycle_repair\"];" +
+        ");out center 600;"
+    return lerLugares(Rede.overpass(q), centro)
+        .filter { it.distanciaKm <= raioKm && it.categoria in categorias }
+        .sortedBy { it.distanciaKm }
 }
 
 /** Postos a até [raioM] metros da rota (a rota é resumida em no máximo 70 pontos). */
