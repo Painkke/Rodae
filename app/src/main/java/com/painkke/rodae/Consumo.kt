@@ -34,6 +34,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
+import kotlin.math.abs
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -70,7 +71,7 @@ fun Resultado(label: String, valor: String, grande: Boolean = false, modifier: M
 }
 
 @Composable
-fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) -> Unit) {
+fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) -> Unit, alterar: (List<Abastecimento>) -> Unit) {
     val context = LocalContext.current
     var odo by remember { mutableStateOf("") }
     var total by remember { mutableStateOf("") }
@@ -82,6 +83,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     var alvo by remember { mutableStateOf(Alvo.BOMBA) }
     var fotoUri by remember { mutableStateOf<Uri?>(null) }
     var lido by remember { mutableStateOf<String?>(null) }
+    var apagar by remember { mutableStateOf<Abastecimento?>(null) }
     var verLido by remember { mutableStateOf(false) }
 
     val ultimoOdo = lista.maxOfOrNull { it.odometro }?.takeIf { it > 0 } ?: moto.kmAtual.toDouble()
@@ -252,6 +254,8 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
         when {
             o == null -> aviso = "Informe o km do painel."
             l == null -> aviso = "Informe os litros (ou o valor pago e o preço do litro)."
+            lista.any { it.odometro == o && abs(it.litros - l) < 0.001 } ->
+                aviso = "Esse abastecimento já está registrado (mesmo km e mesmos litros)."
             o < ultimoOdo -> aviso = "O km está menor que o último registro (${fmtInt(ultimoOdo.toInt())}). Confira."
             else -> {
                 salvar(
@@ -271,6 +275,10 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
         "Dica: para o número mais exato, complete o tanque. Abastecendo por valor, o app soma os parciais e calcula quando você completar.",
         style = body(13, Slate),
     )
+
+    apagar?.let { a ->
+        ConfirmarApagar(a, sim = { alterar(lista.filter { it.data != a.data }); apagar = null }, nao = { apagar = null })
+    }
 
     if (lista.isNotEmpty()) {
         val df = remember { SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR")) }
@@ -292,9 +300,28 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
                     "${fmt(a.litros, 3)} L" + if (a.total > 0) " · ${reais(a.total)}" else "",
                     style = body(13),
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        alterar(lista.map { if (it.data == a.data) it.copy(cheio = !it.cheio) else it })
+                    }) {
+                        Text(if (a.cheio) "Marcar como parcial" else "Marcar como cheio", style = body(13, DarkOrange))
+                    }
+                    TextButton(onClick = { apagar = a }) { Text("Apagar", style = body(13, Slate)) }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun ConfirmarApagar(a: Abastecimento, sim: () -> Unit, nao: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = nao,
+        title = { Text("Apagar abastecimento?", style = pixel(20)) },
+        text = { Text("${fmt(a.litros, 3)} L com ${fmtInt(a.odometro.toInt())} km. Não dá para desfazer.") },
+        confirmButton = { TextButton(onClick = sim) { Text("Apagar") } },
+        dismissButton = { TextButton(onClick = nao) { Text("Cancelar") } },
+    )
 }
 
 /** Atalho usado no Painel: caixa de aviso laranja. */

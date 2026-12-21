@@ -92,13 +92,17 @@ fun RodaeApp() {
             when (aba) {
                 Aba.PAINEL -> Painel(moto, lista, ::salvarMoto) { aba = Aba.CONSUMO }
                 Aba.MOTO -> TelaMoto(moto) { salvarMoto(it); aba = Aba.PAINEL }
-                Aba.CONSUMO -> TelaConsumo(moto, lista) { a ->
-                    val nova = lista + a
-                    lista = nova
-                    store.saveAbastecimentos(nova)
-                    val odo = a.odometro.toInt()
-                    if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo))
-                }
+                Aba.CONSUMO -> TelaConsumo(
+                    moto, lista,
+                    salvar = { a ->
+                        val nova = lista + a
+                        lista = nova
+                        store.saveAbastecimentos(nova)
+                        val odo = a.odometro.toInt()
+                        if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo))
+                    },
+                    alterar = { nova -> lista = nova; store.saveAbastecimentos(nova) },
+                )
             }
         }
         Row(
@@ -146,7 +150,7 @@ fun Painel(moto: Moto, lista: List<Abastecimento>, salvar: (Moto) -> Unit, irCon
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.3 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.3.1 · protótipo", style = pixel(13, DarkOrange))
     }
 
     PixelCard {
