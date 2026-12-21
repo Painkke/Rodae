@@ -96,8 +96,9 @@ private fun lerCidades(json: JSONObject, t: Trajeto): List<NaRota> {
     for (i in 0 until els.length()) {
         val e = els.getJSONObject(i)
         val tags = e.optJSONObject("tags") ?: continue
-        val tipo = tags.optString("place").ifBlank { continue }
-        val nome = tags.optString("name").ifBlank { continue }
+        val tipo = tags.optString("place")
+        val nome = tags.optString("name")
+        if (tipo.isBlank() || nome.isBlank()) continue
         if (!e.has("lat")) continue
         val p = Ponto(e.getDouble("lat"), e.getDouble("lon"))
         val (km, longe) = t.noKm(p)
