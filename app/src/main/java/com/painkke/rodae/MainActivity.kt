@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -330,7 +331,7 @@ fun Painel(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(R.drawable.marca_capacete), null,
+                androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.marca_capacete), null,
                 Modifier.size(36.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
             )
             Text("RODAÊ", style = pixel(26))
