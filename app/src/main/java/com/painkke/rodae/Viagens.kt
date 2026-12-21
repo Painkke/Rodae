@@ -20,7 +20,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TelaViagens(viagens: List<Viagem>, apagar: (Viagem) -> Unit, voltar: () -> Unit) {
+fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viagem) -> Unit, voltar: () -> Unit) {
     val context = LocalContext.current
     var aberta by remember { mutableStateOf<String?>(null) }
     var confirmar by remember { mutableStateOf<Viagem?>(null) }
@@ -44,6 +44,10 @@ fun TelaViagens(viagens: List<Viagem>, apagar: (Viagem) -> Unit, voltar: () -> U
                 TextButton(onClick = { aberta = if (aberta == v.id) null else v.id }) {
                     Text(if (aberta == v.id) "Fechar mapa" else "Ver no mapa", style = body(14, DarkOrange))
                 }
+                TextButton(onClick = {
+                    val f = Card.viagem(context, v, lerPercurso(context, v.id), cor, store.cidadesDaViagem(v.id))
+                    Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
+                }) { Text("Compartilhar", style = body(14, Green)) }
                 TextButton(onClick = { confirmar = v }) { Text("Apagar", style = body(14, Slate)) }
             }
             if (aberta == v.id) {
@@ -76,13 +80,14 @@ fun TelaViagens(viagens: List<Viagem>, apagar: (Viagem) -> Unit, voltar: () -> U
     }
 }
 
-enum class Sub { CONQUISTAS, MOTO, CHECKLIST, VIAGENS, EMERGENCIA }
+enum class Sub { CONQUISTAS, MOTO, CHECKLIST, VIAGENS, EMERGENCIA, PASSAPORTE }
 
 @Composable
 fun TelaMais(abrir: (Sub) -> Unit) {
     Titulo("Mais")
     PixelButton("Conquistas", { abrir(Sub.CONQUISTAS) }, bg = Yellow, icon = ICON_TROPHY)
     PixelButton("Minhas viagens", { abrir(Sub.VIAGENS) }, icon = ICON_PIN)
+    PixelButton("Passaporte de cidades", { abrir(Sub.PASSAPORTE) }, bg = androidx.compose.ui.graphics.Color(0xFFFFE7D6), icon = ICON_CHECK)
     PixelButton("Checklist e documentos", { abrir(Sub.CHECKLIST) }, bg = androidx.compose.ui.graphics.Color.White, icon = ICON_CHECK)
     PixelButton("Minha moto e configurações", { abrir(Sub.MOTO) }, bg = androidx.compose.ui.graphics.Color.White, icon = ICON_MOTO)
     PixelButton("Emergência", { abrir(Sub.EMERGENCIA) }, bg = Vermelho)

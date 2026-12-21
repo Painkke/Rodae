@@ -42,6 +42,8 @@ object TrajetoAtual {
     val pontos = mutableStateListOf<Ponto>()
     /** Última viagem salva (para a tela oferecer "somar ao hodômetro"). */
     var ultimaSalva by mutableStateOf<Viagem?>(null)
+    /** Cidades que a última viagem carimbou no passaporte (preenchido logo depois de salvar). */
+    var carimbosNovos by mutableStateOf<List<String>>(emptyList())
 }
 
 // ---------- Guardar viagens ----------

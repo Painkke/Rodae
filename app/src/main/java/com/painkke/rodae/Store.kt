@@ -32,7 +32,7 @@ data class Abastecimento(
 }
 
 /** Salva tudo no próprio celular (SharedPreferences + JSON). Sem internet, sem servidor. */
-class Store(context: Context) {
+class Store(private val context: Context) {
     private val prefs = context.getSharedPreferences("rodae", Context.MODE_PRIVATE)
 
     fun loadMoto(): Moto {
@@ -223,16 +223,21 @@ class Store(context: Context) {
 
     // ---------- Backup ----------
 
-    /** Tudo o que o app guarda, num JSON. A chave da IA fica de fora por segurança. */
+    /** Tudo o que o app guarda, num JSON (inclusive o percurso das viagens). A chave da IA fica de fora. */
     fun exportar(): String {
         val dados = JSONObject()
         prefs.all.forEach { (k, v) -> if (k != "geminiChave" && v is String) dados.put(k, v) }
+        val percursos = JSONObject()
+        java.io.File(context.filesDir, "trajetos").listFiles()?.forEach { f ->
+            if (f.name.endsWith(".json")) percursos.put(f.name.removeSuffix(".json"), f.readText())
+        }
         return JSONObject()
             .put("app", "rodae")
-            .put("versaoBackup", 1)
+            .put("versaoBackup", 2)
             .put("criadoEm", System.currentTimeMillis())
             .put("dados", dados)
-            .toString(2)
+            .put("percursos", percursos)
+            .toString()
     }
 
     /** Restaura um backup. Devolve false se o arquivo não for um backup do Rodaê. */
@@ -245,6 +250,13 @@ class Store(context: Context) {
         dados.keys().forEach { k -> ed.putString(k, dados.getString(k)) }
         if (chave.isNotBlank()) ed.putString("geminiChave", chave)
         ed.apply()
+        // Percursos das viagens (backups da versão 1 não têm: tudo bem)
+        o.optJSONObject("percursos")?.let { p ->
+            val dir = java.io.File(context.filesDir, "trajetos").apply { mkdirs() }
+            p.keys().forEach { id ->
+                if (id.all { it.isDigit() }) java.io.File(dir, "$id.json").writeText(p.getString(id))
+            }
+        }
         return true
     }
 }

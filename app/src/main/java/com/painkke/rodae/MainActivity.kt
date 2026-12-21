@@ -100,7 +100,7 @@ fun RodaeApp() {
     var viagens by remember { mutableStateOf(store.loadViagens()) }
     val rolagem = rememberScrollState()
 
-    fun dados() = DadosConquista(moto, store.loadKmInicial(), lista, manutencoes, store.checklistJaCompleto(), docs, viagens)
+    fun dados() = DadosConquista(moto, store.loadKmInicial(), lista, manutencoes, store.checklistJaCompleto(), docs, viagens, store.loadCarimbos())
 
     /** Confere conquistas novas depois de qualquer mudança. */
     fun conferir() {
@@ -148,10 +148,20 @@ fun RodaeApp() {
     LaunchedEffect(aba, sub) { rolagem.scrollTo(0) }
     // Quando uma gravação termina, atualiza a lista de viagens e as conquistas.
     LaunchedEffect(TrajetoAtual.ultimaSalva) {
-        if (TrajetoAtual.ultimaSalva != null) {
-            viagens = store.loadViagens()
-            conferir()
-        }
+        val v = TrajetoAtual.ultimaSalva ?: return@LaunchedEffect
+        viagens = store.loadViagens()
+        conferir()
+        // Descobre as cidades do percurso e carimba o passaporte (leva uns segundos, em segundo plano).
+        TrajetoAtual.carimbosNovos = emptyList()
+        Rede.fundo(
+            { cidadesDoPercurso(lerPercurso(context, v.id)) },
+            ok = { cidades ->
+                store.salvarCidadesDaViagem(v.id, cidades.toList())
+                TrajetoAtual.carimbosNovos = store.carimbar(cidades, v.inicio)
+                conferir()
+            },
+            erro = { },
+        )
     }
     fun abrirSub(s: Sub) { aba = Aba.MAIS; sub = s }
 
@@ -186,8 +196,9 @@ fun RodaeApp() {
                         mudarCor = { cor = it; store.saveCorMoto(it.id) },
                     ) { salvarMoto(it); sub = null; aba = Aba.PAINEL }
                 }
+                Sub.PASSAPORTE -> TelaPassaporte(store, mudou = { conferir() }, voltar = voltarMais)
                 Sub.VIAGENS -> TelaViagens(
-                    viagens,
+                    viagens, cor, store,
                     apagar = { v ->
                         viagens = viagens.filter { it.id != v.id }
                         store.saveViagens(viagens)
@@ -298,7 +309,7 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.5.5 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.6 · protótipo", style = pixel(13, DarkOrange))
     }
 
     if (novas.isNotEmpty()) {

@@ -2,6 +2,7 @@ package com.painkke.rodae
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -29,6 +32,7 @@ data class DadosConquista(
     val checklistCompleto: Boolean,
     val documentos: Documentos,
     val viagens: List<Viagem> = emptyList(),
+    val carimbos: Map<String, Long> = emptyMap(),
 ) {
     val kmComApp: Int get() = if (kmInicial > 0) (moto.kmAtual - kmInicial).coerceAtLeast(0) else 0
 }
@@ -76,6 +80,10 @@ val CONQUISTAS = listOf(
     Conquista("longa_estrada", "Longa Estrada", "Uma viagem gravada de 300 km ou mais", "km") {
         Pair((it.viagens.maxOfOrNull { v -> v.km } ?: 0.0).toInt(), 300)
     },
+    Conquista("turista", "Turista", "5 cidades no passaporte", "cidades") { Pair(it.carimbos.size, 5) },
+    Conquista("desbravador_ap", "Desbravador do Amapá", "Os 16 municípios do Amapá no passaporte", "munic.") {
+        Pair(municipiosApVisitados(it.carimbos).size, 16)
+    },
     Conquista("fe_no_tanque", "Fé no Tanque", "Chegou ao posto com o tanque quase seco. Não repita!", aviso = true) {
         sim(it.abastecimentos.any { a -> a.litros >= it.moto.tanque * 0.9 })
     },
@@ -105,6 +113,7 @@ private val MEDALHA_AVISO = MEDALHA.map { it.replace('p', 'o').replace('P', 'O')
 
 @Composable
 fun TelaConquistas(dados: DadosConquista, desbloqueadas: Map<String, Long>) {
+    val context = LocalContext.current
     val total = CONQUISTAS.count { !it.aviso }
     val feitas = CONQUISTAS.count { !it.aviso && it.id in desbloqueadas }
     Titulo("Conquistas", "$feitas de $total desbloqueadas")
@@ -112,10 +121,19 @@ fun TelaConquistas(dados: DadosConquista, desbloqueadas: Map<String, Long>) {
     if (dados.kmInicial > 0) {
         Text("Contando km desde ${fmtInt(dados.kmInicial)} km, quando você começou a usar o app.", style = body(12, Slate))
     }
+    Text("Toque numa conquista desbloqueada para compartilhar.", style = body(12, Slate))
 
     CONQUISTAS.chunked(3).forEach { linha ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            linha.forEach { c -> CelulaConquista(c, dados, c.id in desbloqueadas, Modifier.weight(1f)) }
+            linha.forEach { c ->
+                val feita = c.id in desbloqueadas
+                CelulaConquista(
+                    c, dados, feita,
+                    Modifier.weight(1f).clickable(enabled = feita, role = Role.Button, onClickLabel = "Compartilhar") {
+                        Card.compartilhar(context, Card.conquista(context, c, desbloqueadas[c.id]), "Conquista no Rodaê: ${c.nome}!")
+                    },
+                )
+            }
             repeat(3 - linha.size) { Spacer(Modifier.weight(1f)) }
         }
     }

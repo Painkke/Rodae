@@ -247,6 +247,13 @@ fun TelaMapa(
                     somarKm = somarKm,
                     abrirViagens = abrirViagens,
                     seguir = { p -> centro = p },
+                    compartilharUltima = {
+                        TrajetoAtual.ultimaSalva?.let { v ->
+                            val st = Store(context)
+                            val f = Card.viagem(context, v, lerPercurso(context, v.id), corMoto(st.loadCorMoto()), st.cidadesDaViagem(v.id))
+                            Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
+                        }
+                    },
                 )
             }
         }
@@ -342,6 +349,7 @@ private fun PainelGravar(
     somarKm: (Double) -> Unit,
     abrirViagens: () -> Unit,
     seguir: (Ponto) -> Unit,
+    compartilharUltima: () -> Unit,
 ) {
     var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val gravando = TrajetoAtual.gravando
@@ -366,6 +374,10 @@ private fun PainelGravar(
         TrajetoAtual.ultimaSalva?.let { v ->
             PixelCard {
                 Text("Viagem salva: ${fmt(v.km, 1)} km em ${duracaoTexto(v.horas)}", style = pixel(17))
+                if (TrajetoAtual.carimbosNovos.isNotEmpty()) {
+                    Text("Novos carimbos no passaporte: ${TrajetoAtual.carimbosNovos.joinToString(", ")}", style = body(14, Vermelho))
+                }
+                TextButton(onClick = compartilharUltima) { Text("Compartilhar a viagem", style = body(14, Green)) }
                 TextButton(onClick = { somarKm(v.km); TrajetoAtual.ultimaSalva = null }) {
                     Text("Somar ${fmt(v.km, 0)} km ao hodômetro do app", style = body(14, DarkOrange))
                 }

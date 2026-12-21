@@ -76,7 +76,7 @@ object Rede {
     fun nomeDaCidade(p: Ponto): String? {
         val t = texto("https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat=${p.lat}&lon=${p.lon}")
         val a = JSONObject(t).optJSONObject("address") ?: return null
-        val cidade = listOf("city", "town", "village", "municipality", "county").firstNotNullOfOrNull { k -> a.optString(k).takeIf { it.isNotBlank() } }
+        val cidade = listOf("city", "municipality", "town", "village", "county").firstNotNullOfOrNull { k -> a.optString(k).takeIf { it.isNotBlank() } }
         val uf = a.optString("ISO3166-2-lvl4").substringAfter("-", "").takeIf { it.isNotBlank() }
         return cidade?.let { if (uf != null) "$it/$uf" else it }
     }
