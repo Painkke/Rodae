@@ -161,25 +161,30 @@ fun PixelButton(
     modifier: Modifier = Modifier,
     bg: Color = Orange,
     icon: List<String>? = null,
+    enabled: Boolean = true,
 ) {
+    val cinza = Color(0xFFC3CADB)
     Box(
         modifier
             .fillMaxWidth()
             .padding(end = 4.dp, bottom = 4.dp)
             .drawBehind {
-                val o = 4.dp.toPx()
-                drawRect(Navy, Offset(o, o), size)
+                // Sombra só quando dá para apertar: desligado, o botão parece "afundado".
+                if (enabled) {
+                    val o = 4.dp.toPx()
+                    drawRect(Navy, Offset(o, o), size)
+                }
             }
-            .background(bg)
-            .border(3.dp, Navy)
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(if (enabled) bg else Color(0xFFE6E2D8))
+            .border(3.dp, if (enabled) Navy else cinza)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (icon != null) PixelSprite(icon, 2.dp, Navy)
-            Text(text, style = pixel(18))
+            if (icon != null) PixelSprite(icon, 2.dp, if (enabled) Navy else Slate)
+            Text(text, style = pixel(18, if (enabled) Navy else Slate))
         }
     }
 }

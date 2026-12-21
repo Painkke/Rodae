@@ -211,7 +211,7 @@ fun TelaMapa(
             when (modo) {
                 ModoMapa.PERTO -> PainelPerto(
                     categorias, { c -> categorias = if (c in categorias) categorias - c else categorias + c },
-                    raio, { raio = it; (centroDoMapa ?: minhaPos)?.let { p -> buscar(p) } },
+                    raio, { raio = it },
                     lugares.filter { it.categoria in categorias }, statusPerto, buscando,
                     buscarDeNovo = { (centroDoMapa ?: minhaPos)?.let { buscar(it) } ?: atualizarPosicao { buscar(it) } },
                     focar = { centro = it.ponto },
@@ -288,13 +288,34 @@ private fun PainelPerto(
             repeat(3 - linha.size) { Box(Modifier.weight(1f)) }
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Raio:", style = body(13))
+    // Raio: só escolhe. Quem busca é o botão grande (assim cada toque faz uma coisa só).
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Raio", style = body(13))
         listOf(5, 20, 50).forEach { r ->
-            TextButton(onClick = { mudarRaio(r) }) { Text("$r km", style = pixel(14, if (r == raio) DarkOrange else Slate)) }
+            val on = r == raio
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .background(if (on) Orange else Color.White)
+                    .border(2.dp, if (buscando) Color(0xFFC3CADB) else Navy)
+                    .clickable(enabled = !buscando, role = Role.RadioButton) { mudarRaio(r) },
+                contentAlignment = Alignment.Center,
+            ) { Text("$r km", style = pixel(15, if (buscando && !on) Slate else Navy)) }
         }
-        TextButton(onClick = buscarDeNovo, enabled = !buscando) { Text("Buscar aqui", style = body(13, DarkOrange)) }
     }
+    var segundos by remember { mutableStateOf(0) }
+    LaunchedEffect(buscando) {
+        segundos = 0
+        while (buscando) { delay(1000); segundos++ }
+    }
+    PixelButton(
+        if (buscando) "Buscando… ${segundos}s" else "Buscar em $raio km aqui",
+        buscarDeNovo,
+        bg = Yellow,
+        icon = ICON_PIN,
+        enabled = !buscando,
+    )
     status?.let { Text(it, style = body(12, Slate)) }
     lugares.take(25).forEach { l ->
         Row(
