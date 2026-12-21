@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = Store(this)
-        Tema.modo = store.prefsTexto("tema") ?: "auto"
+        Tema.modo = store.prefsTexto("tema") ?: "claro"
         Tema.grande = store.prefsTexto("grande") == "1"
         setContent {
             val sistema = isSystemInDarkTheme()
@@ -325,7 +325,21 @@ fun Painel(
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.8 · protótipo", style = pixel(13, DarkOrange))
+        Column(horizontalAlignment = Alignment.End) {
+            Text("v0.8.1 · protótipo", style = pixel(13, DarkOrange))
+            val ctxTema = LocalContext.current
+            Box(
+                Modifier
+                    .padding(top = 6.dp)
+                    .border(2.dp, Borda)
+                    .background(CartaoFundo)
+                    .clickable(role = Role.Switch) {
+                        Tema.modo = if (Tema.escuro) "claro" else "escuro"
+                        Store(ctxTema).salvarTexto("tema", Tema.modo)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) { Text(if (Tema.escuro) "☀ Modo claro" else "☾ Modo noturno", style = body(13)) }
+        }
     }
 
     if (novas.isNotEmpty()) {
@@ -349,7 +363,7 @@ fun Painel(
 
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.background(Fundo).border(2.dp, Borda).padding(10.dp)) {
+            Box(Modifier.background(Cream).border(2.dp, Borda).padding(10.dp)) {
                 MotoSprite(cor, 96.dp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -393,7 +407,7 @@ fun Painel(
 
     PixelButton("Registrar abastecimento", irConsumo, bg = Orange, icon = ICON_FUEL)
     PixelButton("Antes de sair: checklist", irChecklist, bg = Yellow, icon = ICON_CHECK)
-    PixelButton("Troquei o óleo", { confirmarOleo = true }, bg = Color.White, icon = ICON_DROP)
+    PixelButton("Troquei o óleo", { confirmarOleo = true }, bg = CartaoFundo, icon = ICON_DROP)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PixelButton(if (TrajetoAtual.gravando) "Gravando…" else "Gravar viagem", irGravar, Modifier.weight(1f), bg = Green, icon = ICON_PIN)
         PixelButton("SOS", irEmergencia, Modifier.weight(0.6f), bg = Vermelho)

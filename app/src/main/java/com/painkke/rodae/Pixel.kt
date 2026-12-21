@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -47,7 +48,7 @@ val Gold = Color(0xFFB8871A)
  * modo: "auto" (segue o celular), "claro" ou "escuro". grande: letras e botões maiores.
  */
 object Tema {
-    var modo by mutableStateOf("auto")
+    var modo by mutableStateOf("claro")
     var sistemaEscuro by mutableStateOf(false)
     var grande by mutableStateOf(false)
     val escuro: Boolean get() = when (modo) { "escuro" -> true; "claro" -> false; else -> sistemaEscuro }
@@ -63,6 +64,9 @@ val Sombra: Color get() = if (Tema.escuro) Color(0xFF05070D) else Navy
 val AvisoFundo: Color get() = if (Tema.escuro) Color(0xFF3A2418) else AvisoFundo
 val Apagado: Color get() = if (Tema.escuro) Color(0xFF2A3045) else Apagado
 val Slate: Color get() = if (Tema.escuro) Color(0xFFA9B2C6) else Color(0xFF4A5468)
+
+/** Cor de texto que dá para ler em cima do fundo: azul-escuro no claro, creme no escuro. */
+fun textoSobre(fundo: Color): Color = if (fundo.luminance() < 0.2f) Cream else Navy
 
 val PixelFont = FontFamily(Font(R.font.pixelify_sans))
 fun pixel(size: Int, color: Color = Tinta) = TextStyle(fontFamily = PixelFont, fontSize = (size * Tema.escala).sp, color = color)
@@ -207,8 +211,9 @@ fun PixelButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (icon != null) PixelSprite(icon, 2.dp, if (enabled) Navy else Slate)
-            Text(text, style = pixel(18, if (enabled) Navy else Slate))
+            val tinta = if (enabled) textoSobre(bg) else Slate
+            if (icon != null) PixelSprite(icon, 2.dp, tinta)
+            Text(text, style = pixel(18, tinta))
         }
     }
 }

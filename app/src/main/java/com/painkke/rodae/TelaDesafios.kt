@@ -179,7 +179,7 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
     val feitas = d.cidades.count { it in provas }
     Titulo(d.nome, "$feitas de ${d.cidades.size} cidades com prova")
     PixelBar(feitas.toFloat() / d.cidades.size.coerceAtLeast(1), Green)
-    PixelButton("Gerar dossiê (PDF)", { pedirPiloto = true }, bg = Color.White, enabled = provas.isNotEmpty() && !trabalhando)
+    PixelButton("Gerar dossiê (PDF)", { pedirPiloto = true }, bg = CartaoFundo, enabled = provas.isNotEmpty() && !trabalhando)
     status?.let { Text(it, style = body(14, if (it.contains("confere")) Green else DarkOrange)) }
     if (trabalhando) Text("Processando a prova…", style = body(13, Slate))
 

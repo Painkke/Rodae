@@ -288,7 +288,7 @@ private fun PainelPerto(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Box(Modifier.size(12.dp).background(if (on) Color(c.cor) else Color(0xFFC3CADB)))
+                    Box(Modifier.size(12.dp).background(if (on) Color(c.cor) else Color(0xFFC3CADB)).border(1.dp, Tinta))
                     Text(c.nome, style = body(12, if (on) Tinta else Slate), maxLines = 1)
                 }
             }
@@ -330,7 +330,7 @@ private fun PainelPerto(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.size(12.dp).background(Color(l.categoria.cor)))
+            Box(Modifier.size(12.dp).background(Color(l.categoria.cor)).border(1.dp, Tinta))
             Column(Modifier.weight(1f)) {
                 Text(l.nome, style = body(14), maxLines = 1)
                 Text("${l.categoria.nome} · ${fmt(l.distanciaKm, 1)} km", style = body(12, Slate))

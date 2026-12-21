@@ -102,12 +102,12 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
     ) {
         Text("LIGAR", style = pixel(15, Color.White))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelButton("192 SAMU", { discar(context, "192") }, Modifier.weight(1f), bg = Color.White)
-            PixelButton("193 Bomb.", { discar(context, "193") }, Modifier.weight(1f), bg = Color.White)
+            PixelButton("192 SAMU", { discar(context, "192") }, Modifier.weight(1f), bg = CartaoFundo)
+            PixelButton("193 Bomb.", { discar(context, "193") }, Modifier.weight(1f), bg = CartaoFundo)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelButton("191 PRF", { discar(context, "191") }, Modifier.weight(1f), bg = Color.White)
-            PixelButton("190 Polícia", { discar(context, "190") }, Modifier.weight(1f), bg = Color.White)
+            PixelButton("191 PRF", { discar(context, "191") }, Modifier.weight(1f), bg = CartaoFundo)
+            PixelButton("190 Polícia", { discar(context, "190") }, Modifier.weight(1f), bg = CartaoFundo)
         }
     }
 

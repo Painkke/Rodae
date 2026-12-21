@@ -121,7 +121,7 @@ fun CartaoBackup() {
         PixelButton("Salvar backup", {
             val dia = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             salvar.launch("rodae-backup-$dia.json")
-        }, bg = Color.White)
+        }, bg = CartaoFundo)
         TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }) {
             Text("Restaurar de um backup", style = body(14, DarkOrange))
         }
