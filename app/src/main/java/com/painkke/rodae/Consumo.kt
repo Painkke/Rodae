@@ -86,29 +86,63 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
 
     val ultimoOdo = lista.maxOfOrNull { it.odometro }?.takeIf { it > 0 } ?: moto.kmAtual.toDouble()
 
+    val store = remember { Store(context) }
+
+    fun aplicarBomba(t: Double?, l: Double?, pr: Double?, viaIa: Boolean) {
+        t?.let { total = campo(it, 2) }
+        l?.let { litros = campo(it, 3) }
+        pr?.let { preco = campo(it, 2) }
+        status = when {
+            t != null && l != null && pr != null && valoresBatem(t, l, pr) == true ->
+                "Bomba lida" + (if (viaIa) " pela IA" else "") + " e conferida. Confira os números abaixo."
+            t != null && l != null && pr != null -> "Li a bomba, mas os valores não fecham. Confira."
+            t == null && l == null && pr == null -> "Não consegui ler a bomba. Tente outra foto ou digite."
+            else -> "Li só parte da bomba. Complete o que faltou."
+        }
+    }
+
+    fun aplicarPainel(km: Int?, viaIa: Boolean) {
+        if (km != null) {
+            odo = km.toString()
+            status = "Painel lido" + (if (viaIa) " pela IA" else "") + ": ${fmtInt(km)} km. Confira."
+        } else {
+            status = "Não achei o km no painel. Tente mais perto ou digite."
+        }
+    }
+
     fun processar(uri: Uri) {
-        status = "Lendo a foto…"
         val qual = alvo
+        val chave = store.loadChave()
+        if (chave.isNotBlank()) {
+            status = "Lendo a foto com a IA…"
+            Gemini.ler(
+                context, chave, uri,
+                if (qual == Alvo.BOMBA) Gemini.PROMPT_BOMBA else Gemini.PROMPT_PAINEL,
+                ok = { json ->
+                    lido = json.toString()
+                    if (qual == Alvo.BOMBA) {
+                        aplicarBomba(json.numero("total"), json.numero("litros"), json.numero("preco"), true)
+                    } else {
+                        // Confere com o último km (ex.: se a IA incluir a casa decimal, corrige).
+                        val km = json.numero("km")?.let { lerHodometro(it.toLong().toString(), ultimoOdo.toInt()) }
+                        aplicarPainel(km, true)
+                    }
+                },
+                erro = { status = it },
+            )
+            return
+        }
+        status = "Lendo a foto…"
         lerTexto(context, uri, ok = { texto ->
             lido = texto.ifBlank { "(nenhum texto encontrado)" }
-            if (texto.isBlank()) {
-                status = "Não encontrei nenhum número na foto. Tente chegar mais perto, sem reflexo."
-            } else if (qual == Alvo.BOMBA) {
+            if (qual == Alvo.BOMBA) {
                 val l = lerBomba(texto)
-                l.total?.let { total = campo(it, 2) }
-                l.litros?.let { litros = campo(it, 3) }
-                l.preco?.let { preco = campo(it, 2) }
-                status = if (l.total != null && l.litros != null && l.preco != null)
-                    "Bomba lida e conferida. Confira os números abaixo."
-                else "Li só parte da bomba. Complete o que faltou."
+                aplicarBomba(l.total, l.litros, l.preco, false)
             } else {
-                val km = lerHodometro(texto, ultimoOdo.toInt())
-                if (km != null) {
-                    odo = km.toString()
-                    status = "Painel lido: ${fmtInt(km)} km. Confira."
-                } else {
-                    status = "Não achei o km no painel. Tente mais perto ou digite."
-                }
+                aplicarPainel(lerHodometro(texto, ultimoOdo.toInt()), false)
+            }
+            if (status?.startsWith("Não") == true || status?.startsWith("Li só") == true) {
+                status += " Dica: configure a leitura por IA na tela Moto."
             }
         }, erro = { status = it })
     }

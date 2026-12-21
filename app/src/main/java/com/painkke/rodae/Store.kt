@@ -63,6 +63,10 @@ class Store(context: Context) {
         prefs.edit().putString("moto", o.toString()).apply()
     }
 
+    /** Chave gratuita do Gemini (Google AI Studio). Fica só neste celular. */
+    fun loadChave(): String = prefs.getString("geminiChave", "") ?: ""
+    fun saveChave(chave: String) = prefs.edit().putString("geminiChave", chave.trim()).apply()
+
     fun loadAbastecimentos(): List<Abastecimento> {
         val raw = prefs.getString("abastecimentos", null) ?: return emptyList()
         return try {

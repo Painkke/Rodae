@@ -146,7 +146,7 @@ fun Painel(moto: Moto, lista: List<Abastecimento>, salvar: (Moto) -> Unit, irCon
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.2.1 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.3 · protótipo", style = pixel(13, DarkOrange))
     }
 
     PixelCard {
@@ -280,6 +280,7 @@ fun TelaMoto(moto: Moto, salvar: (Moto) -> Unit) {
         }
         Text("Use o intervalo de troca do manual da sua moto.", style = body(12, Slate))
     }
+    ChaveIa()
     PixelButton("Salvar", {
         salvar(
             moto.copy(
@@ -292,4 +293,39 @@ fun TelaMoto(moto: Moto, salvar: (Moto) -> Unit) {
             )
         )
     })
+}
+
+/** Configuração da leitura das fotos por IA (chave gratuita do Google AI Studio). */
+@Composable
+fun ChaveIa() {
+    val context = LocalContext.current
+    val store = remember { Store(context) }
+    var chave by remember { mutableStateOf(store.loadChave()) }
+    var salvo by remember { mutableStateOf<String?>(null) }
+    PixelCard {
+        Text("Leitura das fotos por IA", style = pixel(19))
+        Text(
+            "Para o app ler a bomba e o painel, crie uma chave gratuita em aistudio.google.com/apikey (entre com sua conta Google, toque em Create API key) e cole aqui. Ela fica só neste celular.",
+            style = body(13, Slate),
+        )
+        OutlinedTextField(
+            value = chave,
+            onValueChange = { chave = it; salvo = null },
+            label = { Text("Chave da API do Gemini") },
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { store.saveChave(chave); salvo = if (chave.isBlank()) "Chave removida." else "Chave salva!" }) {
+                Text("Salvar chave", style = body(14, DarkOrange))
+            }
+            if (chave.isNotBlank()) {
+                TextButton(onClick = { chave = ""; store.saveChave(""); salvo = "Chave removida." }) {
+                    Text("Remover", style = body(14, Slate))
+                }
+            }
+        }
+        salvo?.let { Text(it, style = body(13, Green)) }
+    }
 }
