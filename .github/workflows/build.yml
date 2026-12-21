@@ -20,6 +20,9 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Testar leitura das fotos
+        run: gradle testDebugUnitTest --no-daemon
+
       - name: Compilar APK
         run: gradle assembleDebug --no-daemon
 

@@ -81,6 +81,8 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     var aviso by remember { mutableStateOf<String?>(null) }
     var alvo by remember { mutableStateOf(Alvo.BOMBA) }
     var fotoUri by remember { mutableStateOf<Uri?>(null) }
+    var lido by remember { mutableStateOf<String?>(null) }
+    var verLido by remember { mutableStateOf(false) }
 
     val ultimoOdo = lista.maxOfOrNull { it.odometro }?.takeIf { it > 0 } ?: moto.kmAtual.toDouble()
 
@@ -88,7 +90,10 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
         status = "Lendo a foto…"
         val qual = alvo
         lerTexto(context, uri, ok = { texto ->
-            if (qual == Alvo.BOMBA) {
+            lido = texto.ifBlank { "(nenhum texto encontrado)" }
+            if (texto.isBlank()) {
+                status = "Não encontrei nenhum número na foto. Tente chegar mais perto, sem reflexo."
+            } else if (qual == Alvo.BOMBA) {
                 val l = lerBomba(texto)
                 l.total?.let { total = campo(it, 2) }
                 l.litros?.let { litros = campo(it, 3) }
@@ -154,6 +159,14 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
             TextButton(onClick = { escolher(Alvo.PAINEL) }) { Text("Painel da galeria", style = body(13, DarkOrange)) }
         }
         status?.let { Text(it, style = body(13, Slate)) }
+        lido?.let { t ->
+            TextButton(onClick = { verLido = !verLido }) {
+                Text(if (verLido) "Esconder o que o app leu" else "Ver o que o app leu", style = body(12, Slate))
+            }
+            if (verLido) {
+                Text(t.replace('\n', ' · '), style = body(12, Slate), modifier = Modifier.background(Cream).padding(8.dp))
+            }
+        }
     }
 
     PixelCard {

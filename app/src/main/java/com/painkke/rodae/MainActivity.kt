@@ -146,7 +146,7 @@ fun Painel(moto: Moto, lista: List<Abastecimento>, salvar: (Moto) -> Unit, irCon
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("RODAÊ", style = pixel(26))
-        Text("v0.2 · protótipo", style = pixel(13, DarkOrange))
+        Text("v0.2.1 · protótipo", style = pixel(13, DarkOrange))
     }
 
     PixelCard {
