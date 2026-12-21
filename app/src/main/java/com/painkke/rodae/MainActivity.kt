@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
         val store = Store(this)
         Tema.modo = store.prefsTexto("tema") ?: "claro"
         Tema.grande = store.prefsTexto("grande") == "1"
+        EstiloMoto.tipo = tipoMoto(store.prefsTexto("tipoMoto"))
         setContent {
             val sistema = isSystemInDarkTheme()
             SideEffect { Tema.sistemaEscuro = sistema }
@@ -326,9 +328,15 @@ fun Painel(
         listOfNotNull(pioraNoConsumo(lista)?.let { "Consumo piorou ${fmt(it * 100, 0)}% no último tanque" })
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text("RODAÊ", style = pixel(26))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.marca_capacete), null,
+                Modifier.size(36.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+            )
+            Text("RODAÊ", style = pixel(26))
+        }
         Column(horizontalAlignment = Alignment.End) {
-            Text("v0.8.2 · protótipo", style = pixel(13, DarkOrange))
+            Text("v0.9 · protótipo", style = pixel(13, DarkOrange))
             val ctxTema = LocalContext.current
             Box(
                 Modifier

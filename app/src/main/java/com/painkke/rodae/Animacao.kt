@@ -166,7 +166,7 @@ object Animacao {
         val rotulo = Card.pincel(Card.CINZA, 36f)
         val numGrande = Card.pincel(Card.AZUL, 130f, f)
         val numMedio = Card.pincel(Card.AZUL, 64f, f)
-        val motoCores = mapOf('o' to cor.principal.toInt(), 'O' to cor.sombra.toInt())
+        val motoBmp = bitmapMoto(context, EstiloMoto.tipo, cor)
 
         init {
             val latMed = pontos.map { it.lat }.average()
@@ -227,13 +227,9 @@ object Animacao {
             }
             // A motinho na ponta, virada para onde está indo.
             val (ax, _) = tela((km - totalRota * 0.02).coerceAtLeast(0.0))
-            val px = 6f
-            val mw = MOTO[0].length * px
-            val mh = MOTO.size * px
-            c.save()
-            if (hx < ax - 1) c.scale(-1f, 1f, hx, hy)
-            Card.sprite(c, MOTO, hx - mw / 2, hy - mh - 6, px, motoCores)
-            c.restore()
+            val mw = 160f
+            val mh = mw * motoBmp.height / motoBmp.width
+            desenharMoto(c, motoBmp, hx - mw / 2, hy - mh + 10, mw, espelhar = hx < ax - 1)
             c.restore()
 
             // Legenda: a última nota alcançada fica na tela por ~2,5 s de animação.

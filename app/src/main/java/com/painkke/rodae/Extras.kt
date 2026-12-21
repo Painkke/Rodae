@@ -56,10 +56,7 @@ fun corMoto(id: String): CorMoto = CORES_MOTO.firstOrNull { it.id == id } ?: COR
 /** A moto do app, pintada na cor escolhida, cabendo em [largura]. */
 @Composable
 fun MotoSprite(cor: CorMoto, largura: Dp) {
-    val extra = remember(cor) { mapOf('o' to Color(cor.principal), 'O' to Color(cor.sombra)) }
-    Box(Modifier.semantics { contentDescription = "Sua moto, cor ${cor.nome.lowercase()}" }) {
-        PixelSprite(MOTO, largura / MOTO.maxOf { it.length }, extra = extra)
-    }
+    MotoImagem(cor, largura)
 }
 
 /** Cartão da tela Moto: escolher a cor da moto do desenho. */
@@ -67,8 +64,33 @@ fun MotoSprite(cor: CorMoto, largura: Dp) {
 fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
     PixelCard {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.background(Fundo).border(2.dp, Borda).padding(vertical = 16.dp, horizontal = 24.dp)) {
+            Box(Modifier.background(Cream).border(2.dp, Borda).padding(vertical = 16.dp, horizontal = 24.dp)) {
                 MotoSprite(cor, 150.dp)
+            }
+        }
+        val ctxTipo = LocalContext.current
+        Text("Tipo: ${EstiloMoto.tipo.nome}", style = pixel(16))
+        Text(EstiloMoto.tipo.exemplos, style = body(12, Slate))
+        TipoMoto.values().toList().chunked(3).forEach { linha ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                linha.forEach { t ->
+                    val on = t == EstiloMoto.tipo
+                    androidx.compose.foundation.layout.Column(
+                        Modifier
+                            .weight(1f)
+                            .border(if (on) 3.dp else 1.dp, if (on) DarkOrange else Borda)
+                            .background(if (on) Cream else CartaoFundo)
+                            .clickable(role = Role.RadioButton, onClickLabel = t.nome) {
+                                EstiloMoto.tipo = t
+                                Store(ctxTipo).salvarTexto("tipoMoto", t.id)
+                            }
+                            .padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        MotoImagem(cor, 80.dp, t)
+                        Text(t.nome, style = body(12, if (on) Navy else Tinta))
+                    }
+                }
             }
         }
         Text("Cor da sua moto: ${cor.nome}", style = pixel(16))
@@ -80,7 +102,7 @@ fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
                         Modifier
                             .size(44.dp)
                             .clickable(role = Role.RadioButton, onClickLabel = c.nome) { mudar(c) }
-                            .border(if (on) 4.dp else 2.dp, if (on) DarkOrange else Navy)
+                            .border(if (on) 4.dp else 2.dp, if (on) DarkOrange else Borda)
                             .padding(if (on) 6.dp else 4.dp)
                             .background(Color(c.principal))
                             .semantics { contentDescription = c.nome + if (on) ", escolhida" else "" },

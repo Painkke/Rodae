@@ -152,7 +152,7 @@ object Card {
         }
 
         // A moto, na cor escolhida
-        sprite(c, MOTO, W - 70f - 24 * 11f, 1640f, 11f, mapOf('o' to cor.principal.toInt(), 'O' to cor.sombra.toInt()))
+        desenharMoto(c, bitmapMoto(context, EstiloMoto.tipo, cor), W - 70f - 256f, 1620f, 256f)
         rodape(c, f)
         return salvar(context, bmp, "viagem-${v.id}.png")
     }
@@ -235,7 +235,7 @@ object Card {
                 c.drawText(it, 70f, y, p); y += 50f
             }
         }
-        sprite(c, MOTO, W - 70f - 24 * 11f, 1640f, 11f, mapOf('o' to cor.principal.toInt(), 'O' to cor.sombra.toInt()))
+        desenharMoto(c, bitmapMoto(context, EstiloMoto.tipo, cor), W - 70f - 256f, 1620f, 256f)
         rodape(c, f)
         return salvar(context, bmp, "retrospectiva-${r.ano}.png")
     }
