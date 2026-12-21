@@ -15,6 +15,17 @@ android {
         versionName = "0.2.0"
     }
 
+    // Chave fixa: todo APK gerado pelo GitHub Actions sai com a mesma assinatura,
+    // então as versões novas instalam por cima das antigas sem perder os dados.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("rodae-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
