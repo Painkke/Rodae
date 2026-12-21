@@ -93,7 +93,7 @@ class RoteiroTest {
 
     @Test fun trocarSaidaMudaSoHorarios() {
         val r = montarRoteiro(300.0, emptyList(), emptyList(), emptyList(), emptyList(), cfg(autonomia = 1000.0), "A", "B") { null }
-        val umaHoraAntes = r.comSaida(saida - 3_600_000, cfg())
+        val umaHoraAntes = r.comSaida(saida - 3_600_000)
         assertEquals(r.paradas.size, umaHoraAntes.paradas.size)
         assertEquals(r.chegada - 3_600_000, umaHoraAntes.chegada)
     }

@@ -366,13 +366,11 @@ fun maiorTrechoSem(kmTotal: Double, lugares: List<NaRota>): TrechoKm {
     return kms.zipWithNext().map { (a, b) -> TrechoKm(a, b) }.maxByOrNull { it.km } ?: TrechoKm(0.0, kmTotal)
 }
 
-/** Muda só os horários (outra hora de saída) sem refazer a rota. */
-fun Roteiro.comSaida(novaSaida: Long, cfg: ConfigViagem): Roteiro {
+/**
+ * Muda só os horários (outro dia ou hora de saída) sem refazer a rota.
+ * Como cada dia começa no mesmo horário da saída, tudo anda junto pela mesma diferença.
+ */
+fun Roteiro.comSaida(novaSaida: Long): Roteiro {
     val delta = novaSaida - paradas.first().hora
-    // No 1º dia tudo anda junto; nos outros, o dia começa no mesmo horário que a nova saída.
-    val zona = cfg.zona
-    val horaSaida = Instant.ofEpochMilli(novaSaida).atZone(zona).toLocalTime()
-    val antigaSaida = Instant.ofEpochMilli(paradas.first().hora).atZone(zona).toLocalTime()
-    val deltaDia = java.time.Duration.between(antigaSaida, horaSaida).toMillis()
-    return copy(paradas = paradas.map { p -> p.copy(hora = p.hora + if (p.dia == 1) delta else deltaDia) })
+    return copy(paradas = paradas.map { p -> p.copy(hora = p.hora + delta) })
 }

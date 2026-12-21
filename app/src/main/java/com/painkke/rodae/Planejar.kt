@@ -48,6 +48,7 @@ import java.util.Locale
 // ---------- Estado do planejador (fica guardado enquanto o app está aberto) ----------
 
 data class PlanoCompleto(
+    val id: String,
     val origemNome: String,
     val destinoNome: String,
     val origem: Ponto,
@@ -74,6 +75,53 @@ object Planejador {
     var plano by mutableStateOf<PlanoCompleto?>(null)
     var editando by mutableStateOf(true)
     var aba by mutableIntStateOf(0)
+    /** Id do plano que está sendo editado (para salvar por cima). Nulo = viagem nova. */
+    var idEditando by mutableStateOf<String?>(null)
+    /** Muda quando a lista de planos salvos muda, para a tela recarregar. */
+    var versaoLista by mutableIntStateOf(0)
+
+    fun form() = FormPlano(origem, destino, paradas.toList(), ritmo, pausaCada, maxHoras)
+
+    fun preencher(f: FormPlano, saida: Long) {
+        origem = f.origem; destino = f.destino
+        paradas.clear(); paradas.addAll(f.paradas)
+        ritmo = f.ritmo; pausaCada = f.pausaCada; maxHoras = f.maxHoras
+        this.saida = saida
+    }
+
+    fun novaViagem() {
+        plano = null; idEditando = null; editando = true; status = null
+        preencher(FormPlano("", "", emptyList(), 70, 90, 8), saidaPadrao())
+    }
+
+    /** Abre um plano salvo e busca a previsão do tempo de novo. */
+    fun abrir(context: Context, id: String): Boolean {
+        val (p, f) = carregarPlano(context, id) ?: return false
+        preencher(f, p.cfg.saida)
+        plano = p; idEditando = p.id; editando = false; aba = 0; status = null
+        atualizarClima(p)
+        return true
+    }
+
+    /** Busca a chuva hora a hora das paradas (ela muda todo dia, por isso não fica salva). */
+    fun atualizarClima(p: PlanoCompleto) {
+        Rede.fundo(
+            { buscarClimaHorario(p.roteiro.paradas.map { it.ponto ?: p.dados.trajeto.ponto(it.km) }) },
+            ok = { c -> if (plano?.id == p.id) plano = plano!!.copy(clima = c, sugestao = sugerirSaida(plano!!.roteiro, c)) },
+            erro = { },
+        )
+    }
+
+    /** Troca o dia/hora da saída sem refazer a rota, e salva. */
+    fun mudarSaida(context: Context, nova: Long) {
+        val p = plano ?: return
+        val r = p.roteiro.comSaida(nova)
+        val np = p.copy(cfg = p.cfg.copy(saida = nova), roteiro = r, sugestao = sugerirSaida(r, p.clima))
+        plano = np
+        saida = nova
+        salvarPlano(context, np, form())
+        versaoLista++
+    }
 }
 
 /** Amanhã às 06:00. */
@@ -97,6 +145,7 @@ fun calcularPlanoCompleto(
     destinoTexto: String,
     paradasTexto: List<String>,
     cfgBase: ConfigViagem,
+    id: String,
 ): PlanoCompleto {
     val (origem, origemNome) = if (origemTexto.isBlank()) {
         (minhaPosicao ?: throw IllegalStateException("ative a localização ou escreva de onde sai")) to "Onde você está"
@@ -113,11 +162,7 @@ fun calcularPlanoCompleto(
         ?: throw IllegalStateException("não encontrei \"$destinoTexto\"")
     val rota = Rede.rota(origem, destino, meio) ?: throw IllegalStateException("não achei rota de estrada entre esses lugares")
     val dados = buscarDadosDaRota(rota)
-    val borracharias = dados.apoio.filter { it.first.categoria == Categoria.BORRACHARIA }.map { (l, km) -> NaRota(km, l.nome, l.ponto) }
-    val roteiro = montarRoteiro(
-        dados.trajeto.kmTotal, dados.terra, dados.postos, dados.cidades, borracharias, cfgBase,
-        origemNome, destinoNome,
-    ) { dados.trajeto.ponto(it) }
+    val roteiro = montarRoteiroDe(dados, cfgBase, origemNome, destinoNome)
     val avisos = dados.avisos.toMutableList()
     val clima = try {
         buscarClimaHorario(roteiro.paradas.map { it.ponto ?: dados.trajeto.ponto(it.km) })
@@ -125,7 +170,7 @@ fun calcularPlanoCompleto(
         avisos += "Previsão do tempo indisponível agora."
         roteiro.paradas.map { null }
     }
-    return PlanoCompleto(origemNome, destinoNome, origem, destino, meio, dados, cfgBase, roteiro, clima, sugerirSaida(roteiro, clima), avisos)
+    return PlanoCompleto(id, origemNome, destinoNome, origem, destino, meio, dados, cfgBase, roteiro, clima, sugerirSaida(roteiro, clima), avisos)
 }
 
 /** Rota inteira no Google Maps, com as paradas que a pessoa pôs no caminho. */
@@ -259,8 +304,9 @@ private fun FormViagem(moto: Moto, abastecimentos: List<Abastecimento>, minhaPos
     val autonomia = consumo * moto.tanque
     val preco = abastecimentos.lastOrNull { it.preco > 0 }?.preco
 
+    ListaPlanos()
     Cartao {
-        Titulo2("Para onde?")
+        Titulo2(if (Planejador.idEditando != null) "Editando a viagem" else "Nova viagem: para onde?")
         Campo("Saindo de (vazio = onde estou)", Planejador.origem, { Planejador.origem = it }, KeyboardType.Text)
         Planejador.paradas.forEachIndexed { i, p ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +360,69 @@ private fun FormViagem(moto: Moto, abastecimentos: List<Abastecimento>, minhaPos
     }
     PixelButton(if (Planejador.calculando) "Montando o plano…" else "Montar o plano", { if (!Planejador.calculando) aoCalcular() }, Modifier.fillMaxWidth(), bg = Orange, icon = ICON_PIN, enabled = !Planejador.calculando)
     Planejador.status?.let { Text(it, style = body(14, if (it.startsWith("Não")) DarkOrange else Slate)) }
-    if (Planejador.plano != null) TextButton(onClick = { Planejador.editando = false }) { Text("Voltar ao plano anterior", style = body(14, DarkOrange)) }
+    if (Planejador.plano != null) TextButton(onClick = { Planejador.editando = false }) { Text("Voltar ao plano aberto", style = body(14, DarkOrange)) }
+    if (Planejador.idEditando != null) TextButton(onClick = { Planejador.novaViagem() }) { Text("Começar uma viagem nova (em branco)", style = body(14, Slate)) }
+}
+
+/** As viagens planejadas e salvas no celular. */
+@Composable
+private fun ListaPlanos() {
+    val context = LocalContext.current
+    val planos = remember(Planejador.versaoLista) { listarPlanos(context) }
+    var apagar by remember { mutableStateOf<ResumoPlano?>(null) }
+    if (planos.isEmpty()) return
+    val agora = System.currentTimeMillis()
+    Cartao {
+        Titulo2("Suas viagens planejadas")
+        planos.forEach { r ->
+            val passou = r.saida < agora - 86_400_000L
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Abrir") {
+                        if (!Planejador.abrir(context, r.id)) Planejador.status = "Não consegui abrir esse plano."
+                    }.padding(vertical = 6.dp),
+                ) {
+                    Text(r.titulo, style = body(16, if (passou) Slate else Tinta, FontWeight.Bold), maxLines = 1)
+                    Text(
+                        "${fmtDia(r.saida)} às ${fmtHora(r.saida)} · ${r.km.toInt()} km · ${r.dias} dia(s)" + if (passou) " · já passou" else "",
+                        style = body(13, Slate),
+                    )
+                }
+                TextButton(onClick = { if (!Planejador.abrir(context, r.id)) Planejador.status = "Não consegui abrir esse plano." }) {
+                    Text("Abrir", style = body(14, DarkOrange, FontWeight.SemiBold))
+                }
+                TextButton(onClick = { apagar = r }) { Text("Apagar", style = body(13, Slate)) }
+            }
+        }
+    }
+    apagar?.let { r ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { apagar = null },
+            title = { Text("Apagar o plano?", style = pixel(20)) },
+            text = { Text("${r.titulo} (${fmtDia(r.saida)}). Não dá para desfazer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    apagarPlano(context, r.id)
+                    if (Planejador.plano?.id == r.id) Planejador.novaViagem()
+                    Planejador.versaoLista++
+                    apagar = null
+                }) { Text("Apagar") }
+            },
+            dismissButton = { TextButton(onClick = { apagar = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+/** Abre o calendário e depois o relógio para escolher a nova saída. */
+fun escolherSaida(context: Context, atual: Long, pronto: (Long) -> Unit) {
+    val c = Calendar.getInstance().apply { timeInMillis = atual }
+    DatePickerDialog(context, { _, a, m, d ->
+        c.set(a, m, d)
+        TimePickerDialog(context, { _, h, min ->
+            c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+            pronto(c.timeInMillis)
+        }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
+    }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
 }
 
 @Composable
@@ -338,7 +446,15 @@ private fun ResultadoViagem(p: PlanoCompleto, moto: Moto, comecar: (PlanoComplet
             "${fmtDia(r.paradas.first().hora)}, saída ${fmtHora(r.paradas.first().hora)} · ${r.dias.size} dia(s)",
             style = body(14, Yellow),
         )
-        TextButton(onClick = { Planejador.editando = true }, modifier = Modifier.padding(0.dp)) { Text("Editar a viagem", style = body(14, Yellow, FontWeight.SemiBold)) }
+        val ctx = LocalContext.current
+        Row {
+            TextButton(onClick = { escolherSaida(ctx, r.paradas.first().hora) { Planejador.mudarSaida(ctx, it) } }) {
+                Text("Mudar dia/hora", style = body(14, Yellow, FontWeight.SemiBold))
+            }
+            TextButton(onClick = { Planejador.editando = true }) { Text("Editar", style = body(14, Yellow, FontWeight.SemiBold)) }
+            TextButton(onClick = { Planejador.editando = true; Planejador.versaoLista++ }) { Text("Outras viagens", style = body(14, Cream)) }
+        }
+        Text("Plano salvo no celular.", style = body(12, Cream))
     }
     Row(Modifier.fillMaxWidth()) {
         listOf("Plano", "Clima, gasolina e apoio").forEachIndexed { i, nome ->
@@ -457,10 +573,7 @@ private fun AbaDetalhes(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit
                     "Dica: saindo às ${fmtHora(novaSaida)} a maior chance de chuva no caminho cai para $nova%.",
                     style = body(14, Cream),
                 )
-                TextButton(onClick = {
-                    Planejador.plano = p.copy(roteiro = r.comSaida(novaSaida, p.cfg), sugestao = null)
-                    Planejador.saida = novaSaida
-                }) { Text("Usar ${fmtHora(novaSaida)}", style = body(15, Yellow, FontWeight.Bold)) }
+                TextButton(onClick = { Planejador.mudarSaida(context, novaSaida) }) { Text("Usar ${fmtHora(novaSaida)}", style = body(15, Yellow, FontWeight.Bold)) }
             }
         }
     }

@@ -231,12 +231,17 @@ class Store(private val context: Context) {
         java.io.File(context.filesDir, "trajetos").listFiles()?.forEach { f ->
             if (f.name.endsWith(".json")) percursos.put(f.name.removeSuffix(".json"), f.readText())
         }
+        val planos = JSONObject()
+        java.io.File(context.filesDir, "planos").listFiles()?.forEach { f ->
+            if (f.name.endsWith(".json")) planos.put(f.name.removeSuffix(".json"), f.readText())
+        }
         return JSONObject()
             .put("app", "rodae")
-            .put("versaoBackup", 2)
+            .put("versaoBackup", 3)
             .put("criadoEm", System.currentTimeMillis())
             .put("dados", dados)
             .put("percursos", percursos)
+            .put("planos", planos)
             .toString()
     }
 
@@ -255,6 +260,13 @@ class Store(private val context: Context) {
             val dir = java.io.File(context.filesDir, "trajetos").apply { mkdirs() }
             p.keys().forEach { id ->
                 if (id.all { it.isDigit() }) java.io.File(dir, "$id.json").writeText(p.getString(id))
+            }
+        }
+        // Viagens planejadas (backups antes da versão 3 não têm)
+        o.optJSONObject("planos")?.let { p ->
+            val dir = java.io.File(context.filesDir, "planos").apply { mkdirs() }
+            p.keys().forEach { id ->
+                if (id.matches(Regex("p[0-9]+"))) java.io.File(dir, "$id.json").writeText(p.getString(id))
             }
         }
         return true

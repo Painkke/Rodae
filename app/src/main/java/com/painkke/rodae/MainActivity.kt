@@ -260,6 +260,11 @@ fun RodaeApp() {
                         fecharNovas = { novas = emptyList() },
                         irGravar = { modoMapa = ModoMapa.GRAVAR; aba = Aba.MAPA },
                         irEmergencia = { abrirSub(Sub.EMERGENCIA) },
+                        proximaViagem = remember(aba, Planejador.versaoLista) {
+                            listarPlanos(context).firstOrNull { it.saida >= System.currentTimeMillis() - 86_400_000L }
+                        },
+                        irViagem = { id -> if (Planejador.abrir(context, id)) { modoMapa = ModoMapa.PLANEJAR; aba = Aba.MAPA } },
+                        planejar = { Planejador.novaViagem(); modoMapa = ModoMapa.PLANEJAR; aba = Aba.MAPA },
                     )
                     Aba.CONSUMO -> TelaConsumo(
                         moto, lista,
@@ -328,6 +333,9 @@ fun Painel(
     fecharNovas: () -> Unit,
     irGravar: () -> Unit,
     irEmergencia: () -> Unit,
+    proximaViagem: ResumoPlano? = null,
+    irViagem: (String) -> Unit = {},
+    planejar: () -> Unit = {},
 ) {
     var editarKm by remember { mutableStateOf(false) }
     var confirmarOleo by remember { mutableStateOf(false) }
@@ -351,7 +359,7 @@ fun Painel(
             Text("RODAÊ", style = marca(26))
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("v0.10 · protótipo", style = pixel(13, DarkOrange))
+            Text("v0.10.1 · protótipo", style = pixel(13, DarkOrange))
             val ctxTema = LocalContext.current
             Box(
                 Modifier
@@ -430,6 +438,29 @@ fun Painel(
         }
     }
 
+    if (proximaViagem != null) {
+        val dias = java.time.temporal.ChronoUnit.DAYS.between(
+            java.time.LocalDate.now(),
+            java.time.Instant.ofEpochMilli(proximaViagem.saida).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+        )
+        Column(
+            Modifier.fillMaxWidth().background(Navy).border(2.dp, Borda)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir o plano") { irViagem(proximaViagem.id) }
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text("PRÓXIMA VIAGEM", style = body(12, Yellow, androidx.compose.ui.text.font.FontWeight.SemiBold))
+            Text(proximaViagem.titulo, style = pixel(22, Cream))
+            Text(
+                "${fmtDia(proximaViagem.saida)} às ${fmtHora(proximaViagem.saida)} · ${proximaViagem.km.toInt()} km · " +
+                    when { dias <= 0L -> "é hoje!"; dias == 1L -> "é amanhã"; else -> "faltam $dias dias" },
+                style = body(14, Cream),
+            )
+            Text("Toque para ver o plano", style = body(13, Yellow))
+        }
+    } else {
+        PixelButton("Planejar uma viagem", planejar, bg = CartaoFundo, icon = ICON_PIN)
+    }
     PixelButton("Registrar abastecimento", irConsumo, bg = Orange, icon = ICON_FUEL)
     PixelButton("Antes de sair: checklist", irChecklist, bg = Yellow, icon = ICON_CHECK)
     PixelButton("Troquei o óleo", { confirmarOleo = true }, bg = CartaoFundo, icon = ICON_DROP)

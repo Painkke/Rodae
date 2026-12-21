@@ -239,9 +239,14 @@ fun TelaMapa(
                             val o = Planejador.origem
                             val d = Planejador.destino
                             val meio = Planejador.paradas.toList()
+                            val id = Planejador.idEditando ?: "p${System.currentTimeMillis()}"
+                            val form = Planejador.form()
                             Rede.fundo(
-                                { calcularPlanoCompleto(o, pos, d, meio, cfg) },
+                                { calcularPlanoCompleto(o, pos, d, meio, cfg, id) },
                                 ok = { r ->
+                                    try { salvarPlano(context, r, form) } catch (e: Exception) { }
+                                    Planejador.idEditando = r.id
+                                    Planejador.versaoLista++
                                     Planejador.calculando = false
                                     Planejador.plano = r
                                     Planejador.editando = false
