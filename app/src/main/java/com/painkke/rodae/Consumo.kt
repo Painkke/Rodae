@@ -164,7 +164,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
                 Text(if (verLido) "Esconder o que o app leu" else "Ver o que o app leu", style = body(12, Slate))
             }
             if (verLido) {
-                Text(t.replace('\n', ' · '), style = body(12, Slate), modifier = Modifier.background(Cream).padding(8.dp))
+                Text(t.replace("\n", " · "), style = body(12, Slate), modifier = Modifier.background(Cream).padding(8.dp))
             }
         }
     }
