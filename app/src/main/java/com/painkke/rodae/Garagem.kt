@@ -262,18 +262,16 @@ private fun ProximaViagem(proxima: ResumoPlano?, abrir: (String) -> Unit, planej
 
 @Composable
 private fun ConquistaNova(novas: List<Conquista>, abrir: () -> Unit, fechar: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Navy, FormaPixel).padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            MedalhaImagem(novas.first(), true, 64.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(if (novas.size == 1) "Medalha nova na prateleira" else "${novas.size} medalhas novas na prateleira", style = body(14, Yellow, FontWeight.SemiBold))
-                Text(novas.joinToString(", ") { it.nome }, style = pixel(21, Cream))
-            }
+    Row(
+        Modifier.fillMaxWidth().clip(FormaPixel).background(Navy).clickable(role = Role.Button, onClickLabel = "Ver as medalhas", onClick = abrir).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MedalhaImagem(novas.first(), true, 56.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (novas.size == 1) "Medalha nova na prateleira" else "${novas.size} medalhas novas na prateleira", style = body(14, Yellow, FontWeight.SemiBold))
+            Text(novas.joinToString(", ") { it.nome }, style = pixel(22, Cream))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = abrir) { Text("Ver medalhas", style = body(15, Yellow, FontWeight.SemiBold)) }
-            TextButton(onClick = fechar) { Text("Fechar", style = body(15, Color(0xFFC3CADB))) }
-        }
+        BotaoFechar(fechar, Color(0xFFC3CADB))
     }
 }
 

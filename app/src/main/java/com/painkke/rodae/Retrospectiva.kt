@@ -130,8 +130,7 @@ fun TelaRetrospectiva(
         resumoDoAno(ano, viagens, abastecimentos, manutencoes, conquistas, carimbos, notas)
     }
 
-    Voltar(voltar)
-    Titulo("Retrospectiva $ano", "O seu ano em cima da moto.")
+    Titulo("Retrospectiva $ano", "O seu ano em cima da moto.", voltar)
     if (anos.size > 1) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             anos.take(4).forEach { a ->
@@ -171,16 +170,16 @@ fun TelaRetrospectiva(
         val media = if (r.km > 0 && r.litros > 0) r.km / r.litros else 0.0
         Destaque(
             "Combustível", reais(r.gastoCombustivel),
-            "${fmt(r.litros, 1)} L em ${r.abastecimentos} abastecimento(s)" + if (media > 0) " · ~${fmt(media, 1)} km/L" else "",
+            "${fmt(r.litros, 1)} L em ${plural(r.abastecimentos.toLong(), "abastecimento", "abastecimentos")}" + if (media > 0) " · ~${fmt(media, 1)} km/L" else "",
         )
     }
     if (r.manutencoes > 0) {
-        Destaque("Cuidados com a moto", "${r.manutencoes} manutenção(ões)", if (r.gastoManutencao > 0) "${reais(r.gastoManutencao)} investidos" else null)
+        Destaque("Cuidados com a moto", plural(r.manutencoes.toLong(), "manutenção", "manutenções"), if (r.gastoManutencao > 0) "${reais(r.gastoManutencao)} investidos" else null)
     }
     if (r.conquistas > 0 || r.notas > 0) {
         Destaque(
-            "E mais", "${r.conquistas} conquista(s)",
-            if (r.notas > 0) "${r.notas} nota(s) no diário de viagem" else null,
+            "E mais", plural(r.conquistas.toLong(), "medalha", "medalhas"),
+            if (r.notas > 0) plural(r.notas.toLong(), "nota", "notas") + " no diário de viagem" else null,
             bg = Green, cor = Cream,
         )
     }

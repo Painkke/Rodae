@@ -52,9 +52,9 @@ fun documentosPertoDeVencer(d: Documentos): List<Pair<String, Long>> {
 }
 
 fun textoPrazo(nome: String, dias: Long): String = when {
-    dias < 0 -> "$nome vencido há ${-dias} dia(s)"
+    dias < 0 -> "$nome vencido há ${plural(-dias, "dia", "dias")}"
     dias == 0L -> "$nome vence hoje"
-    else -> "$nome vence em $dias dia(s)"
+    else -> "$nome vence em ${plural(dias, "dia", "dias")}"
 }
 
 @Composable
@@ -83,8 +83,7 @@ fun TelaChecklist(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
         mudou()
     }
 
-    Voltar(voltar)
-    Titulo("Antes de sair", "${marcados.size} de ${CHECKLIST.size} itens conferidos")
+    Titulo("Antes de sair", "${marcados.size} de ${CHECKLIST.size} itens conferidos", voltar)
     PixelBar(marcados.size.toFloat() / CHECKLIST.size, Green)
 
     PixelCard {

@@ -76,6 +76,7 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
     var status by remember { mutableStateOf("Procurando sua localização…") }
     var perto by remember { mutableStateOf<List<Lugar>>(emptyList()) }
     var buscando by remember { mutableStateOf(false) }
+    var semPermissao by remember { mutableStateOf(false) }
     var nome by remember { mutableStateOf(store.prefsTexto("contatoNome") ?: "") }
     var fone by remember { mutableStateOf(store.prefsTexto("contatoFone") ?: "") }
     var salvo by remember { mutableStateOf<String?>(null) }
@@ -92,11 +93,9 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
         )
     }
 
-    LaunchedEffect(Unit) {
-        if (!temLocalizacao(context)) {
-            status = "Sem permissão de localização. Libere no mapa do app ou nas configurações."
-            return@LaunchedEffect
-        }
+    fun localizar() {
+        semPermissao = false
+        status = "Procurando sua localização…"
         localizacaoAtual(context) { l ->
             if (l == null) {
                 status = "Não consegui sua localização. Ligue o GPS e tente de novo."
@@ -107,9 +106,12 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
             }
         }
     }
+    val comLocal = lembrarComLocalizacao { status = "Sem a localização, dá para ligar, mas não para mandar onde você está." }
+    LaunchedEffect(Unit) {
+        if (temLocalizacao(context)) localizar() else { semPermissao = true; status = "O app ainda não pode ver sua localização." }
+    }
 
-    Voltar(voltar)
-    Titulo("Emergência", status)
+    Titulo("Emergência", status, voltar)
 
     Column(
         Modifier.fillMaxWidth().background(Vermelho, FormaPixel).padding(14.dp),
@@ -126,6 +128,7 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
         }
     }
 
+    if (semPermissao) PixelButton("Permitir localização", { comLocal(::localizar) }, bg = Areia, icon = IC_MAPA)
     PixelButton("Enviar minha localização", {
         val p = pos
         compartilharTexto(

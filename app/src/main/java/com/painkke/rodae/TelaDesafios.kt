@@ -58,8 +58,7 @@ fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit
         return
     }
 
-    Voltar(voltar)
-    Titulo("Desafios", "Selfie com a moto em frente à prefeitura de cada cidade.")
+    Titulo("Desafios", "Selfie com a moto em frente à prefeitura de cada cidade.", voltar)
     Text(
         "O app guarda cada foto com data, hora e GPS gravados nela e monta um dossiê em PDF para você mandar a quem homologa o desafio.",
         style = body(13, Slate),
@@ -168,8 +167,8 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
         val u = fotoUri; val c = cidadeAlvo
         if (ok && u != null && c != null) processar(u, c)
     }
-    fun tirarSelfie(cidade: String) {
-        if (!temLocalizacao(context)) { status = "Libere a localização no Mapa primeiro: a prova precisa do GPS."; return }
+    val comLocal = lembrarComLocalizacao { status = "A prova precisa do GPS: libere a localização para tirar a selfie." }
+    fun tirarSelfie(cidade: String) = comLocal {
         cidadeAlvo = cidade
         val u = novaFoto(context)
         fotoUri = u
@@ -177,9 +176,8 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
     }
 
     BackHandler(onBack = voltar)
-    Voltar(voltar, "Desafios")
     val feitas = d.cidades.count { it in provas }
-    Titulo(d.nome, "$feitas de ${d.cidades.size} cidades com prova")
+    Titulo(d.nome, "$feitas de ${d.cidades.size} cidades com prova", voltar)
     PixelBar(feitas.toFloat() / d.cidades.size.coerceAtLeast(1), Green)
     PixelButton("Gerar dossiê (PDF)", { pedirPiloto = true }, bg = Areia, enabled = provas.isNotEmpty() && !trabalhando)
     status?.let { Text(it, style = body(14, if (it.contains("confere")) Green else DarkOrange)) }

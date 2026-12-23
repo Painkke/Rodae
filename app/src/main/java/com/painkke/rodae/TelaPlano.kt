@@ -93,10 +93,12 @@ private fun prepararQuadro(context: Context, p: PlanoCompleto, k: ChaveQuadro): 
     dados.municipios.forEach { if (distanciaKm(it.sede, t.pontos.first()) > 12) m.figura(FIG_VILA, v.x(it.sede), v.y(it.sede), 2, 2) }
     fun em(x: Parada) = (x.ponto ?: t.ponto(x.km)).let { v.x(it) to v.y(it) }
     val numeros = numerosDasParadas(p.roteiro)
+    // Posto colado na chegada ou em onde dorme: fica só a bandeira ou a cama, sem um alfinete sobrando atrás
+    val marcos = p.roteiro.paradas.filter { it.tipo == TipoParada.FIM_DIA || it.tipo == TipoParada.CHEGADA }.map { em(it) }
     p.roteiro.paradas.forEach { x ->
         val (a, b) = em(x)
         when (x.tipo) {
-            TipoParada.ABASTECER -> { m.alfinete(numeros.getValue(x), a, b); figuras += Caixa(a - 5, b - 11, 11, 12) }
+            TipoParada.ABASTECER -> if (marcos.none { (c, d) -> kotlin.math.abs(c - a) <= 5 && kotlin.math.abs(d - b) <= 6 }) { m.alfinete(numeros.getValue(x), a, b); figuras += Caixa(a - 5, b - 11, 11, 12) }
             TipoParada.FIM_DIA -> { m.figura(FIG_CAMA, a, b, 5, 11); figuras += Caixa(a - 5, b - 11, 11, 12) }
             TipoParada.CHEGADA -> { m.figura(FIG_CHEGADA, a, b, 1, 13); figuras += Caixa(a - 2, b - 14, 15, 16) }
             else -> {}
@@ -269,17 +271,8 @@ private fun Paradas(p: PlanoCompleto) {
     val context = LocalContext.current
     val r = p.roteiro
     val numeros = remember(r) { numerosDasParadas(r) }
-    r.alertas.sortedByDescending { it.grave }.forEach { a ->
-        Row(
-            Modifier.fillMaxWidth().background(if (a.grave) AvisoFundo else Areia, FormaPixel).padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icone(IC_ALERTA, if (a.grave) DarkOrange else Slate, 26.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(a.titulo, style = body(16, if (a.grave) DarkOrange else Tinta, FontWeight.Bold))
-                Text(a.texto, style = body(14))
-            }
-        }
+    if (r.alertas.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        r.alertas.sortedByDescending { it.grave }.forEach { AlertaDaViagem(it) }
     }
     r.dias.forEach { d ->
         val ps = r.paradas.filter { it.dia == d.dia }
@@ -300,6 +293,25 @@ private fun Paradas(p: PlanoCompleto) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelButton("Mudar dia e hora", { escolherSaida(context, r.paradas.first().hora) { Planejador.mudarSaida(context, it) } }, Modifier.weight(1f), bg = Areia)
         PixelButton("Outras viagens", { Planejador.editando = true; Planejador.versaoLista++ }, Modifier.weight(1f), bg = Areia)
+    }
+}
+
+/** Um cuidado da viagem: o resumo numa linha; tocando, abre a explicação. */
+@Composable
+private fun AlertaDaViagem(a: Alerta) {
+    var aberto by remember(a) { mutableStateOf(false) }
+    val cor = if (a.grave) DarkOrange else Tinta
+    Row(
+        Modifier.fillMaxWidth().clip(FormaPixel).background(if (a.grave) AvisoFundo else Areia)
+            .clickable(role = Role.Button, onClickLabel = if (aberto) "Fechar" else "Explicar") { aberto = !aberto }.heightIn(min = 46.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = if (aberto) Alignment.Top else Alignment.CenterVertically,
+    ) {
+        Icone(IC_ALERTA, if (a.grave) DarkOrange else Slate, 26.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(a.titulo, style = body(16, cor, FontWeight.Bold))
+            if (aberto) Text(a.texto, style = body(15))
+        }
+        Icone(if (aberto) SETA_FECHAR else SETA_ABRIR, cor, 20.dp)
     }
 }
 
@@ -340,7 +352,7 @@ private fun LinhaDaParada(x: Parada, numero: Int?) {
                     style = body(14, Slate),
                 )
             }
-            if (x.detalhe.isNotBlank()) Text(x.detalhe, style = body(13, Slate))
+            x.detalhe.split("\n").filter { it.isNotBlank() }.forEachIndexed { i, l -> Text(l, style = if (i == 0) body(14, Slate) else body(14, DarkOrange, FontWeight.SemiBold)) }
         }
     }
     if (rota && x.ponto != null) JanelaRotaPonto(tituloDaParada(x), detalheDaParada(x), x.ponto) { rota = false }

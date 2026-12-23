@@ -1,8 +1,10 @@
 package com.painkke.rodae
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -114,24 +116,25 @@ fun sincronizarConquistas(store: Store, dados: DadosConquista): List<Conquista> 
 private val MEDALHA_AVISO = MEDALHA.map { it.replace('p', 'o').replace('P', 'O') }
 
 @Composable
-fun TelaConquistas(dados: DadosConquista, desbloqueadas: Map<String, Long>) {
+fun TelaConquistas(dados: DadosConquista, desbloqueadas: Map<String, Long>, voltar: () -> Unit) {
     val context = LocalContext.current
     val total = CONQUISTAS.count { !it.aviso }
     val feitas = CONQUISTAS.count { !it.aviso && it.id in desbloqueadas }
-    Titulo("Conquistas", "$feitas de $total desbloqueadas")
+    Titulo("Medalhas", "$feitas de $total desbloqueadas", voltar)
     PixelBar(feitas.toFloat() / total, Yellow)
-    if (dados.kmInicial > 0) {
-        Text("Contando km desde ${fmtInt(dados.kmInicial)} km, quando você começou a usar o app.", style = body(12, Slate))
-    }
-    Text("Toque numa conquista desbloqueada para compartilhar.", style = body(12, Slate))
+    Text(
+        "Toque numa medalha desbloqueada para compartilhar." +
+            if (dados.kmInicial > 0) " Os km contam desde ${fmtInt(dados.kmInicial)} km, quando você começou a usar o app." else "",
+        style = body(14, Slate),
+    )
 
     CONQUISTAS.chunked(3).forEach { linha ->
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             linha.forEach { c ->
                 val feita = c.id in desbloqueadas
                 CelulaConquista(
                     c, dados, feita,
-                    Modifier.weight(1f).clickable(enabled = feita, role = Role.Button, onClickLabel = "Compartilhar") {
+                    Modifier.weight(1f).fillMaxHeight().clickable(enabled = feita, role = Role.Button, onClickLabel = "Compartilhar") {
                         Card.compartilhar(context, Card.conquista(context, c, desbloqueadas[c.id]), "Conquista no Rodaê: ${c.nome}!")
                     },
                 )
@@ -163,7 +166,7 @@ private fun CelulaConquista(c: Conquista, dados: DadosConquista, feita: Boolean,
     ) {
         MedalhaImagem(c, feita, 72.dp)
         Text(c.nome, style = pixel(14), textAlign = TextAlign.Center)
-        Text(c.descricao, style = body(11, Slate), textAlign = TextAlign.Center)
+        Text(c.descricao, style = body(12, Slate), textAlign = TextAlign.Center)
         if (!feita && c.unidade != null) {
             val (atual, meta) = c.progresso(dados)
             Text("${fmtInt(atual.coerceAtMost(meta))} / ${fmtInt(meta)} ${c.unidade}", style = body(11, DarkOrange), textAlign = TextAlign.Center)

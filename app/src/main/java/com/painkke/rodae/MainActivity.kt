@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
@@ -56,7 +57,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -70,6 +70,9 @@ fun fmt(n: Double, casas: Int): String = NumberFormat.getNumberInstance(BR).appl
 }.format(n)
 fun fmtInt(n: Int): String = NumberFormat.getIntegerInstance(BR).format(n)
 fun reais(n: Double) = "R$ " + fmt(n, 2)
+
+/** "1 dia", "3 dias". */
+fun plural(n: Long, um: String, varios: String): String = "$n ${if (n == 1L) um else varios}"
 
 /** Inteiro aceitando "12.480" ou "12480". */
 fun parseInt(s: String): Int? = s.trim().replace(".", "").replace(",", "").toIntOrNull()
@@ -101,14 +104,14 @@ fun TemaRodae(conteudo: @Composable () -> Unit) {
     val esquema = if (Tema.escuro) {
         darkColorScheme(
             primary = Color(0xFFFF9D5C), onPrimary = Navy, secondary = Yellow, onSecondary = Navy,
-            background = Fundo, onBackground = Tinta, surface = CartaoFundo, onSurface = Tinta, onSurfaceVariant = Slate,
+            background = Fundo, onBackground = Tinta, surface = janela, surfaceTint = janela, onSurface = Tinta, onSurfaceVariant = Slate,
             surfaceVariant = Areia, surfaceContainer = janela, surfaceContainerHigh = janela, surfaceContainerHighest = Areia,
             surfaceContainerLow = janela, outline = Color(0xFF7D8DA6), outlineVariant = Borda,
         )
     } else {
         lightColorScheme(
             primary = Color(0xFFA63F0E), onPrimary = Color.White, secondary = Orange, onSecondary = Navy,
-            background = Fundo, onBackground = Tinta, surface = CartaoFundo, onSurface = Tinta, onSurfaceVariant = Slate,
+            background = Fundo, onBackground = Tinta, surface = janela, surfaceTint = janela, onSurface = Tinta, onSurfaceVariant = Slate,
             surfaceVariant = Areia, surfaceContainer = janela, surfaceContainerHigh = janela, surfaceContainerHighest = Areia,
             surfaceContainerLow = janela, outline = Color(0xFF8A8168), outlineVariant = Borda,
         )
@@ -263,20 +266,16 @@ fun RodaeApp() {
     Column(Modifier.fillMaxSize().background(Fundo)) {
         Box(Modifier.weight(1f)) {
             val fechar = { sub = null }
-            val nomeVoltar = "Voltar"
             when (sub) {
                 Sub.CHECKLIST -> Folha(sub) { TelaChecklist(store, mudou = { docs = store.loadDocumentos(); conferir() }, voltar = fechar) }
                 Sub.CONQUISTAS -> Folha(sub) {
-                    Voltar(fechar, nomeVoltar)
-                    TelaConquistas(dados(), conquistas)
+                    TelaConquistas(dados(), conquistas, fechar)
                 }
                 Sub.MOTO -> Folha(sub) {
-                    if (moto.kmAtual > 0) Voltar(fechar, nomeVoltar)
-                    TelaMoto(moto, cor, mudarCor = { cor = it; store.saveCorMoto(it.id) }) { salvarMoto(it); sub = null; aba = Aba.GARAGEM }
+                    TelaMoto(moto, cor, voltar = if (moto.kmAtual > 0) fechar else null, mudarCor = { cor = it; store.saveCorMoto(it.id) }) { salvarMoto(it); sub = null; aba = Aba.GARAGEM }
                 }
                 Sub.AJUSTES -> Folha(sub) {
-                    Voltar(fechar, nomeVoltar)
-                    Titulo("Ajustes")
+                    Titulo("Ajustes", voltar = fechar)
                     CartaoAparencia()
                     ChaveIa()
                     CartaoBackup()
@@ -383,19 +382,21 @@ private fun BarraDeAbas(atual: Aba, ir: (Aba) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {
                 Icone(a.icone, tinta)
-                Text(
-                    a.titulo, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
-                    style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = tinta),
-                )
+                TextoJusto(a.titulo, TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = tinta))
             }
         }
     }
 }
 
+/** Título da tela. Com [voltar], a seta fica na mesma linha. */
 @Composable
-fun Titulo(t: String, sub: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(t, style = pixel(30))
+fun Titulo(t: String, sub: String? = null, voltar: (() -> Unit)? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (voltar == null) 4.dp else 0.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // A seta tem 48 dp de área de toque; o desenho dela alinha com a margem da tela
+            if (voltar != null) BotaoVoltar(voltar, DarkOrange, Modifier.offset(x = (-14).dp))
+            Text(t, style = pixel(30), modifier = if (voltar != null) Modifier.offset(x = (-12).dp) else Modifier)
+        }
         if (sub != null) Text(sub, style = body(15, Slate))
     }
 }
@@ -419,13 +420,13 @@ fun Campo(label: String, valor: String, onChange: (String) -> Unit, tipo: Keyboa
 }
 
 @Composable
-fun TelaMoto(moto: Moto, cor: CorMoto, mudarCor: (CorMoto) -> Unit, salvar: (Moto) -> Unit) {
+fun TelaMoto(moto: Moto, cor: CorMoto, voltar: (() -> Unit)?, mudarCor: (CorMoto) -> Unit, salvar: (Moto) -> Unit) {
     var modelo by remember { mutableStateOf(moto.modelo) }
     var tanque by remember { mutableStateOf(fmt(moto.tanque, 1)) }
     var consumo by remember { mutableStateOf(fmt(moto.consumoPadrao, 0)) }
     var km by remember { mutableStateOf(if (moto.kmAtual > 0) moto.kmAtual.toString() else "") }
 
-    Titulo("Minha moto", if (moto.kmAtual == 0) "Conte qual é a sua moto para montar a garagem." else "Esses dados calculam autonomia e alertas.")
+    Titulo("Minha moto", if (moto.kmAtual == 0) "Conte qual é a sua moto para montar a garagem." else "Esses dados calculam autonomia e alertas.", voltar)
     CartaoCorMoto(cor, mudarCor)
     PixelCard {
         Campo("Modelo", modelo, { modelo = it }, KeyboardType.Text)

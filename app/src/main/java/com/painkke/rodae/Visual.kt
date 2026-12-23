@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -142,6 +144,9 @@ fun Icone(linhas: List<String>, cor: Color, lado: Dp = 32.dp, modifier: Modifier
 private val SETA_ROTA = listOf("....kk....", ".....kk...", "......kk..", "kkkkkkkkkk", "kkkkkkkkkk", "......kk..", ".....kk...", "....kk....")
 val SETA_VOLTAR = listOf(".....kk.", "....kk..", "...kk...", "..kk....", ".kk.....", ".kk.....", "..kk....", "...kk...", "....kk..", ".....kk.")
 val SETA_IR = SETA_VOLTAR.map { it.reversed() }
+val SETA_ABRIR = listOf("..........", "kk......kk", "kkk....kkk", ".kkk..kkk.", "..kkkkkk..", "...kkkk...", "....kk....", "..........")
+val SETA_FECHAR = SETA_ABRIR.reversed()
+val FECHAR = listOf("kk......kk", "kkk....kkk", ".kkk..kkk.", "..kkkkkk..", "...kkkk...", "...kkkk...", "..kkkkkk..", ".kkk..kkk.", "kkk....kkk", "kk......kk")
 
 /** "Macapá → Oiapoque", com a seta em pixel. Quebra de linha sozinho se os nomes forem compridos. */
 @Composable
@@ -206,19 +211,6 @@ fun BotaoVoltar(voltar: () -> Unit, cor: Color = Tinta, modifier: Modifier = Mod
     ) { Icone(SETA_VOLTAR, cor, 24.dp) }
 }
 
-/** Linha de voltar das telas internas, com o nome de para onde volta. */
-@Composable
-fun Voltar(voltar: () -> Unit, texto: String = "Voltar") {
-    Row(
-        Modifier.clip(FormaPixel).clickable(role = Role.Button, onClick = voltar).heightIn(min = 44.dp).padding(end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icone(SETA_VOLTAR, DarkOrange, 20.dp)
-        Text(texto, style = body(15, DarkOrange, FontWeight.SemiBold))
-    }
-}
-
 /** Botão pequeno, só de texto, com fundo. */
 @Composable
 fun BotaoCurto(texto: String, tocar: () -> Unit, modifier: Modifier = Modifier, fundo: Color = Navy, tinta: Color = textoSobre(fundo)) {
@@ -228,16 +220,35 @@ fun BotaoCurto(texto: String, tocar: () -> Unit, modifier: Modifier = Modifier, 
     ) { Text(texto, style = body(15, tinta, FontWeight.SemiBold), maxLines = 1) }
 }
 
+/** Um "x" para tirar um cartão da tela (área de toque de 48 dp). */
+@Composable
+fun BotaoFechar(fechar: () -> Unit, cor: Color = Slate, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(48.dp).clickable(role = Role.Button, onClick = fechar).semantics { contentDescription = "Fechar" },
+        contentAlignment = Alignment.Center,
+    ) { Icone(FECHAR, cor, 20.dp) }
+}
+
+/** Texto de uma linha só, que diminui se não couber. */
+@Composable
+fun TextoJusto(texto: String, estilo: TextStyle, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val largura = rememberTextMeasurer().measure(texto, estilo, maxLines = 1, softWrap = false).size.width
+        val cabe = if (largura > constraints.maxWidth) constraints.maxWidth / largura.toFloat() * 0.98f else 1f
+        Text(texto, style = estilo.copy(fontSize = estilo.fontSize * cabe), maxLines = 1, softWrap = false)
+    }
+}
+
 /** Botão com ícone em cima e nome embaixo. */
 @Composable
 fun BotaoIcone(icone: List<String>, texto: String, tocar: () -> Unit, modifier: Modifier = Modifier, fundo: Color = Areia) {
     Column(
-        modifier.clip(FormaPixel).background(fundo).clickable(role = Role.Button, onClick = tocar).heightIn(min = 72.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+        modifier.clip(FormaPixel).background(fundo).clickable(role = Role.Button, onClick = tocar).heightIn(min = 72.dp).padding(horizontal = 3.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         Icone(icone, textoSobre(fundo))
-        Text(texto, style = body(13, textoSobre(fundo), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextoJusto(texto, body(13, textoSobre(fundo), FontWeight.SemiBold))
     }
 }
 

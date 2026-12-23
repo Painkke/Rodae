@@ -254,7 +254,7 @@ fun detalheDaParada(p: Parada): String = buildString {
     append("km ${p.km.toInt()}")
     if (p.litros > 0) append(" · uns ${fmt(p.litros, 1)} L")
     p.custo?.let { if (p.litros > 0) append(" · ${reais(it)}") }
-    if (p.detalhe.isNotBlank()) append(" · ${p.detalhe}")
+    if (p.detalhe.isNotBlank()) append(" · ${p.detalhe.replace("\n", " · ")}")
 }
 
 // ---------- Tela ----------
@@ -411,7 +411,7 @@ private fun ListaPlanos() {
                 ) {
                     Text(r.titulo, style = body(16, if (passou) Slate else Tinta, FontWeight.Bold), maxLines = 1)
                     Text(
-                        "${fmtDia(r.saida)} às ${fmtHora(r.saida)} · ${r.km.toInt()} km · ${r.dias} dia(s)" + if (passou) " · já passou" else "",
+                        "${fmtDia(r.saida)} às ${fmtHora(r.saida)} · ${fmtInt(r.km.toInt())} km · ${plural(r.dias.toLong(), "dia", "dias")}" + if (passou) " · já passou" else "",
                         style = body(13, Slate),
                     )
                 }
@@ -567,7 +567,7 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
         val vencidos = listOf("IPVA" to docs.ipva, "Licenciamento" to docs.licenciamento, "CNH" to docs.cnh).filter { (_, d) -> d != null && d < ultimoDia }
         when {
             docs.ipva == null && docs.licenciamento == null && docs.cnh == null -> Conferir(IC_DOC, Slate, "Cadastre as datas da CNH, IPVA e licenciamento no Checklist para o app conferir.")
-            vencidos.isNotEmpty() -> Conferir(IC_ALERTA, DarkOrange, "${vencidos.joinToString(", ") { it.first }} vence(m) antes do fim da viagem.")
+            vencidos.isNotEmpty() -> Conferir(IC_ALERTA, DarkOrange, "${vencidos.joinToString(", ") { it.first }} ${if (vencidos.size == 1) "vence" else "vencem"} antes do fim da viagem.")
             else -> Conferir(IC_DOC, Green, "Documentos em dia até o fim da viagem.")
         }
         val tipos = tiposDeBagagem(p)

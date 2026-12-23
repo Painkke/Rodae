@@ -36,8 +36,7 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
     val df = remember { SimpleDateFormat("dd/MM/yy 'às' HH:mm", Locale("pt", "BR")) }
     val notas = remember { store.loadNotas() }
 
-    Voltar(voltar)
-    Titulo("Minhas viagens", "${viagens.size} gravada(s) · ${fmt(viagens.sumOf { it.km }, 0)} km no total")
+    Titulo("Minhas viagens", if (viagens.isEmpty()) null else "${plural(viagens.size.toLong(), "gravada", "gravadas")}, ${fmt(viagens.sumOf { it.km }, 0)} km no total", voltar)
     if (viagens.isEmpty()) {
         Text("Nenhuma viagem ainda. Na garagem, toque em \"Gravar viagem\" e comece a primeira!", style = body(15))
     }
@@ -49,7 +48,7 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
             }
             val media = if (v.horas > 0) v.km / v.horas else 0.0
             val qtdNotas = notasDaViagem(v, notas).size
-            if (qtdNotas > 0) Text("$qtdNotas nota(s) no diário", style = body(12, DarkOrange))
+            if (qtdNotas > 0) Text(plural(qtdNotas.toLong(), "nota", "notas") + " no diário", style = body(14, DarkOrange, FontWeight.SemiBold))
             Text("${duracaoTexto(v.horas)} · média ${fmt(media, 0)} km/h · máx. ${fmt(v.velMaxKmh, 0)} km/h", style = body(13))
             if (v.velMaxKmh > 130) Text("Velocidade bem alta para moto: talvez parte foi de carro ou ônibus.", style = body(12, DarkOrange))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

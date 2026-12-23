@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,7 +159,10 @@ fun MapaInicio(
                 )
             }
             lugares["destino"]?.let { EtiquetaMapa(nomeDestino, kmDestino, Modifier.offset { IntOffset(it.x * esc, it.y * esc) }) }
-            Text("Mapa: IBGE e Natural Earth", style = body(10, Color(0xFFB9C6D3)), modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 12.dp))
+            Text(
+                "Mapa: IBGE e Natural Earth", style = body(10, Cream),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 9.dp).background(Color(0xB3121A29)).padding(horizontal = 8.dp, vertical = 1.dp),
+            )
         }
 
         Column(
@@ -192,7 +194,7 @@ fun MapaInicio(
             if (nome != null) {
                 val quando = carimbos.entries.firstOrNull { it.key.endsWith("/AP") && semAcento(it.key.substringBefore("/")) == semAcento(nome) }?.value
                 Row(
-                    Modifier.fillMaxWidth().background(Areia, FormaPixel).heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().background(Areia, FormaPixel).heightIn(min = 72.dp).padding(start = 14.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -203,7 +205,7 @@ fun MapaInicio(
                         )
                     }
                     BotaoCurto("Ir até lá", { planejar("$nome, AP") }, fundo = Orange)
-                    TextButton(onClick = { escolhido = null }) { Text("Fechar", style = body(14, Slate)) }
+                    BotaoFechar({ escolhido = null })
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

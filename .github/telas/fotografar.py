@@ -2,7 +2,7 @@
 
 Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos ou gravando.
 """
-import json, re, subprocess, sys, threading, time
+import json, re, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
 import dados
 
@@ -40,12 +40,17 @@ def abrir(espera=5):
 
 
 def foto(nome):
+    nome = unicodedata.normalize("NFD", nome).encode("ascii", "ignore").decode()
     (SAIDA / f"{nome}.png").write_bytes(adb("exec-out", "screencap", "-p", binario=True)); print("foto", nome, flush=True)
 
 
 def tela():
     for _ in range(5):
         sh("rm -f /sdcard/ui.xml"); sh("uiautomator dump /sdcard/ui.xml"); x = sh("cat /sdcard/ui.xml")
+        # O celular virtual às vezes reclama de um app dele mesmo, por estar lento: manda esperar
+        m = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+        if m and "responding" in x:
+            a = list(map(int, m.groups())); sh(f"input tap {(a[0] + a[2]) // 2} {(a[1] + a[3]) // 2}"); time.sleep(2); continue
         if "<node" in x: return x
         time.sleep(1.5)
     return ""
@@ -82,17 +87,24 @@ def caiu(onde):
         adb("logcat", "-c")
 
 
+time.sleep(20)  # deixa o celular virtual terminar de ligar
 adb("install", "-r", "-g", APK, t=180)
 sh(f"pm revoke {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm revoke {PKG} android.permission.ACCESS_COARSE_LOCATION")
-sh("settings put secure location_mode 3"); sh("settings put global sysui_demo_allowed 1"); adb("logcat", "-c")
+sh("settings put global hide_error_dialogs 1"); sh("settings put secure location_mode 3"); sh("settings put global sysui_demo_allowed 1"); adb("logcat", "-c")
+
+
+def janelas(k):
+    """As janelas da garagem: hodômetro e troca de óleo."""
+    if tocar("Pop 110i", 2): foto(f"{k}33_hodometro"); voltar(); voltar() if achar("Cancelar") else None
+    if tocar("Óleo", 2, exato=True): foto(f"{k}34_oleo"); voltar()
 
 
 def telas(tema):
     """Cada tela do app, com a viagem de Macapá a Oiapoque marcada."""
     k = tema[0]
     preparar(tema); abrir(6); foto(f"{k}01_garagem"); caiu("garagem")
-    descer(); foto(f"{k}01b_garagem_rolada")
-    if tocar("Ver plano", 4): foto(f"{k}02_plano"); descer(); foto(f"{k}03_plano_rolado"); descer(); foto(f"{k}04_plano_fim"); caiu("plano")
+    janelas(k); descer(); foto(f"{k}01b_garagem_rolada")
+    if tocar("Ver plano", 4): foto(f"{k}02_plano"); tocar("sem posto", 1); foto(f"{k}02b_plano_alerta"); descer(); foto(f"{k}03_plano_rolado"); descer(); foto(f"{k}04_plano_fim"); caiu("plano")
     for _ in range(3): sh("input swipe 540 700 540 2000 150")
     time.sleep(1)
     if tocar("Clima, gasolina", 3, rolar=2): foto(f"{k}05_plano_detalhes"); descer(); foto(f"{k}06_plano_detalhes2"); descer(); foto(f"{k}07_plano_detalhes3"); caiu("detalhes do plano")

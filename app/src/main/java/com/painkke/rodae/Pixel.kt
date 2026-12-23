@@ -164,7 +164,7 @@ fun PixelSprite(rows: List<String>, pixelSize: Dp, tint: Color? = null, cinza: B
 @Composable
 fun PixelCard(modifier: Modifier = Modifier, bg: Color = CartaoFundo, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.background(bg, FormaPixel).padding(16.dp),
+        modifier.fillMaxWidth().background(bg, FormaPixel).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
