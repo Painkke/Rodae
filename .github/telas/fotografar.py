@@ -26,13 +26,13 @@ def guardar(caminho, texto):
     subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p {pasta} && cat > {caminho}'"], input=texto.encode(), check=True, timeout=60)
 
 
-def preparar(tema="claro", grande=False, muitas=False, com_plano=True):
+def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None):
     sh(f"am force-stop {PKG}")
     agora = int(time.time() * 1000)
     guardar("shared_prefs/rodae.xml", dados.xml(dados.prefs(agora, tema, grande, muitas)))
     sh(f"run-as {PKG} rm -rf files/planos")
     if com_plano:
-        pl = dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
+        pl = dados.plano_curto(agora, tipo) if tipo else dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
 
 
 def abrir(espera=5):
@@ -142,6 +142,10 @@ def tamanhos():
     sh("settings put system font_scale 1.0"); sh("wm size 720x1600"); sh("wm density 320"); time.sleep(3); preparar("claro", com_plano=False); abrir(7); foto("p01_garagem")
     for a, n in (("Mapa", "p02_mapa"), ("Revisão", "p03_revisao"), ("Mais", "p04_mais"), ("Abastecer", "p05_abastecer")): tocar(a, 4, exato=True); foto(n)
     caiu("tela pequena"); sh("wm size reset"); sh("wm density reset"); time.sleep(3)
+    # Outros formatos de viagem: rota deitada e rota fora do estado desenhado
+    for tipo in ("jari", "fora"):
+        preparar("claro", tipo=tipo); abrir(6); foto(f"v_{tipo}1_garagem"); caiu(f"garagem, viagem {tipo}"); tocar("Ver plano", 7, rolar=1); foto(f"v_{tipo}2_plano"); caiu(f"plano {tipo}"); descer(); foto(f"v_{tipo}3_plano"); voltar()
+        tocar("Mapa", 4, exato=True); foto(f"v_{tipo}4_mapa"); caiu(f"mapa, viagem {tipo}")
     preparar("claro", muitas=True); abrir(5)
     print(sh(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 60 -s 7 3000", t=500)[-600:]); time.sleep(2); foto("z_monkey"); caiu("toques ao acaso")
 

@@ -55,6 +55,30 @@ def no_km(r, ac, k):
 def p(pt): return {"lat": pt[0], "lon": pt[1]}
 
 
+def reta(pontos):
+    """Uma estrada inventada ligando os pontos, com um ponto a cada ~400 m."""
+    r = [pontos[0]]
+    for a, b in zip(pontos, pontos[1:]):
+        n = max(1, int(km(a, b) / 0.4)); r += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
+    return r
+
+
+def plano_curto(agora_ms, tipo):
+    """Outros formatos de viagem: "jari" (rota deitada, dentro do estado) e "fora" (longe do mapa em pixel, nomes compridos)."""
+    pl = plano(agora_ms); _, sedes = ler_mapa()
+    if tipo == "jari":
+        r = reta([sedes["Macapá"], sedes["Mazagão"], sedes["Laranjal do Jari"]]); de, ate, total, saindo = "Onde você está", "Laranjal do Jari", 268.0, "Mazagão"
+    else:
+        r = reta([(-20.8113, -49.3758), (-21.3, -50.4), (-22.1207, -51.3882)]); de, ate, total, saindo = "São José do Rio Preto", "Presidente Prudente", 262.0, "Araçatuba"
+    ac = acumulado(r, total); lug = lambda k, nome, tipo="": {"km": k, "nome": nome, "tipo": tipo, "p": p(no_km(r, ac, k))}
+    pl.update(titulo=f"{de} → {ate}", km=total, dias=1, origemNome=de, destinoNome=ate, origem=p(r[0]), destino=p(r[-1]), terra=[[60.0, 150.0]] if tipo == "jari" else [],
+              postos=[lug(1, "Posto da Saída"), lug(100, "Auto Posto Beira Rio"), lug(190, "Posto Boa Viagem"), lug(total - 1, "Posto Central")],
+              cidades=[lug(100, saindo, "town"), lug(190, "Vila do Meio", "village"), lug(total - 1, ate, "town")], apoio=pl["apoio"][:3])
+    pl["trajeto"] = {"kmTotal": total, "pontos": [[round(a, 5), round(b, 5)] for a, b in r]}
+    pl["form"].update(origem="" if tipo == "jari" else de, destino=ate)
+    return pl
+
+
 def plano(agora_ms):
     r, sedes = rota_oiapoque(); ac = acumulado(r)
     # Domingo que vem, 05:30
