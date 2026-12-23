@@ -274,15 +274,15 @@ object Animacao {
  * Botão "Vídeo da viagem": gera o MP4 mostrando o andamento e abre o compartilhar.
  */
 @Composable
-fun BotaoVideo(v: Viagem, cor: CorMoto, store: Store) {
+fun BotaoVideo(v: Viagem, cor: CorMoto, store: Store, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     var gerando by remember { mutableStateOf(false) }
     var progresso by remember { mutableFloatStateOf(0f) }
     var erro by remember { mutableStateOf<String?>(null) }
 
-    TextButton(onClick = {
-        if (gerando) return@TextButton
+    BotaoCurto("Postar vídeo", tocar@{
+        if (gerando) return@tocar
         gerando = true; progresso = 0f
         escopo.launch {
             val arquivo = withContext(Dispatchers.Default) {
@@ -299,7 +299,7 @@ fun BotaoVideo(v: Viagem, cor: CorMoto, store: Store) {
             gerando = false
             if (arquivo != null) Card.compartilhar(context, arquivo, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)", "video/mp4")
         }
-    }) { Text("Postar vídeo", style = body(14, DarkOrange)) }
+    }, modifier, fundo = Areia)
 
     if (gerando) {
         AlertDialog(

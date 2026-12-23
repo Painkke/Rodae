@@ -91,10 +91,10 @@ fun dividirEtapas(distanciaTotal: Double, kmPorDia: Double): List<Double> {
     return (1..dias).map { distanciaTotal * it / dias }
 }
 
-/** Formata a duração em horas como "5h40". */
+/** Formata a duração em horas como "5h40" ou "45 min". */
 fun duracaoTexto(horas: Double): String {
     val total = (horas * 60).toInt()
-    return if (total < 60) "${total}min" else "${total / 60}h" + (total % 60).let { if (it == 0) "" else String.format("%02d", it) }
+    return if (total < 60) "$total min" else "${total / 60}h" + (total % 60).let { if (it == 0) "" else String.format("%02d", it) }
 }
 
 /** Suaviza o começo e o fim de uma animação (0 → 1). */

@@ -149,7 +149,7 @@ fun MapaInicio(
                         pedido("casa", "Sua garagem", m.lugarDaCasa, m.casa.first, m.casa.second - 8, 16),
                         fim?.let { pedido("destino", nomeDestino, kmDestino, it.first, it.second - 6, 5) },
                     ),
-                    chave.w, chave.h, topo + casa + listOfNotNull(fim?.let { Caixa(it.first - 2, it.second - 14, 15, 16) }), m.rota,
+                    chave.w, chave.h, listOf(casa) + listOfNotNull(fim?.let { Caixa(it.first - 2, it.second - 14, 15, 16) }), m.rota, proibido = topo,
                 )
             }
             lugares["casa"]?.let {
@@ -217,7 +217,7 @@ fun MapaInicio(
             }
             if (proxima != null) {
                 Row(
-                    Modifier.fillMaxWidth().clip(FormaPixel).background(Navy).clickable(role = Role.Button, onClickLabel = "Abrir o plano") { abrirPlano(proxima.id) }
+                    Modifier.fillMaxWidth().clip(FormaPixel).background(CartaoEscuro).clickable(role = Role.Button, onClickLabel = "Abrir o plano") { abrirPlano(proxima.id) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

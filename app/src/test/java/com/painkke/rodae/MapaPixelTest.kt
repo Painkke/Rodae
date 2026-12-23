@@ -93,6 +93,12 @@ class MapaPixelTest {
         for (i in l.indices) for (j in i + 1 until l.size) assertEquals(0, l[i].cruza(l[j]))
     }
 
+    @Test fun etiquetaNuncaFicaEmCimaDoProibido() {
+        val botao = Caixa(60, 0, 40, 30)
+        val c = colocarEtiquetas(listOf(PedidoEtiqueta("a", 70, 20, 30, 10)), 100, 100, proibido = listOf(botao))["a"]!!
+        assertEquals(0, c.cruza(botao))
+    }
+
     @Test fun etiquetaQueNaoCabeFicaDeFora() =
         assertTrue(colocarEtiquetas(listOf(PedidoEtiqueta("grande", 20, 20, 90, 12)), 60, 60).isEmpty())
 }

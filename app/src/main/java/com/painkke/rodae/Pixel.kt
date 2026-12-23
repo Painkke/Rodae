@@ -66,6 +66,8 @@ val Madeira: Color get() = if (Tema.escuro) Color(0xFF4A3322) else Color(0xFF8A5
 val Tinta: Color get() = if (Tema.escuro) Color(0xFFFBF1DA) else Color(0xFF1B2636)
 val Borda: Color get() = if (Tema.escuro) Color(0xFF3A4A63) else Color(0xFFD6C8A4)
 val Sombra: Color get() = if (Tema.escuro) Color(0xFF05070D) else Navy
+/** Cartão escuro de destaque (texto creme e amarelo), que aparece também no fundo da noite. */
+val CartaoEscuro: Color get() = if (Tema.escuro) Color(0xFF223049) else Navy
 val AvisoFundo: Color get() = if (Tema.escuro) Color(0xFF3A2418) else Color(0xFFFFE7D6)
 val Apagado: Color get() = if (Tema.escuro) Color(0xFF222D42) else Color(0xFFEDE6D6)
 val Slate: Color get() = if (Tema.escuro) Color(0xFFB4C0D1) else Color(0xFF4C5A6B)

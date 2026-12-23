@@ -52,6 +52,6 @@ class GeoTest {
 
     @Test fun duracao() {
         assertEquals("5h40", duracaoTexto(5 + 40 / 60.0))
-        assertEquals("45min", duracaoTexto(0.75))
+        assertEquals("45 min", duracaoTexto(0.75))
     }
 }

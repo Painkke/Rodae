@@ -190,8 +190,8 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
             PixelButton("Painel", { tirar(Alvo.PAINEL) }, Modifier.weight(1f), bg = Areia, icon = IC_MOTO)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { escolher(Alvo.BOMBA) }) { Text("Bomba da galeria", style = body(13, DarkOrange)) }
-            TextButton(onClick = { escolher(Alvo.PAINEL) }) { Text("Painel da galeria", style = body(13, DarkOrange)) }
+            TextButton(onClick = { escolher(Alvo.BOMBA) }) { Text("Bomba da galeria", style = body(15, DarkOrange)) }
+            TextButton(onClick = { escolher(Alvo.PAINEL) }) { Text("Painel da galeria", style = body(15, DarkOrange)) }
         }
         status?.let { Text(it, style = body(13, Slate)) }
         lido?.let { t ->
@@ -229,7 +229,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     }
 
     Column(
-        Modifier.fillMaxWidth().background(Navy, FormaPixel).padding(18.dp),
+        Modifier.fillMaxWidth().background(CartaoEscuro, FormaPixel).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

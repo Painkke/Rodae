@@ -263,7 +263,7 @@ private fun ProximaViagem(proxima: ResumoPlano?, abrir: (String) -> Unit, planej
 @Composable
 private fun ConquistaNova(novas: List<Conquista>, abrir: () -> Unit, fechar: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(FormaPixel).background(Navy).clickable(role = Role.Button, onClickLabel = "Ver as medalhas", onClick = abrir).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().clip(FormaPixel).background(CartaoEscuro).clickable(role = Role.Button, onClickLabel = "Ver as medalhas", onClick = abrir).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         MedalhaImagem(novas.first(), true, 56.dp)

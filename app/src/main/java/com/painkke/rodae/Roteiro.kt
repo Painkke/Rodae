@@ -318,7 +318,7 @@ fun montarRoteiro(
         alertas.add(
             0,
             Alerta(
-                "${g.km.toInt()} km sem posto, mais que um tanque",
+                "${g.km.toInt()} km sem posto: leve galão",
                 "Do km ${g.de.toInt()} ao km ${g.ate.toInt()} o mapa não mostra posto por ${g.km.toInt()} km. " +
                     "Sua moto faz uns ${cfg.autonomiaKm.toInt()} km com um tanque. Leve um galão ou confirme postos no caminho.",
                 true,

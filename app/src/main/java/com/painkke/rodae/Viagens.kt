@@ -43,26 +43,26 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
     viagens.sortedByDescending { it.inicio }.forEach { v ->
         PixelCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(df.format(Date(v.inicio)), style = body(13, Slate))
-                Text("${fmt(v.km, 1)} km", style = pixel(18))
+                Text(df.format(Date(v.inicio)), style = body(15, Slate))
+                Text("${fmt(v.km, 1)} km", style = pixel(21))
             }
             val media = if (v.horas > 0) v.km / v.horas else 0.0
             val qtdNotas = notasDaViagem(v, notas).size
             if (qtdNotas > 0) Text(plural(qtdNotas.toLong(), "nota", "notas") + " no diário", style = body(14, DarkOrange, FontWeight.SemiBold))
-            Text("${duracaoTexto(v.horas)} · média ${fmt(media, 0)} km/h · máx. ${fmt(v.velMaxKmh, 0)} km/h", style = body(13))
-            if (v.velMaxKmh > 130) Text("Velocidade bem alta para moto: talvez parte foi de carro ou ônibus.", style = body(12, DarkOrange))
+            Text("${duracaoTexto(v.horas)}, média ${fmt(media, 0)} km/h, máx. ${fmt(v.velMaxKmh, 0)} km/h", style = body(15))
+            if (v.velMaxKmh > 130) Text("Velocidade bem alta para moto: talvez parte foi de carro ou ônibus.", style = body(14, DarkOrange))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { aberta = if (aberta == v.id) null else v.id }) {
-                    Text(if (aberta == v.id) "Fechar mapa" else "Ver no mapa", style = body(14, DarkOrange))
-                }
-                TextButton(onClick = { confirmar = v }) { Text("Apagar", style = body(14, Slate)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = {
+                BotaoCurto("Postar imagem", {
                     val f = Card.viagem(context, v, lerPercurso(context, v.id), cor, store.cidadesDaViagem(v.id))
                     Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
-                }) { Text("Postar imagem", style = body(14, Green)) }
-                BotaoVideo(v, cor, store)
+                }, Modifier.weight(1f), fundo = Areia)
+                BotaoVideo(v, cor, store, Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { aberta = if (aberta == v.id) null else v.id }) {
+                    Text(if (aberta == v.id) "Fechar mapa" else "Ver no mapa", style = body(15, DarkOrange, FontWeight.SemiBold))
+                }
+                TextButton(onClick = { confirmar = v }) { Text("Apagar", style = body(15, Slate)) }
             }
             if (aberta == v.id) {
                 val pontos = remember(v.id) { lerPercurso(context, v.id) }

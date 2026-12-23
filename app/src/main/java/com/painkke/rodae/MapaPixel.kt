@@ -598,10 +598,13 @@ data class PedidoEtiqueta(val id: String, val x: Int, val y: Int, val w: Int, va
 
 /**
  * Escolhe onde pôr cada nome: ao lado, em cima ou embaixo do ponto, sem sair do mapa, sem cobrir outro
- * nome nem o que está em [ocupado], e tapando o mínimo possível da [rota]. Na ordem de importância:
- * o que não couber sem cobrir outro nome fica de fora.
+ * nome, tapando o mínimo possível do que está em [ocupado] e da [rota]. Nada fica em cima do que está em
+ * [proibido] (botões e títulos da tela). Na ordem de importância: o que não couber fica de fora.
  */
-fun colocarEtiquetas(pedidos: List<PedidoEtiqueta>, w: Int, h: Int, ocupado: List<Caixa> = emptyList(), rota: List<Pair<Int, Int>> = emptyList(), margem: Int = 3): Map<String, Caixa> {
+fun colocarEtiquetas(
+    pedidos: List<PedidoEtiqueta>, w: Int, h: Int, ocupado: List<Caixa> = emptyList(), rota: List<Pair<Int, Int>> = emptyList(), margem: Int = 3,
+    proibido: List<Caixa> = emptyList(),
+): Map<String, Caixa> {
     val postas = LinkedHashMap<String, Caixa>()
     for (e in pedidos) {
         val lados = buildList {
@@ -618,6 +621,7 @@ fun colocarEtiquetas(pedidos: List<PedidoEtiqueta>, w: Int, h: Int, ocupado: Lis
         var menor = Int.MAX_VALUE
         lados.forEachIndexed { i, c ->
             if (c.x < margem || c.y < margem || c.x + c.w > w - margem || c.y + c.h > h - margem) return@forEachIndexed
+            if (proibido.any { it.cruza(c) > 0 }) return@forEachIndexed
             if (postas.values.any { it.cruza(Caixa(c.x - 2, c.y - 2, c.w + 4, c.h + 4)) > 0 }) return@forEachIndexed
             val tapa = ocupado.sumOf { it.cruza(c) }
             val risco = rota.count { (x, y) -> x in c.x - 1..c.x + c.w && y in c.y - 1..c.y + c.h }

@@ -500,7 +500,7 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
         if (!algum) Text("Sem previsão para essas datas (o serviço prevê até 16 dias à frente).", style = body(14, Slate))
         p.sugestao?.let { (delta, nova) ->
             val novaSaida = r.paradas.first().hora + delta * 60_000L
-            Row(Modifier.fillMaxWidth().background(Navy, FormaPixel).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(CartaoEscuro, FormaPixel).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Saindo às ${fmtHora(novaSaida)}, a maior chance de chuva no caminho cai para $nova%.", style = body(15, Cream), modifier = Modifier.weight(1f))
                 TextButton(onClick = { Planejador.mudarSaida(context, novaSaida) }) { Text("Usar ${fmtHora(novaSaida)}", style = body(16, Yellow, FontWeight.Bold)) }
             }

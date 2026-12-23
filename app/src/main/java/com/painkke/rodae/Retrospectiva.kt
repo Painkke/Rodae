@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -105,7 +106,7 @@ fun fraseDoAno(km: Double): String = when {
 @Composable
 private fun Destaque(titulo: String, valor: String, detalhe: String? = null, bg: Color = CartaoFundo, cor: Color = Tinta) {
     PixelCard(bg = bg) {
-        Text(titulo.uppercase(), style = body(12, if (bg == CartaoFundo) Slate else cor))
+        Text(titulo, style = body(15, if (bg == CartaoFundo) Slate else cor, FontWeight.SemiBold))
         Text(valor, style = pixel(34, cor))
         if (detalhe != null) Text(detalhe, style = body(14, cor))
     }
@@ -145,8 +146,8 @@ fun TelaRetrospectiva(
         return
     }
 
-    PixelCard(bg = Navy) {
-        Text("VOCÊ RODOU", style = body(13, Yellow))
+    PixelCard(bg = CartaoEscuro) {
+        Text("Você rodou", style = body(16, Yellow, FontWeight.SemiBold))
         Text("${fmt(r.km, 0)} km", style = pixel(48, Cream))
         Text(fraseDoAno(r.km), style = body(15, Cream))
     }
@@ -180,7 +181,7 @@ fun TelaRetrospectiva(
         Destaque(
             "E mais", plural(r.conquistas.toLong(), "medalha", "medalhas"),
             if (r.notas > 0) plural(r.notas.toLong(), "nota", "notas") + " no diário de viagem" else null,
-            bg = Green, cor = Cream,
+            bg = Color(0xFF1A6F48), cor = Cream,
         )
     }
     if (r.velMax > 0) Text("Velocidade máxima registrada: ${fmt(r.velMax, 0)} km/h. Juízo, hein!", style = body(13, Slate))

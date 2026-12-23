@@ -3,6 +3,7 @@ package com.painkke.rodae
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -66,7 +68,8 @@ fun TelaGravar(
 ) {
     val context = LocalContext.current
     val store = remember { Store(context) }
-    var ativo by remember { mutableStateOf(store.lerPlanoAtivo()) }
+    // Um plano esquecido aberto não pode atrapalhar outra gravação: dois dias depois da chegada ele sai sozinho
+    var ativo by remember { mutableStateOf(store.lerPlanoAtivo()?.takeIf { it.paradas.isNotEmpty() && it.paradas.last().hora > System.currentTimeMillis() - 2 * 86_400_000L }) }
     fun encerrarPlano() { store.salvarTexto("planoAtivo", ""); ativo = null }
 
     if (TrajetoAtual.gravando) Gravando(store, ativo, ::encerrarPlano, cor, visitados, voltar, sos)
@@ -102,20 +105,20 @@ fun TelaGravar(
 private fun ViagemSalva(v: Viagem, store: Store, somarKm: (Double) -> Unit, abrirViagens: () -> Unit) {
     val context = LocalContext.current
     PixelCard {
-        Text("Viagem salva: ${fmt(v.km, 1)} km em ${duracaoTexto(v.horas)}", style = pixel(20))
-        if (TrajetoAtual.carimbosNovos.isNotEmpty()) {
-            Text("Novos carimbos no passaporte: ${TrajetoAtual.carimbosNovos.joinToString(", ")}", style = body(15, DarkOrange, FontWeight.SemiBold))
-        }
+        Text("Viagem salva", style = body(15, DarkOrange, FontWeight.SemiBold))
+        Text("${fmt(v.km, 1)} km em ${duracaoTexto(v.horas)}", style = pixel(26))
+        val novos = TrajetoAtual.carimbosNovos.map { it.substringBefore("/") }
+        if (novos.isNotEmpty()) Text((if (novos.size == 1) "Carimbo novo no passaporte: " else "Carimbos novos no passaporte: ") + novos.joinToString(", "), style = body(15))
         val cor = corMoto(store.loadCorMoto())
-        TextButton(onClick = {
-            val f = Card.viagem(context, v, lerPercurso(context, v.id), cor, store.cidadesDaViagem(v.id))
-            Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
-        }) { Text("Postar imagem da viagem", style = body(15, Green, FontWeight.SemiBold)) }
-        BotaoVideo(v, cor, store)
-        TextButton(onClick = { somarKm(v.km); TrajetoAtual.ultimaSalva = null }) {
-            Text("Somar ${fmt(v.km, 0)} km ao hodômetro do app", style = body(15, DarkOrange, FontWeight.SemiBold))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BotaoCurto("Postar imagem", {
+                val f = Card.viagem(context, v, lerPercurso(context, v.id), cor, store.cidadesDaViagem(v.id))
+                Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
+            }, Modifier.weight(1f), fundo = Areia)
+            BotaoVideo(v, cor, store, Modifier.weight(1f))
         }
-        TextButton(onClick = abrirViagens) { Text("Ver minhas viagens", style = body(15, Slate)) }
+        BotaoCurto("Somar ${fmt(v.km, 0)} km ao hodômetro do app", { somarKm(v.km); TrajetoAtual.ultimaSalva = null }, Modifier.fillMaxWidth(), fundo = Areia)
+        TextButton(onClick = abrirViagens) { Text("Ver minhas viagens", style = body(15, DarkOrange, FontWeight.SemiBold)) }
     }
 }
 
@@ -138,7 +141,8 @@ private fun Gravando(store: Store, ativo: PlanoAtivo?, encerrarPlano: () -> Unit
     var ruas by remember { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Fundo)) {
-        val maxPainel = maxHeight * 0.66f
+        // Metade da tela fica para o mapa; o que não couber na prancheta rola
+        val maxPainel = maxHeight * 0.54f
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (cabe && !ruas) MapaDaViagem(r!!, ativo!!.paradas, kmAgora, partida!!, cor, visitados)
@@ -176,11 +180,17 @@ private fun Gravando(store: Store, ativo: PlanoAtivo?, encerrarPlano: () -> Unit
                         }
                         if (TrajetoAtual.semSinal) Text("Esperando sinal do GPS. Fique em lugar aberto.", style = body(15, DarkOrange, FontWeight.SemiBold))
                         var anotadas by remember { mutableIntStateOf(0) }
-                        BotaoAnotar(store) { anotadas++ }
-                        if (anotadas > 0) Text(if (anotadas == 1) "1 nota nesta viagem." else "$anotadas notas nesta viagem.", style = body(14, Green))
-                        PixelButton("Parar e salvar", { TrajetoService.parar(context) }, bg = if (Tema.escuro) Orange else Navy)
-                        Text("Pode desligar a tela e guardar o celular: a gravação continua.", style = body(13, Slate))
-                        if (ativo != null) TextButton(onClick = encerrarPlano) { Text("Encerrar o plano ${ativo.titulo}", style = body(14, Slate)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.weight(0.8f)) { BotaoAnotar(store, "Anotar") { anotadas++ } }
+                            PixelButton("Parar e salvar", { TrajetoService.parar(context) }, Modifier.weight(1f), bg = if (Tema.escuro) Orange else Navy)
+                        }
+                        if (anotadas > 0) Text(plural(anotadas.toLong(), "nota", "notas") + " no diário desta viagem.", style = body(14, Green, FontWeight.SemiBold))
+                        // Recado só do começo: depois do primeiro km a pessoa já sabe
+                        if (TrajetoAtual.km < 1) Text("Pode desligar a tela e guardar o celular: a gravação continua.", style = body(14, Slate))
+                        if (ativo != null) Text(
+                            "Encerrar o plano", style = body(15, Slate, FontWeight.SemiBold),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = encerrarPlano).padding(vertical = 10.dp),
+                        )
                     }
                 }
             }
@@ -290,14 +300,15 @@ private fun MapaDaViagem(rota: RotaPlano, paradas: List<ParadaAtiva>, kmAgora: D
         val postas = remember(m, Tema.escala) {
             val v = m.chave.vista
             val (fx, fy) = with(dens) { 16.dp.roundToPx() to 6.dp.roundToPx() }
-            val cabecalho = Caixa(0, 0, w, with(dens) { 62.dp.roundToPx() } / esc)
+            val topo = Caixa(0, 0, w, with(dens) { 62.dp.roundToPx() } / esc)
+            val ruas = with(dens) { Caixa(w - 122.dp.roundToPx() / esc, h - 84.dp.roundToPx() / esc, 122.dp.roundToPx() / esc, 84.dp.roundToPx() / esc) }
             val moto = Caixa(v.x(pos) - 12, v.y(pos) - 15, 25, 17)
             colocarEtiquetas(
                 nomes.map { (nome, x, y) ->
                     val t = medidor.measure(nome, estiloEtiqueta(), maxLines = 1).size
                     PedidoEtiqueta(nome, x, y, (t.width + fx) / esc + 1, (t.height + fy) / esc + 1, if (nome == "Sua garagem") 15 else 8)
                 },
-                w, h - 14, listOf(cabecalho, moto), m.rota,
+                w, h - 14, listOf(moto), m.rota, proibido = listOf(topo, ruas),
             )
         }
         nomes.forEach { (nome, _, _) -> postas[nome]?.let { c -> EtiquetaMapa(nome, null, Modifier.offset { IntOffset(c.x * esc, c.y * esc) }) } }

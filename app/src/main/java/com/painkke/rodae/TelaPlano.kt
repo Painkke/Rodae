@@ -174,7 +174,7 @@ private fun QuadroDoPlano(p: PlanoCompleto, voltar: () -> Unit) {
                             val b = n.detalhe?.let { medidor.measure(it, estiloEtiquetaMenor(), maxLines = 1).size }
                             PedidoEtiqueta(n.nome + n.detalhe, quadro.vista.x(n.ponto), quadro.vista.y(n.ponto) - 5, (maxOf(a.width, b?.width ?: 0) + fx) / esc + 1, (a.height + (b?.height ?: 0) + fy) / esc + 1, n.longe)
                         }
-                        colocarEtiquetas(pedidos, w, ALT_MAPA - 24, quadro.figuras + nota, quadro.rota)
+                        colocarEtiquetas(pedidos, w, ALT_MAPA - 24, quadro.figuras, quadro.rota, proibido = listOf(nota))
                     }
                     nomes.forEach { n ->
                         postas[n.nome + n.detalhe]?.let { c ->
