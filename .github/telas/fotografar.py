@@ -1,9 +1,12 @@
-"""Abre o app num celular virtual, passa pelas telas e fotografa cada uma. Uso: python3 fotografar.py <apk> <pasta>"""
+"""Abre o app num celular virtual, passa pelas telas e fotografa cada uma.
+
+Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos ou gravando.
+"""
 import json, re, subprocess, sys, threading, time
 from pathlib import Path
 import dados
 
-APK, SAIDA = sys.argv[1], Path(sys.argv[2])
+APK, SAIDA, PARTE = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
 SAIDA.mkdir(parents=True, exist_ok=True)
 PKG = "com.painkke.rodae"
 falhas = []
@@ -83,20 +86,19 @@ adb("install", "-r", "-g", APK, t=180)
 sh(f"pm revoke {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm revoke {PKG} android.permission.ACCESS_COARSE_LOCATION")
 sh("settings put secure location_mode 3"); sh("settings put global sysui_demo_allowed 1"); adb("logcat", "-c")
 
-# 1. Primeira vez, sem nada
-abrir(8); foto("00_primeira_vez"); caiu("primeira vez")
 
-# 2. Cada tela no claro e no noturno
-for tema in ("claro", "escuro"):
-    preparar(tema); abrir(6); k = tema[0]
-    foto(f"{k}01_garagem")
+def telas(tema):
+    """Cada tela do app, com a viagem de Macapá a Oiapoque marcada."""
+    k = tema[0]
+    preparar(tema); abrir(6); foto(f"{k}01_garagem"); caiu("garagem")
+    descer(); foto(f"{k}01b_garagem_rolada")
     if tocar("Ver plano", 4): foto(f"{k}02_plano"); descer(); foto(f"{k}03_plano_rolado"); descer(); foto(f"{k}04_plano_fim"); caiu("plano")
-    sh("input swipe 540 700 540 2000 200"); sh("input swipe 540 700 540 2000 200"); time.sleep(1)
-    if tocar("Clima, gasolina", 3, rolar=2): foto(f"{k}05_plano_detalhes"); descer(); foto(f"{k}06_plano_detalhes2"); descer(); foto(f"{k}07_plano_detalhes3")
+    for _ in range(3): sh("input swipe 540 700 540 2000 150")
+    time.sleep(1)
+    if tocar("Clima, gasolina", 3, rolar=2): foto(f"{k}05_plano_detalhes"); descer(); foto(f"{k}06_plano_detalhes2"); descer(); foto(f"{k}07_plano_detalhes3"); caiu("detalhes do plano")
     voltar(3); foto(f"{k}08_voltou_garagem")
     tocar("Mapa", 5, exato=True); foto(f"{k}09_mapa"); caiu("mapa")
-    sh("input tap 420 700"); time.sleep(1.5); foto(f"{k}10_mapa_municipio")
-    if tocar("Fechar", 1): pass
+    sh("input tap 420 1000"); time.sleep(1.5); foto(f"{k}10_mapa_municipio"); tocar("Fechar", 1)
     if tema == "claro":
         if tocar("Para onde vamos", 2): sh("input text 'Itaubal'"); time.sleep(1.5); foto(f"{k}11_mapa_teclado"); tocar("Planejar", 3, exato=True); foto(f"{k}12_form"); descer(); foto(f"{k}13_form2"); descer(); foto(f"{k}14_form3"); voltar()
         tocar("Mapa", 3, exato=True); tocar("Postos", 4, exato=True); foto(f"{k}15_perto_sem_permissao"); voltar()
@@ -110,45 +112,49 @@ for tema in ("claro", "escuro"):
         if tocar(n, 3, rolar=2): foto(f"{k}{23 + i}_{n.split()[0].lower()}"); caiu(n)
         voltar()
 
-# 3. Garagem cheia, letras grandes e letra grande do próprio celular
-preparar("claro", muitas=True); abrir(6); foto("d01_garagem_cheia"); caiu("garagem cheia")
-tocar("Mapa", 5, exato=True); foto("d02_mapa_cheio")
-preparar("claro", grande=True); abrir(6); foto("g01_garagem"); tocar("Ver plano", 4); foto("g02_plano"); voltar(); tocar("Mapa", 4, exato=True); foto("g03_mapa"); tocar("Revisão", 3, exato=True); foto("g04_revisao"); tocar("Mais", 2, exato=True); foto("g05_mais")
-sh("settings put system font_scale 1.3"); preparar("claro"); abrir(6); foto("h01_garagem"); tocar("Ver plano", 4); foto("h02_plano"); voltar(); tocar("Mapa", 4, exato=True); foto("h03_mapa"); tocar("Revisão", 3, exato=True); foto("h04_revisao"); sh("settings put system font_scale 1.0")
 
-# 4. Tela pequena (720 x 1600), sem viagem marcada
-sh("wm size 720x1600"); sh("wm density 320"); preparar("claro", com_plano=False); abrir(7); foto("p01_garagem")
-for a, n in (("Mapa", "p02_mapa"), ("Revisão", "p03_revisao"), ("Mais", "p04_mais"), ("Abastecer", "p05_abastecer")): tocar(a, 4, exato=True); foto(n)
-caiu("tela pequena"); sh("wm size reset"); sh("wm density reset"); time.sleep(2)
-
-# 5. Gravando, com a moto andando na BR-156 perto de Porto Grande
-sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
-r, _ = dados.rota_oiapoque(); ac = dados.acumulado(r)
-i0 = next(i for i, x in enumerate(ac) if x >= 94)
-seguir = True
-
-
-def andar():
-    a = r[i0]; k = 0
-    while seguir:
-        alvo = r[i0 + 1 + k // 8]; ant = r[i0 + k // 8]; f = (k % 8) / 8
-        la, lo = ant[0] + (alvo[0] - ant[0]) * f, ant[1] + (alvo[1] - ant[1]) * f
-        subprocess.run(["adb", "emu", "geo", "fix", f"{lo:.6f}", f"{la:.6f}"], capture_output=True); k += 1; time.sleep(2)
+def tamanhos():
+    """Primeira vez, garagem cheia, letras grandes, letra grande do celular e tela pequena."""
+    abrir(8); foto("a00_primeira_vez"); caiu("primeira vez")
+    preparar("claro", muitas=True); abrir(6); foto("d01_garagem_cheia"); caiu("garagem cheia"); tocar("Mapa", 5, exato=True); foto("d02_mapa_cheio")
+    preparar("claro", grande=True); abrir(6); foto("g01_garagem"); caiu("letras grandes")
+    if tocar("Ver plano", 4): foto("g02_plano"); descer(); foto("g02b_plano"); voltar()
+    for a, n in (("Mapa", "g03_mapa"), ("Revisão", "g04_revisao"), ("Mais", "g05_mais"), ("Abastecer", "g06_abastecer")): tocar(a, 4, exato=True); foto(n)
+    caiu("letras grandes, resto"); sh("settings put system font_scale 1.3"); time.sleep(2); preparar("claro"); abrir(6); foto("h01_garagem"); caiu("letra grande do celular")
+    if tocar("Ver plano", 4): foto("h02_plano"); voltar()
+    for a, n in (("Mapa", "h03_mapa"), ("Revisão", "h04_revisao"), ("Mais", "h05_mais")): tocar(a, 4, exato=True); foto(n)
+    sh("settings put system font_scale 1.0"); sh("wm size 720x1600"); sh("wm density 320"); time.sleep(3); preparar("claro", com_plano=False); abrir(7); foto("p01_garagem")
+    for a, n in (("Mapa", "p02_mapa"), ("Revisão", "p03_revisao"), ("Mais", "p04_mais"), ("Abastecer", "p05_abastecer")): tocar(a, 4, exato=True); foto(n)
+    caiu("tela pequena"); sh("wm size reset"); sh("wm density reset"); time.sleep(3)
+    preparar("claro", muitas=True); abrir(5)
+    print(sh(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 60 -s 7 3000", t=500)[-600:]); time.sleep(2); foto("z_monkey"); caiu("toques ao acaso")
 
 
-th = threading.Thread(target=andar, daemon=True); th.start(); time.sleep(6)
-for tema in ("claro", "escuro"):
-    preparar(tema); abrir(6)
-    tocar("Ver plano", 4); tocar("Começar a viagem", 30); foto(f"{tema[0]}40_gravando"); caiu("gravando")
-    if tocar("Ver as ruas", 12): foto(f"{tema[0]}41_gravando_ruas")
-    if tocar("Garagem", 5, exato=True): foto(f"{tema[0]}42_garagem_gravando")
-    if tocar("Gravando", 5): foto(f"{tema[0]}43_voltou")
-    if tocar("Parar e salvar", 6, rolar=1): foto(f"{tema[0]}44_salva"); caiu("salvar")
-    if tema == "claro": tocar("Mapa", 3, exato=True); tocar("Postos", 25, exato=True); foto("c45_perto")
-seguir = False
+def gravando():
+    """A moto andando na BR-156, perto de Porto Grande, com a viagem começada."""
+    sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
+    r, _ = dados.rota_oiapoque(); ac = dados.acumulado(r)
+    i0 = next(i for i, x in enumerate(ac) if x >= 94)
+    andando = [True]
 
-# 6. Toques ao acaso, para ver se alguma tela fecha o app
-preparar("claro", muitas=True); abrir(5)
-print(sh(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 60 -s 7 2500", t=400)[-600:]); time.sleep(2); foto("z_monkey"); caiu("toques ao acaso")
+    def andar():
+        k = 0
+        while andando[0]:
+            ant, alvo, f = r[i0 + k // 8], r[i0 + 1 + k // 8], (k % 8) / 8
+            la, lo = ant[0] + (alvo[0] - ant[0]) * f, ant[1] + (alvo[1] - ant[1]) * f
+            subprocess.run(["adb", "emu", "geo", "fix", f"{lo:.6f}", f"{la:.6f}"], capture_output=True); k += 1; time.sleep(2)
 
-(SAIDA / "falhas.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")
+    threading.Thread(target=andar, daemon=True).start(); time.sleep(6)
+    for tema in ("claro", "escuro"):
+        k = tema[0]; preparar(tema); abrir(6)
+        tocar("Ver plano", 4); tocar("Começar a viagem", 30); foto(f"{k}40_gravando"); caiu("gravando"); descer(); foto(f"{k}40b_gravando_rolado")
+        sh("input swipe 540 1500 540 2000 200"); time.sleep(1)
+        if tocar("Ver as ruas", 12): foto(f"{k}41_gravando_ruas")
+        tocar("Garagem", 5, exato=True); foto(f"{k}42_garagem_gravando"); tocar("Gravando", 5, rolar=2); foto(f"{k}43_voltou")
+        if tocar("Parar e salvar", 6, rolar=2): foto(f"{k}44_salva"); caiu("salvar")
+    preparar("claro", com_plano=False); abrir(6); tocar("Gravar viagem", 6, rolar=2); foto("c46_gravar"); tocar("Começar a gravar", 15, rolar=1); foto("c47_gravando_sem_plano"); caiu("gravando sem plano"); tocar("Parar e salvar", 5, rolar=2)
+    tocar("Mapa", 3, exato=True); tocar("Postos", 30, exato=True); foto("c45_perto"); caiu("perto"); andando[0] = False
+
+
+{"claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+(SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")

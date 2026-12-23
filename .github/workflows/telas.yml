@@ -1,6 +1,7 @@
 name: Fotos das telas
 
 # Abre o app num celular virtual e fotografa cada tela, para conferir o visual antes de entregar.
+# As fotos ficam na branch fotos-das-telas (os dados que aparecem nelas são de mentira).
 on:
   workflow_dispatch:
   push:
@@ -9,31 +10,46 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: telas
+  cancel-in-progress: true
+
 jobs:
-  telas:
+  apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Compilar APK
-        run: gradle assembleDebug --no-daemon
-
+  telas:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [claro, escuro, tamanhos, gravando]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - name: Ligar a aceleração do celular virtual
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-
       - name: Fotografar as telas
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -42,10 +58,32 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 .github/telas/fotografar.py app/build/outputs/apk/debug/app-debug.apk telas
-
+          script: python3 .github/telas/fotografar.py app-debug.apk telas ${{ matrix.parte }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: telas
+          name: fotos-${{ matrix.parte }}
           path: telas
+
+  juntar:
+    needs: telas
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fotos-*
+          path: fotos
+          merge-multiple: true
+      - name: Guardar as fotos na branch fotos-das-telas
+        run: |
+          sudo apt-get install -y -q pngquant > /dev/null
+          pngquant --ext .png --force --speed 3 --skip-if-larger fotos/*.png || true
+          cd fotos
+          git init -q -b fotos-das-telas
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Fotos das telas ($GITHUB_SHA)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-das-telas
