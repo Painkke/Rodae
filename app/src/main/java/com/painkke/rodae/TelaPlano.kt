@@ -130,7 +130,7 @@ fun TelaPlano(p: PlanoCompleto, moto: Moto, comecar: (PlanoCompleto) -> Unit, ab
         ) {
             PixelButton("Começar a viagem", { comecar(p) }, Modifier.weight(1f))
             Box(
-                Modifier.size(60.dp, 54.dp).clip(FormaPixel).background(Color(0xFF2B3B53))
+                Modifier.size(60.dp, if (Tema.grande) 64.dp else 54.dp).clip(FormaPixel).background(Color(0xFF2B3B53))
                     .clickable(role = Role.Button) { prepararBagagem(context, p); abrirChecklist() }
                     .semantics { contentDescription = "Montar a bagagem e o checklist" },
                 contentAlignment = Alignment.Center,
@@ -337,7 +337,7 @@ private fun LinhaDaParada(x: Parada, numero: Int?) {
                 TipoParada.CHEGADA -> Icone(IC_CHEGADA, Tinta, 28.dp)
             }
         }
-        Text(fmtHora(x.hora), style = pixel(19), modifier = Modifier.width((46 * Tema.escala).dp), maxLines = 1)
+        Text(fmtHora(x.hora), style = pixel(19), modifier = Modifier.width(larguraDeTexto(46)), maxLines = 1)
         Column(Modifier.weight(1f)) {
             Text(tituloNaPrancheta(x), style = body(16, Tinta, FontWeight.Bold))
             val chega = x.tanqueAoChegar?.let { "chega com ${(it * 100).toInt()}%" }

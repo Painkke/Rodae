@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -334,6 +335,10 @@ fun Modifier.centroEm(x: Int, y: Int, largura: Int, margem: Int = 4): Modifier =
     val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
     layout(p.width, p.height) { p.place((x - p.width / 2).coerceIn(margem, (largura - p.width - margem).coerceAtLeast(margem)), y) }
 }
+
+/** Largura de uma coluna de texto: cresce junto com a letra do app e com a letra do próprio celular. */
+@Composable
+fun larguraDeTexto(dp: Int): Dp = (dp * Tema.escala * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
 
 /** Sobe a peça por cima da que está acima dela, sem deixar buraco embaixo. */
 fun Modifier.subir(quanto: Dp): Modifier = layout { m, c ->

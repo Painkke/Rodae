@@ -490,11 +490,11 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
             algum = true
             val cor = if (c.first >= 50) DarkOrange else Slate
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(fmtHora(x.hora), style = pixel(18), modifier = Modifier.width((46 * Tema.escala).dp), maxLines = 1)
+                Text(fmtHora(x.hora), style = pixel(18), modifier = Modifier.width(larguraDeTexto(46)), maxLines = 1)
                 Text(x.nome, style = body(15), modifier = Modifier.weight(1f), maxLines = 1)
                 Text("${c.second}°", style = body(15, Slate))
                 Icone(if (c.first >= 50) IC_CHUVA else IC_SOL, cor, 22.dp)
-                Text("${c.first}%", style = pixel(18, if (c.first >= 50) DarkOrange else Tinta), modifier = Modifier.width((44 * Tema.escala).dp), maxLines = 1)
+                Text("${c.first}%", style = pixel(18, if (c.first >= 50) DarkOrange else Tinta), modifier = Modifier.width(larguraDeTexto(44)), maxLines = 1)
             }
         }
         if (!algum) Text("Sem previsão para essas datas (o serviço prevê até 16 dias à frente).", style = body(14, Slate))
@@ -518,7 +518,7 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
                     style = body(15), modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 PixelBar(f, if (baixo) vermelhoTexto else Green, Modifier.width(98.dp))
-                Text("${(f * 100).toInt()}%", style = body(15, if (baixo) vermelhoTexto else Tinta, FontWeight.Bold), modifier = Modifier.width((42 * Tema.escala).dp), maxLines = 1)
+                Text("${(f * 100).toInt()}%", style = body(15, if (baixo) vermelhoTexto else Tinta, FontWeight.Bold), modifier = Modifier.width(larguraDeTexto(42)), maxLines = 1)
             }
         }
         Text("Em vermelho: chega com um quarto do tanque ou menos.", style = body(13, Slate))
@@ -542,7 +542,7 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
                     Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Traçar rota") { escolhido = lugar to km }.heightIn(min = 46.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("km ${km.toInt()}", style = pixel(18, DarkOrange), modifier = Modifier.width((62 * Tema.escala).dp), maxLines = 1)
+                    Text("km ${km.toInt()}", style = pixel(18, DarkOrange), modifier = Modifier.width(larguraDeTexto(62)), maxLines = 1)
                     Text(lugar.nome, style = body(15), modifier = Modifier.weight(1f), maxLines = 1)
                     Icone(SETA_IR, DarkOrange, 20.dp)
                 }
