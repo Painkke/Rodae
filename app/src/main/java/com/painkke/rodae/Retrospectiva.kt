@@ -30,6 +30,8 @@ data class Retrospectiva(
     val maiorViagemKm: Double,
     val velMax: Double,
     val litros: Double,
+    /** Média em km/L, só entre tanques cheios (0 = ainda não dá para saber). */
+    val consumo: Double,
     val gastoCombustivel: Double,
     val abastecimentos: Int,
     val manutencoes: Int,
@@ -77,6 +79,7 @@ fun resumoDoAno(
         maiorViagemKm = vs.maxOfOrNull { it.km } ?: 0.0,
         velMax = vs.maxOfOrNull { it.velMaxKmh } ?: 0.0,
         litros = ab.sumOf { it.litros },
+        consumo = trechos(ab).let { t -> if (t.isEmpty()) 0.0 else t.sumOf { it.km } / t.sumOf { it.litros } },
         gastoCombustivel = ab.sumOf { it.total },
         abastecimentos = ab.size,
         manutencoes = mn.size,
@@ -168,10 +171,9 @@ fun TelaRetrospectiva(
         )
     }
     if (r.abastecimentos > 0) {
-        val media = if (r.km > 0 && r.litros > 0) r.km / r.litros else 0.0
         Destaque(
             "Combustível", reais(r.gastoCombustivel),
-            "${fmt(r.litros, 1)} L em ${plural(r.abastecimentos.toLong(), "abastecimento", "abastecimentos")}" + if (media > 0) " · ~${fmt(media, 1)} km/L" else "",
+            "${fmt(r.litros, 1)} L em ${plural(r.abastecimentos.toLong(), "abastecimento", "abastecimentos")}" + if (r.consumo > 0) ", média de ${fmt(r.consumo, 1)} km/L" else "",
         )
     }
     if (r.manutencoes > 0) {

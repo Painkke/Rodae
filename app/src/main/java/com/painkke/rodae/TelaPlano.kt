@@ -157,7 +157,8 @@ private fun QuadroDoPlano(p: PlanoCompleto, voltar: () -> Unit) {
                 val pts = p.dados.trajeto.pontos
                 // Rota mais larga que alta: a nota vira uma faixa em cima; senão, fica pendurada ao lado
                 val deitada = (pts.maxOf { it.lon } - pts.minOf { it.lon }) > (pts.maxOf { it.lat } - pts.minOf { it.lat }) * 1.15
-                val chave = ChaveQuadro(p.id, saida, (larg + esc - 1) / esc, arte(62.dp), arte((92 * Tema.escala).dp), if (deitada) arte((54 * Tema.escala).dp) else 0, Tema.escuro)
+                val letra = (Tema.escala * dens.fontScale).coerceIn(1f, 1.3f)
+                val chave = ChaveQuadro(p.id, saida, (larg + esc - 1) / esc, arte((56 + 6 * letra).dp), arte((92 * letra).dp), if (deitada) arte((54 * letra).dp) else 0, Tema.escuro)
                 val q by produceState<QuadroPronto?>(null, chave) { value = withContext(Dispatchers.Default) { prepararQuadro(context, p, chave) } }
                 val altPx = (chave.topo + 8 + ALT_MAPA + 4) * esc
                 Canvas(Modifier.fillMaxWidth().height(with(dens) { altPx.toDp() }).semantics { contentDescription = "Mapa da viagem com as paradas marcadas" }) { q?.let { imagemPixel(it.imagem, esc) } }
@@ -165,7 +166,7 @@ private fun QuadroDoPlano(p: PlanoCompleto, voltar: () -> Unit) {
                 q?.let { quadro ->
                     val medidor = rememberTextMeasurer()
                     val w = quadro.vista.w
-                    val nota = if (deitada) Caixa(6, 6, w - 12, chave.faixa) else Caixa(w - chave.nota - 5, 6, chave.nota, arte((156 * Tema.escala).dp))
+                    val nota = if (deitada) Caixa(6, 6, w - 12, chave.faixa) else Caixa(w - chave.nota - 5, 6, chave.nota, arte((156 * letra).dp))
                     val nomes = remember(quadro) { nomesNoMapa(p) }
                     val postas = remember(quadro, esc, Tema.escala) {
                         val (fx, fy) = with(dens) { 16.dp.roundToPx() to 6.dp.roundToPx() }

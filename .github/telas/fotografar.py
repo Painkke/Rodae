@@ -97,6 +97,10 @@ def janelas(k):
     """As janelas da garagem: hodômetro e troca de óleo."""
     if tocar("Pop 110i", 2): foto(f"{k}33_hodometro"); voltar(); voltar() if achar("Cancelar") else None
     if tocar("Óleo", 2, exato=True): foto(f"{k}34_oleo"); voltar()
+    # A luminária apaga e acende; o mapa da parede e a prateleira abrem as telas deles e o voltar traz de volta
+    if tocar("Luz", 3, exato=True): foto(f"{k}35_luz"); tocar("Luz", 2, exato=True)
+    sh("input tap 540 620"); time.sleep(3); foto(f"{k}36_mapa_pela_parede"); voltar()
+    if tocar("Medalhas", 3, exato=True): foto(f"{k}37_medalhas_pela_prateleira"); voltar(); foto(f"{k}38_de_volta")
 
 
 def telas(tema):
