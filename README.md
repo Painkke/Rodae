@@ -1,29 +1,33 @@
-# Rodaê
+# Rodaê (beta)
 
-App Android de apoio ao motociclista, pensado para quem está começando a viajar de moto. Estilo pixel art.
+Assistente de viagem de moto para Android, em pixel art. Planeja a viagem, acompanha a estrada e cuida da moto.
 
-## Fase 1 (versão 0.2)
+## O que ele faz
 
-- **Minha moto:** modelo, tanque, consumo, km atual e intervalo de troca de óleo
-- **Abastecer:** foto da bomba (valor, litros e preço) e do painel (km), lidas no próprio celular, ou digitação. Pergunta se completou o tanque: entre dois tanques cheios calcula o consumo exato, somando os abastecimentos parciais do meio. Mostra km/L, custo por km e autonomia, e guarda o histórico
-- **Painel:** hodômetro, autonomia pela média dos últimos abastecimentos e quanto falta para a troca de óleo, com aviso quando faltar 100 km ou menos
+- **Garagem (tela inicial):** a moto no meio, o mapa do estado na parede com a próxima viagem riscada e, em volta, os objetos que abrem cada parte do app. A prateleira enche com as medalhas e as fotos do diário vão para a parede
+- **Mapa:** o Amapá inteiro em pixel, com os municípios já visitados acesos; busca de destino e de postos, oficinas, borracharias e pousadas por perto (mapa de ruas)
+- **Plano de viagem:** paradas para abastecer, pausas, onde dormir, estrada de terra, chuva na hora em que você passa, tanque ao chegar em cada posto e apoio perto da rota. Fica salvo no celular
+- **Em viagem:** grava o percurso, mostra a moto andando no mapa e qual é a próxima parada
+- **Abastecer:** lê a bomba e o painel pela foto e calcula consumo, custo por km e autonomia
+- **Revisão:** o que falta para cada troca, com aviso antes de vencer
+- **Conquistas, passaporte de cidades, desafios com selfie, diário, vídeo da viagem e retrospectiva do ano**
 
-Tudo fica salvo no próprio celular. Sem internet, sem login.
-
-## Versão 0.8
-
-- **Vídeo da viagem:** animação estilo Relive (rota sendo desenhada, moto andando, km subindo, notas do diário aparecendo), MP4 vertical pronto para story
-- **Diário de viagem:** notas com foto presas no lugar onde foram feitas; aparecem no mapa e em cada viagem
-- **Retrospectiva do ano:** km, viagens, mês mais rodado, cidades novas, gasto e conquistas, com card para compartilhar
-- **Modo noturno e letras grandes:** tema escuro (automático, claro ou noturno), mapa escurecido e botões maiores para usar de luva
-- **Lista de bagagem:** o que levar por tipo de viagem (bate-volta, vários dias, chuva, garupa, terra)
+Tudo fica salvo no próprio celular, sem login.
 
 ## Como baixar o APK
 
 Cada envio para a branch `main` gera o APK no GitHub Actions: aba **Actions** → execução mais recente → **Artifacts** → `Rodae-apk`.
 
-## Próximos passos
+A ação **Fotos das telas** abre o app num celular virtual e fotografa cada tela, no modo claro e no noturno.
 
-Revisão completa, checklist, conquistas, backup, foto da moto em pixel art e artes finais no SpriteCook.
+## Artes
 
-Fonte Pixelify Sans sob a licença SIL Open Font License (veja `FONT-OFL.txt`).
+- `arte/garagem/gera_cenas.py` desenha os fundos da garagem e da oficina
+- `arte/mapa/gera_dados.py` gera os dados do mapa em pixel
+- Motos e medalhas feitas no SpriteCook (`arte/spritecook-assets.json`)
+
+## Créditos
+
+Limites dos municípios: IBGE. Costa, rios e estradas do mapa em pixel: Natural Earth. Mapa de ruas, lugares e rotas: colaboradores do OpenStreetMap. Previsão do tempo: Open-Meteo.
+
+Fontes Barlow e Pixelify Sans, sob a licença SIL Open Font License (`FONT-OFL.txt` e `arte/OFL-Barlow.txt`).
