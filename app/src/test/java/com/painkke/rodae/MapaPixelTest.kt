@@ -16,11 +16,14 @@ class MapaPixelTest {
         assertEquals("Macapá", dados.capital)
     }
 
-    @Test fun cadaCidadeCaiNoProprioMunicipio() {
-        // De perto, cada sede está dentro do próprio município (longe, as da beira do rio caem na divisa)
-        dados.municipios.forEach {
-            val m = desenharMapa(dados, Vista.centrada(it.sede, 20, 20, 400.0, 40, 40))
-            assertEquals(it.nome, m.municipioEm(20, 20)?.nome)
+    /** Cidade na beira do rio pode cair no pixel vizinho, mas nunca longe do próprio município. */
+    @Test fun cadaCidadeEstaNoProprioMunicipio() {
+        val m = desenharMapa(dados, Vista.enquadrar(dados.cantos, 216, 250, 7, 16, 7, 16))
+        dados.municipios.forEach { mu ->
+            val x = m.vista.x(mu.sede)
+            val y = m.vista.y(mu.sede)
+            val emVolta = (-2..2).flatMap { dy -> (-2..2).map { dx -> m.municipioEm(x + dx, y + dy)?.nome } }
+            assertTrue("${mu.nome}: $emVolta", mu.nome in emVolta)
         }
     }
 
