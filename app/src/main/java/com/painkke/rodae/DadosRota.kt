@@ -19,6 +19,9 @@ class Trajeto(val pontos: List<Ponto>, val kmTotal: Double) {
     fun noKm(p: Ponto): Pair<Double, Double> = posicaoNaRota(p, pontos, acumulado).let { (k, d) -> k * fator to d }
 
     fun ponto(km: Double): Ponto = pontoNoKm(pontos, acumulado, km / fator)
+
+    /** O km da rota em cada ponto da linha. */
+    fun kms(): DoubleArray = DoubleArray(acumulado.size) { acumulado[it] * fator }
 }
 
 data class DadosRota(

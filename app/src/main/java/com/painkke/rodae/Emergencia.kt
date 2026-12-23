@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
@@ -108,21 +108,21 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
         }
     }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
+    Voltar(voltar)
     Titulo("Emergência", status)
 
     Column(
-        Modifier.fillMaxWidth().background(Vermelho).padding(14.dp),
+        Modifier.fillMaxWidth().background(Vermelho, FormaPixel).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("LIGAR", style = pixel(15, Color.White))
+        Text("Ligar agora", style = pixel(22, Color.White))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelButton("192 SAMU", { discar(context, "192") }, Modifier.weight(1f), bg = CartaoFundo)
-            PixelButton("193 Bomb.", { discar(context, "193") }, Modifier.weight(1f), bg = CartaoFundo)
+            PixelButton("192 SAMU", { discar(context, "192") }, Modifier.weight(1f), bg = Areia)
+            PixelButton("193 Bombeiros", { discar(context, "193") }, Modifier.weight(1f), bg = Areia)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelButton("191 PRF", { discar(context, "191") }, Modifier.weight(1f), bg = CartaoFundo)
-            PixelButton("190 Polícia", { discar(context, "190") }, Modifier.weight(1f), bg = CartaoFundo)
+            PixelButton("191 PRF", { discar(context, "191") }, Modifier.weight(1f), bg = Areia)
+            PixelButton("190 Polícia", { discar(context, "190") }, Modifier.weight(1f), bg = Areia)
         }
     }
 
@@ -132,7 +132,7 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
             context,
             if (p != null) "Preciso de ajuda. Estou aqui: ${linkMapa(p)}" else "Preciso de ajuda. Não consegui pegar minha localização agora.",
         )
-    }, bg = Yellow, icon = ICON_PIN)
+    }, icon = IC_MAPA)
 
     PixelCard {
         Text("Contato de emergência", style = pixel(18))
@@ -141,7 +141,7 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
                     mandarWhatsApp(context, fone, "Preciso de ajuda! Estou aqui: ${pos?.let { linkMapa(it) } ?: "(sem localização)"}")
-                }) { Text("Pedir ajuda", style = body(14, Vermelho)) }
+                }) { Text("Pedir ajuda", style = body(15, if (Tema.escuro) Color(0xFFFF8A7A) else Vermelho, FontWeight.SemiBold)) }
                 TextButton(onClick = {
                     mandarWhatsApp(context, fone, "Saindo de moto agora. Te aviso quando chegar. ${pos?.let { linkMapa(it) } ?: ""}".trim())
                 }) { Text("Saí", style = body(14, DarkOrange)) }
@@ -167,7 +167,7 @@ fun TelaEmergencia(store: Store, voltar: () -> Unit) {
     if (!buscando && pos != null && perto.isEmpty()) Text("Nada encontrado no mapa por perto.", style = body(13, Slate))
     perto.forEach { l ->
         Row(
-            Modifier.fillMaxWidth().border(2.dp, Borda).background(CartaoFundo).padding(10.dp),
+            Modifier.fillMaxWidth().background(CartaoFundo, FormaPixel).padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {

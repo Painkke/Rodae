@@ -1,31 +1,29 @@
 package com.painkke.rodae
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -33,29 +31,37 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 private val BR = Locale("pt", "BR")
@@ -79,24 +85,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val sistema = isSystemInDarkTheme()
             SideEffect { Tema.sistemaEscuro = sistema }
-            val esquema = if (Tema.escuro) {
-                darkColorScheme(primary = Orange, secondary = Yellow, background = Fundo, surface = CartaoFundo, onSurface = Tinta, onBackground = Tinta)
-            } else {
-                lightColorScheme(primary = Navy, secondary = Orange, background = Cream)
-            }
-            val padrao = androidx.compose.material3.Typography()
-            val letras = androidx.compose.material3.Typography(
-                bodyLarge = padrao.bodyLarge.copy(fontFamily = Barlow),
-                bodyMedium = padrao.bodyMedium.copy(fontFamily = Barlow),
-                bodySmall = padrao.bodySmall.copy(fontFamily = Barlow),
-                labelLarge = padrao.labelLarge.copy(fontFamily = Barlow, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                labelMedium = padrao.labelMedium.copy(fontFamily = Barlow),
-                labelSmall = padrao.labelSmall.copy(fontFamily = Barlow),
-                titleLarge = padrao.titleLarge.copy(fontFamily = BarlowCondensed, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-                titleMedium = padrao.titleMedium.copy(fontFamily = Barlow, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                headlineSmall = padrao.headlineSmall.copy(fontFamily = BarlowCondensed, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-            )
-            MaterialTheme(colorScheme = esquema, typography = letras) {
+            TemaRodae {
                 RodaeApp()
                 AvisoDeErro()
                 JanelaPostar()
@@ -105,12 +94,47 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Cores, letras e cantos das peças prontas do Android (janelas, campos, caixinhas de marcar). */
+@Composable
+fun TemaRodae(conteudo: @Composable () -> Unit) {
+    val janela = if (Tema.escuro) Color(0xFF1D2740) else Color(0xFFFFFAEE)
+    val esquema = if (Tema.escuro) {
+        darkColorScheme(
+            primary = Color(0xFFFF9D5C), onPrimary = Navy, secondary = Yellow, onSecondary = Navy,
+            background = Fundo, onBackground = Tinta, surface = CartaoFundo, onSurface = Tinta, onSurfaceVariant = Slate,
+            surfaceVariant = Areia, surfaceContainer = janela, surfaceContainerHigh = janela, surfaceContainerHighest = Areia,
+            surfaceContainerLow = janela, outline = Color(0xFF7D8DA6), outlineVariant = Borda,
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFFA63F0E), onPrimary = Color.White, secondary = Orange, onSecondary = Navy,
+            background = Fundo, onBackground = Tinta, surface = CartaoFundo, onSurface = Tinta, onSurfaceVariant = Slate,
+            surfaceVariant = Areia, surfaceContainer = janela, surfaceContainerHigh = janela, surfaceContainerHighest = Areia,
+            surfaceContainerLow = janela, outline = Color(0xFF8A8168), outlineVariant = Borda,
+        )
+    }
+    val p = Typography()
+    val letras = Typography(
+        bodyLarge = p.bodyLarge.copy(fontFamily = Barlow),
+        bodyMedium = p.bodyMedium.copy(fontFamily = Barlow, fontSize = 16.sp),
+        bodySmall = p.bodySmall.copy(fontFamily = Barlow),
+        labelLarge = p.labelLarge.copy(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+        labelMedium = p.labelMedium.copy(fontFamily = Barlow),
+        labelSmall = p.labelSmall.copy(fontFamily = Barlow),
+        titleLarge = p.titleLarge.copy(fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold),
+        titleMedium = p.titleMedium.copy(fontFamily = Barlow, fontWeight = FontWeight.SemiBold),
+        headlineSmall = p.headlineSmall.copy(fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold),
+    )
+    val cantos = Shapes(CutCornerShape(4.dp), CutCornerShape(4.dp), CutCornerShape(6.dp), CutCornerShape(8.dp), CutCornerShape(8.dp))
+    MaterialTheme(colorScheme = esquema, typography = letras, shapes = cantos, content = conteudo)
+}
+
 enum class Aba(val titulo: String, val icone: List<String>) {
-    PAINEL("Painel", ICON_HOME),
-    CONSUMO("Abastecer", ICON_FUEL),
-    MAPA("Mapa", ICON_PIN),
-    REVISAO("Revisão", ICON_WRENCH),
-    MAIS("Mais", ICON_MAIS),
+    GARAGEM("Garagem", IC_CASA),
+    CONSUMO("Abastecer", IC_BOMBA),
+    MAPA("Mapa", IC_MAPA),
+    REVISAO("Revisão", IC_CHAVE),
+    MAIS("Mais", IC_MAIS),
 }
 
 @Composable
@@ -122,14 +146,16 @@ fun RodaeApp() {
     var itens by remember { mutableStateOf(store.loadItens(store.loadMoto())) }
     var manutencoes by remember { mutableStateOf(store.loadManutencoes()) }
     var conquistas by remember { mutableStateOf(store.loadConquistas()) }
+    var carimbos by remember { mutableStateOf(store.loadCarimbos()) }
     var cor by remember { mutableStateOf(corMoto(store.loadCorMoto())) }
     var docs by remember { mutableStateOf(store.loadDocumentos()) }
     var novas by remember { mutableStateOf<List<Conquista>>(emptyList()) }
-    var aba by remember { mutableStateOf(if (store.loadMoto().kmAtual == 0) Aba.MAIS else Aba.PAINEL) }
+    var aba by remember { mutableStateOf(if (store.loadMoto().kmAtual == 0) Aba.MAIS else Aba.GARAGEM) }
     var sub by remember { mutableStateOf(if (store.loadMoto().kmAtual == 0) Sub.MOTO else null) }
-    var modoMapa by remember { mutableStateOf(ModoMapa.PERTO) }
+    var modoMapa by remember { mutableStateOf(ModoMapa.INICIO) }
+    /** Entrou no mapa por um botão da garagem: o "voltar" devolve para ela. */
+    var mapaDaGaragem by remember { mutableStateOf(false) }
     var viagens by remember { mutableStateOf(store.loadViagens()) }
-    val rolagem = rememberScrollState()
 
     fun dados() = DadosConquista(moto, store.loadKmInicial(), lista, manutencoes, store.checklistJaCompleto(), docs, viagens, store.loadCarimbos())
 
@@ -139,6 +165,7 @@ fun RodaeApp() {
             val menor = (lista.map { it.odometro.toInt() }.filter { it > 0 } + moto.kmAtual).min()
             store.saveKmInicial(menor)
         }
+        carimbos = store.loadCarimbos()
         val n = sincronizarConquistas(store, dados())
         if (n.isNotEmpty()) {
             conquistas = store.loadConquistas()
@@ -176,7 +203,6 @@ fun RodaeApp() {
             pedirAviso.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    LaunchedEffect(aba, sub) { rolagem.scrollTo(0) }
     // Quando uma gravação termina, atualiza a lista de viagens e as conquistas.
     LaunchedEffect(TrajetoAtual.ultimaSalva) {
         val v = TrajetoAtual.ultimaSalva ?: return@LaunchedEffect
@@ -194,57 +220,88 @@ fun RodaeApp() {
             erro = { },
         )
     }
-    fun abrirSub(s: Sub) { aba = Aba.MAIS; sub = s }
+
+    val visitados = remember(carimbos) { municipiosApVisitados(carimbos) }
+    val proxima = remember(Planejador.versaoLista, java.time.LocalDate.now()) {
+        listarPlanos(context).firstOrNull { it.saida >= System.currentTimeMillis() - 86_400_000L }
+    }
+
+    fun abrirSub(s: Sub) { sub = s }
+    fun abrirMapa(modo: ModoMapa, daGaragem: Boolean = false) { modoMapa = modo; mapaDaGaragem = daGaragem; aba = Aba.MAPA; sub = null }
+    fun abrirPlano(id: String, daGaragem: Boolean) { if (Planejador.abrir(context, id)) abrirMapa(ModoMapa.PLANEJAR, daGaragem) }
+    fun novoPlano(destino: String, daGaragem: Boolean) {
+        Planejador.novaViagem()
+        Planejador.destino = destino
+        abrirMapa(ModoMapa.PLANEJAR, daGaragem)
+    }
+    fun voltarDoMapa() {
+        if (modoMapa == ModoMapa.PLANEJAR && Planejador.editando && Planejador.plano != null) { Planejador.editando = false; return }
+        modoMapa = ModoMapa.INICIO
+        if (mapaDaGaragem) { mapaDaGaragem = false; aba = Aba.GARAGEM }
+    }
+    BackHandler(enabled = sub != null || aba != Aba.GARAGEM) {
+        when {
+            sub != null -> sub = null
+            aba == Aba.MAPA && modoMapa != ModoMapa.INICIO -> voltarDoMapa()
+            else -> aba = Aba.GARAGEM
+        }
+    }
+
+    // O plano pronto ocupa a tela inteira: no lugar das abas fica o botão de começar a viagem.
+    val planoAberto = sub == null && aba == Aba.MAPA && modoMapa == ModoMapa.PLANEJAR && Planejador.plano != null && !Planejador.editando
+    val rodape = if (planoAberto) Parede else Fundo
+    val rodapeClaro = !Tema.escuro && !planoAberto
+    SideEffect {
+        val janela = (context as? Activity)?.window ?: return@SideEffect
+        janela.navigationBarColor = rodape.toArgb()
+        WindowCompat.getInsetsController(janela, janela.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = rodapeClaro
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Fundo)) {
-        if (aba == Aba.MAPA && sub == null) {
-            Box(Modifier.weight(1f)) {
-                TelaMapa(
-                    modoMapa, { modoMapa = it }, moto, lista,
-                    abrirEmergencia = { abrirSub(Sub.EMERGENCIA) },
-                    abrirViagens = { abrirSub(Sub.VIAGENS) },
-                    somarKm = { km -> salvarMoto(moto.copy(kmAtual = moto.kmAtual + km.toInt())) },
-                    abrirChecklist = { abrirSub(Sub.CHECKLIST) },
-                )
-            }
-        } else Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rolagem)
-                .padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            val voltarMais = { sub = null }
+        Box(Modifier.weight(1f)) {
+            val fechar = { sub = null }
+            val nomeVoltar = "Voltar"
             when (sub) {
-                Sub.CHECKLIST -> TelaChecklist(store, mudou = { docs = store.loadDocumentos(); conferir() }, voltar = voltarMais)
-                Sub.CONQUISTAS -> {
-                    TextButton(onClick = voltarMais) { Text("‹ Voltar", style = body(14, DarkOrange)) }
+                Sub.CHECKLIST -> Folha(sub) { TelaChecklist(store, mudou = { docs = store.loadDocumentos(); conferir() }, voltar = fechar) }
+                Sub.CONQUISTAS -> Folha(sub) {
+                    Voltar(fechar, nomeVoltar)
                     TelaConquistas(dados(), conquistas)
                 }
-                Sub.MOTO -> {
-                    TextButton(onClick = voltarMais) { Text("‹ Voltar", style = body(14, DarkOrange)) }
-                    TelaMoto(
-                        moto, cor,
-                        mudarCor = { cor = it; store.saveCorMoto(it.id) },
-                    ) { salvarMoto(it); sub = null; aba = Aba.PAINEL }
+                Sub.MOTO -> Folha(sub) {
+                    if (moto.kmAtual > 0) Voltar(fechar, nomeVoltar)
+                    TelaMoto(moto, cor, mudarCor = { cor = it; store.saveCorMoto(it.id) }) { salvarMoto(it); sub = null; aba = Aba.GARAGEM }
                 }
-                Sub.PASSAPORTE -> TelaPassaporte(store, mudou = { conferir() }, voltar = voltarMais)
-                Sub.DESAFIOS -> TelaDesafios(store, moto, mudou = { conferir() }, voltar = voltarMais)
-                Sub.VIAGENS -> TelaViagens(
-                    viagens, cor, store,
-                    apagar = { v ->
-                        viagens = viagens.filter { it.id != v.id }
-                        store.saveViagens(viagens)
-                        apagarPercurso(context, v.id)
-                    },
-                    voltar = voltarMais,
-                )
-                Sub.EMERGENCIA -> TelaEmergencia(store, voltar = voltarMais)
-                Sub.DIARIO -> TelaDiario(store, voltar = voltarMais)
-                Sub.RETROSPECTIVA -> TelaRetrospectiva(store, viagens, lista, manutencoes, conquistas, cor, voltar = voltarMais)
+                Sub.AJUSTES -> Folha(sub) {
+                    Voltar(fechar, nomeVoltar)
+                    Titulo("Ajustes")
+                    CartaoAparencia()
+                    ChaveIa()
+                    CartaoBackup()
+                }
+                Sub.PASSAPORTE -> Folha(sub) { TelaPassaporte(store, mudou = { conferir() }, voltar = fechar) }
+                Sub.DESAFIOS -> Folha(sub) { TelaDesafios(store, moto, mudou = { conferir() }, voltar = fechar) }
+                Sub.VIAGENS -> Folha(sub) {
+                    TelaViagens(
+                        viagens, cor, store,
+                        apagar = { v ->
+                            viagens = viagens.filter { it.id != v.id }
+                            store.saveViagens(viagens)
+                            apagarPercurso(context, v.id)
+                        },
+                        voltar = fechar,
+                    )
+                }
+                Sub.EMERGENCIA -> Folha(sub) { TelaEmergencia(store, voltar = fechar) }
+                Sub.DIARIO -> Folha(sub) { TelaDiario(store, voltar = fechar) }
+                Sub.RETROSPECTIVA -> Folha(sub) { TelaRetrospectiva(store, viagens, lista, manutencoes, conquistas, cor, voltar = fechar) }
                 null -> when (aba) {
-                    Aba.PAINEL -> Painel(
+                    Aba.GARAGEM -> TelaGaragem(
                         moto, lista, itens, docs, cor, novas,
+                        medalhas = CONQUISTAS.count { !it.aviso && it.id in conquistas },
+                        visitados = visitados, proxima = proxima,
                         salvar = ::salvarMoto,
                         trocarOleo = { km ->
                             val oleo = itens.firstOrNull { it.id == "oleo" }
@@ -254,56 +311,82 @@ fun RodaeApp() {
                                 itens.map { if (it.id == "oleo") it.copy(ultima = km) else it },
                             )
                         },
+                        fecharNovas = { novas = emptyList() },
                         irConsumo = { aba = Aba.CONSUMO },
                         irChecklist = { abrirSub(Sub.CHECKLIST) },
                         irConquistas = { novas = emptyList(); abrirSub(Sub.CONQUISTAS) },
-                        fecharNovas = { novas = emptyList() },
-                        irGravar = { modoMapa = ModoMapa.GRAVAR; aba = Aba.MAPA },
+                        irDiario = { abrirSub(Sub.DIARIO) },
+                        irRevisao = { aba = Aba.REVISAO },
+                        irMapa = { abrirMapa(ModoMapa.INICIO) },
+                        irGravar = { abrirMapa(ModoMapa.GRAVAR, daGaragem = true) },
                         irEmergencia = { abrirSub(Sub.EMERGENCIA) },
-                        proximaViagem = remember(aba, Planejador.versaoLista) {
-                            listarPlanos(context).firstOrNull { it.saida >= System.currentTimeMillis() - 86_400_000L }
-                        },
-                        irViagem = { id -> if (Planejador.abrir(context, id)) { modoMapa = ModoMapa.PLANEJAR; aba = Aba.MAPA } },
-                        planejar = { Planejador.novaViagem(); modoMapa = ModoMapa.PLANEJAR; aba = Aba.MAPA },
+                        irViagem = { abrirPlano(it, daGaragem = true) },
+                        planejar = { novoPlano("", daGaragem = true) },
                     )
-                    Aba.CONSUMO -> TelaConsumo(
-                        moto, lista,
-                        salvar = { a ->
-                            val nova = lista + a
-                            lista = nova
-                            store.saveAbastecimentos(nova)
-                            val odo = a.odometro.toInt()
-                            if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo)) else conferir()
-                        },
-                        alterar = { nova -> lista = nova; store.saveAbastecimentos(nova); conferir() },
+                    Aba.CONSUMO -> Folha(aba) {
+                        TelaConsumo(
+                            moto, lista,
+                            salvar = { a ->
+                                val nova = lista + a
+                                lista = nova
+                                store.saveAbastecimentos(nova)
+                                val odo = a.odometro.toInt()
+                                if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo)) else conferir()
+                            },
+                            alterar = { nova -> lista = nova; store.saveAbastecimentos(nova); conferir() },
+                        )
+                    }
+                    Aba.MAPA -> TelaMapa(
+                        modoMapa, { modoMapa = it }, moto, lista, cor, visitados, carimbos, proxima,
+                        irGaragem = { aba = Aba.GARAGEM },
+                        planejar = { novoPlano(it, daGaragem = false) },
+                        abrirPlano = { abrirPlano(it, daGaragem = false) },
+                        abrirEmergencia = { abrirSub(Sub.EMERGENCIA) },
+                        abrirViagens = { abrirSub(Sub.VIAGENS) },
+                        abrirChecklist = { abrirSub(Sub.CHECKLIST) },
+                        somarKm = { km -> salvarMoto(moto.copy(kmAtual = moto.kmAtual + km.toInt())) },
+                        voltar = ::voltarDoMapa,
                     )
-                    Aba.REVISAO -> TelaRevisao(moto, itens, manutencoes, lista, ::registrarManutencao, ::salvarItens)
-                    Aba.MAIS -> TelaMais(::abrirSub)
-                    Aba.MAPA -> {}
+                    Aba.REVISAO -> TelaRevisao(moto, cor, itens, manutencoes, lista, ::registrarManutencao, ::salvarItens)
+                    Aba.MAIS -> Folha(aba) { TelaMais(::abrirSub) }
                 }
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(CartaoFundo)
-                .border(width = 3.dp, color = Borda)
-                .padding(horizontal = 4.dp, vertical = 6.dp)
-        ) {
-            Aba.values().forEach { a ->
-                val on = a == aba
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 56.dp)
-                        .clickable(role = Role.Tab) { aba = a; sub = null },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    PixelSprite(a.icone, 2.dp, if (on) Orange else Slate)
-                    Spacer(Modifier.height(4.dp))
-                    Text(a.titulo, style = pixel(11, if (on) DarkOrange else Slate), maxLines = 1)
-                }
+        if (!planoAberto) BarraDeAbas(aba) { a ->
+            if (a == Aba.MAPA) { modoMapa = ModoMapa.INICIO; mapaDaGaragem = false }
+            aba = a
+            sub = null
+        }
+    }
+}
+
+/** Uma tela comum: rola inteira e começa do topo cada vez que a [chave] muda. */
+@Composable
+private fun Folha(chave: Any?, conteudo: @Composable ColumnScope.() -> Unit) = key(chave) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = conteudo,
+    )
+}
+
+/** As abas de baixo. A letra não cresce com o modo "letras grandes", para os cinco nomes caberem. */
+@Composable
+private fun BarraDeAbas(atual: Aba, ir: (Aba) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Fundo).padding(top = 4.dp, bottom = 5.dp)) {
+        Aba.values().forEach { a ->
+            val on = a == atual
+            val tinta = if (!on) Slate else if (Tema.escuro) Yellow else DarkOrange
+            Column(
+                Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Tab) { ir(a) }.semantics { selected = on },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+            ) {
+                Icone(a.icone, tinta)
+                Text(
+                    a.titulo, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+                    style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = tinta),
+                )
             }
         }
     }
@@ -313,195 +396,7 @@ fun RodaeApp() {
 fun Titulo(t: String, sub: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(t, style = pixel(30))
-        if (sub != null) Text(sub, style = body(14, Slate))
-    }
-}
-
-@Composable
-fun Painel(
-    moto: Moto,
-    lista: List<Abastecimento>,
-    itens: List<ItemRevisao>,
-    docs: Documentos,
-    cor: CorMoto,
-    novas: List<Conquista>,
-    salvar: (Moto) -> Unit,
-    trocarOleo: (Int) -> Unit,
-    irConsumo: () -> Unit,
-    irChecklist: () -> Unit,
-    irConquistas: () -> Unit,
-    fecharNovas: () -> Unit,
-    irGravar: () -> Unit,
-    irEmergencia: () -> Unit,
-    proximaViagem: ResumoPlano? = null,
-    irViagem: (String) -> Unit = {},
-    planejar: () -> Unit = {},
-) {
-    var editarKm by remember { mutableStateOf(false) }
-    var confirmarOleo by remember { mutableStateOf(false) }
-    val consumo = consumoMedio(moto, lista)
-    val autonomia = consumo * moto.tanque
-    val oleo = itens.firstOrNull { it.id == "oleo" }
-    val restante = oleo?.restante(moto.kmAtual) ?: oleoRestante(moto)
-    val usado = oleo?.usado(moto.kmAtual) ?: (1f - restante.toFloat() / moto.intervaloOleo.coerceAtLeast(1))
-    val avisos = itensPertoDeVencer(itens, moto.kmAtual).map {
-        val r = it.restante(moto.kmAtual)
-        if (r <= 0) "${it.nome}: vencido há ${fmtInt(-r)} km" else "${it.nome}: faltam ${fmtInt(r)} km"
-    } + documentosPertoDeVencer(docs).map { (nome, dias) -> textoPrazo(nome, dias) } +
-        listOfNotNull(pioraNoConsumo(lista)?.let { "Consumo piorou ${fmt(it * 100, 0)}% no último tanque" })
-
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.marca_capacete), null,
-                Modifier.size(36.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
-            )
-            Text("RODAÊ", style = marca(26))
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text("v0.10.1 · protótipo", style = pixel(13, DarkOrange))
-            val ctxTema = LocalContext.current
-            Box(
-                Modifier
-                    .padding(top = 6.dp)
-                    .border(2.dp, Borda)
-                    .background(CartaoFundo)
-                    .clickable(role = Role.Switch) {
-                        Tema.modo = if (Tema.escuro) "claro" else "escuro"
-                        Store(ctxTema).salvarTexto("tema", Tema.modo)
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            ) { Text(if (Tema.escuro) "☀ Modo claro" else "☾ Modo noturno", style = body(13)) }
-        }
-    }
-
-    if (novas.isNotEmpty()) {
-        Column(
-            Modifier.fillMaxWidth().background(Navy).clickable(role = Role.Button, onClick = irConquistas).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                PixelSprite(MEDALHA, 2.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(if (novas.size == 1) "CONQUISTA DESBLOQUEADA" else "${novas.size} CONQUISTAS DESBLOQUEADAS", style = pixel(13, Yellow))
-                    Text(novas.joinToString(", ") { it.nome }, style = pixel(18, Cream))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = irConquistas) { Text("Ver conquistas", style = body(13, Yellow)) }
-                TextButton(onClick = fecharNovas) { Text("Fechar", style = body(13, Color(0xFFC3CADB))) }
-            }
-        }
-    }
-
-    PixelCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.background(Cream).border(2.dp, Borda).padding(10.dp)) {
-                MotoSprite(cor, 96.dp)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Minha moto", style = body(13, Slate))
-                Text(moto.modelo, style = pixel(22))
-                Text("${fmtInt(moto.kmAtual)} km no hodômetro", style = body(14))
-            }
-        }
-        TextButton(onClick = { editarKm = true }) { Text("Atualizar hodômetro", style = body(14, DarkOrange)) }
-    }
-
-    if (avisos.isNotEmpty()) {
-        Column(
-            Modifier.fillMaxWidth().background(AvisoFundo).border(3.dp, DarkOrange).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("ATENÇÃO", style = pixel(14, DarkOrange))
-            avisos.forEach { Text(it, style = body(14)) }
-        }
-    }
-
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PixelCard(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelSprite(ICON_FUEL, 2.dp, Orange)
-                Text("Autonomia", style = body(13, Slate))
-            }
-            Text("${fmt(autonomia, 0)} km", style = pixel(26))
-            Text("${fmt(consumo, 1)} km/L de média", style = body(12, Slate))
-        }
-        PixelCard(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelSprite(ICON_DROP, 2.dp, Tinta)
-                Text("Troca de óleo", style = body(13, Slate))
-            }
-            Text("${fmtInt(restante.coerceAtLeast(0))} km", style = pixel(26))
-            PixelBar(usado, corDoUso(usado))
-            Text("para a próxima troca", style = body(12, Slate))
-        }
-    }
-
-    if (proximaViagem != null) {
-        val dias = java.time.temporal.ChronoUnit.DAYS.between(
-            java.time.LocalDate.now(),
-            java.time.Instant.ofEpochMilli(proximaViagem.saida).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
-        )
-        Column(
-            Modifier.fillMaxWidth().background(Navy).border(2.dp, Borda)
-                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir o plano") { irViagem(proximaViagem.id) }
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text("PRÓXIMA VIAGEM", style = body(12, Yellow, androidx.compose.ui.text.font.FontWeight.SemiBold))
-            Text(proximaViagem.titulo, style = pixel(22, Cream))
-            Text(
-                "${fmtDia(proximaViagem.saida)} às ${fmtHora(proximaViagem.saida)} · ${proximaViagem.km.toInt()} km · " +
-                    when { dias <= 0L -> "é hoje!"; dias == 1L -> "é amanhã"; else -> "faltam $dias dias" },
-                style = body(14, Cream),
-            )
-            Text("Toque para ver o plano", style = body(13, Yellow))
-        }
-    } else {
-        PixelButton("Planejar uma viagem", planejar, bg = CartaoFundo, icon = ICON_PIN)
-    }
-    PixelButton("Registrar abastecimento", irConsumo, bg = Orange, icon = ICON_FUEL)
-    PixelButton("Antes de sair: checklist", irChecklist, bg = Yellow, icon = ICON_CHECK)
-    PixelButton("Troquei o óleo", { confirmarOleo = true }, bg = CartaoFundo, icon = ICON_DROP)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PixelButton(if (TrajetoAtual.gravando) "Gravando…" else "Gravar viagem", irGravar, Modifier.weight(1f), bg = Green, icon = ICON_PIN)
-        PixelButton("SOS", irEmergencia, Modifier.weight(0.6f), bg = Vermelho)
-    }
-
-    if (editarKm) {
-        var txt by remember { mutableStateOf(moto.kmAtual.toString()) }
-        AlertDialog(
-            onDismissRequest = { editarKm = false },
-            title = { Text("Hodômetro", style = pixel(22)) },
-            text = {
-                OutlinedTextField(
-                    value = txt, onValueChange = { txt = it }, singleLine = true,
-                    label = { Text("Km atual") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    parseInt(txt)?.let { salvar(moto.copy(kmAtual = it)) }
-                    editarKm = false
-                }) { Text("Salvar") }
-            },
-            dismissButton = { TextButton(onClick = { editarKm = false }) { Text("Cancelar") } },
-        )
-    }
-
-    if (confirmarOleo) {
-        val intervalo = oleo?.intervalo ?: moto.intervaloOleo
-        AlertDialog(
-            onDismissRequest = { confirmarOleo = false },
-            title = { Text("Troca de óleo", style = pixel(22)) },
-            text = { Text("Registrar a troca com ${fmtInt(moto.kmAtual)} km? A próxima fica para ${fmtInt(moto.kmAtual + intervalo)} km.") },
-            confirmButton = {
-                TextButton(onClick = { trocarOleo(moto.kmAtual); confirmarOleo = false }) { Text("Registrar") }
-            },
-            dismissButton = { TextButton(onClick = { confirmarOleo = false }) { Text("Cancelar") } },
-        )
+        if (sub != null) Text(sub, style = body(15, Slate))
     }
 }
 
@@ -530,7 +425,7 @@ fun TelaMoto(moto: Moto, cor: CorMoto, mudarCor: (CorMoto) -> Unit, salvar: (Mot
     var consumo by remember { mutableStateOf(fmt(moto.consumoPadrao, 0)) }
     var km by remember { mutableStateOf(if (moto.kmAtual > 0) moto.kmAtual.toString() else "") }
 
-    Titulo("Minha moto", "Esses dados calculam autonomia e alertas.")
+    Titulo("Minha moto", if (moto.kmAtual == 0) "Conte qual é a sua moto para montar a garagem." else "Esses dados calculam autonomia e alertas.")
     CartaoCorMoto(cor, mudarCor)
     PixelCard {
         Campo("Modelo", modelo, { modelo = it }, KeyboardType.Text)
@@ -539,7 +434,7 @@ fun TelaMoto(moto: Moto, cor: CorMoto, mudarCor: (CorMoto) -> Unit, salvar: (Mot
             Campo("Consumo", consumo, { consumo = it }, KeyboardType.Decimal, "km/L", Modifier.weight(1f))
         }
         Campo("Km atual", km, { km = it }, KeyboardType.Number, "km")
-        Text("Os intervalos de óleo e das outras trocas ficam na aba Revisão.", style = body(12, Slate))
+        Text("Os intervalos de óleo e das outras trocas ficam na aba Revisão.", style = body(13, Slate))
     }
     PixelButton("Salvar", {
         salvar(
@@ -551,9 +446,8 @@ fun TelaMoto(moto: Moto, cor: CorMoto, mudarCor: (CorMoto) -> Unit, salvar: (Mot
             )
         )
     })
-    CartaoAparencia()
-    ChaveIa()
-    CartaoBackup()
+    // Na primeira vez, quem já usava o app em outro celular restaura tudo daqui.
+    if (moto.kmAtual == 0) CartaoBackup()
 }
 
 /** Configuração da leitura das fotos por IA (chave gratuita do Google AI Studio). */
@@ -601,18 +495,10 @@ fun CartaoAparencia() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("auto" to "Automático", "claro" to "Claro", "escuro" to "Noturno").forEach { (id, nome) ->
                 val on = Tema.modo == id
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .background(if (on) Orange else CartaoFundo)
-                        .border(2.dp, Borda)
-                        .clickable(role = Role.RadioButton) { Tema.modo = id; store.salvarTexto("tema", id) },
-                    contentAlignment = Alignment.Center,
-                ) { Text(nome, style = body(13, if (on) Navy else Tinta)) }
+                Opcao(nome, on, Modifier.weight(1f)) { Tema.modo = id; store.salvarTexto("tema", id) }
             }
         }
-        Text("Automático segue o modo escuro do celular.", style = body(12, Slate))
+        Text("Automático segue o modo escuro do celular. Na garagem, tocar na luminária também acende e apaga a luz.", style = body(13, Slate))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Switch) {
                 Tema.grande = !Tema.grande; store.salvarTexto("grande", if (Tema.grande) "1" else "0")

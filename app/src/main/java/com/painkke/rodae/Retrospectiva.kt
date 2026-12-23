@@ -1,14 +1,10 @@
 package com.painkke.rodae
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,11 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -136,17 +130,13 @@ fun TelaRetrospectiva(
         resumoDoAno(ano, viagens, abastecimentos, manutencoes, conquistas, carimbos, notas)
     }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
+    Voltar(voltar)
     Titulo("Retrospectiva $ano", "O seu ano em cima da moto.")
     if (anos.size > 1) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             anos.take(4).forEach { a ->
                 val on = a == ano
-                Box(
-                    Modifier.weight(1f).heightIn(min = 40.dp).background(if (on) Orange else CartaoFundo).border(2.dp, Borda)
-                        .clickable(role = Role.RadioButton) { ano = a },
-                    contentAlignment = Alignment.Center,
-                ) { Text("$a", style = pixel(16, if (on) Navy else Tinta)) }
+                Opcao("$a", on, Modifier.weight(1f)) { ano = a }
             }
         }
     }
@@ -199,6 +189,6 @@ fun TelaRetrospectiva(
     PixelButton("Compartilhar retrospectiva", {
         val f = Card.retrospectiva(context, r, cor)
         Card.compartilhar(context, f, "Minha retrospectiva $ano de moto: ${fmt(r.km, 0)} km! (Rodaê)")
-    }, bg = Orange, icon = ICON_TROPHY)
+    }, bg = Orange, icon = IC_TROFEU)
     Box(Modifier.padding(bottom = 8.dp))
 }

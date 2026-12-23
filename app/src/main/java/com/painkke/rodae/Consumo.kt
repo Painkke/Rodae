@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -144,7 +143,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
                 aplicarPainel(lerHodometro(texto, ultimoOdo.toInt()), false)
             }
             if (status?.startsWith("Não") == true || status?.startsWith("Li só") == true) {
-                status += " Dica: configure a leitura por IA na tela Moto."
+                status += " Dica: a leitura por IA acerta mais. Ligue em Mais, Ajustes."
             }
         }, erro = { status = it })
     }
@@ -187,8 +186,8 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     PixelCard {
         Text("Ler das fotos", style = pixel(19))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PixelButton("Bomba", { tirar(Alvo.BOMBA) }, Modifier.weight(1f), bg = Yellow, icon = ICON_FUEL)
-            PixelButton("Painel", { tirar(Alvo.PAINEL) }, Modifier.weight(1f), bg = Yellow, icon = ICON_MOTO)
+            PixelButton("Bomba", { tirar(Alvo.BOMBA) }, Modifier.weight(1f), bg = Areia, icon = IC_BOMBA)
+            PixelButton("Painel", { tirar(Alvo.PAINEL) }, Modifier.weight(1f), bg = Areia, icon = IC_MOTO)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { escolher(Alvo.BOMBA) }) { Text("Bomba da galeria", style = body(13, DarkOrange)) }
@@ -230,12 +229,12 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     }
 
     Column(
-        Modifier.fillMaxWidth().background(Navy).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxWidth().background(Navy, FormaPixel).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PixelSprite(ICON_FUEL, 2.dp, Yellow)
-            Text("SEU CONSUMO", style = pixel(14, Yellow))
+            Icone(IC_BOMBA, Yellow, 28.dp)
+            Text("Seu consumo", style = pixel(20, Yellow))
         }
         when {
             consumo != null -> Resultado("Quilômetros por litro", "${fmt(consumo, 1)} km/L", grande = true)
@@ -322,12 +321,4 @@ private fun ConfirmarApagar(a: Abastecimento, sim: () -> Unit, nao: () -> Unit) 
         confirmButton = { TextButton(onClick = sim) { Text("Apagar") } },
         dismissButton = { TextButton(onClick = nao) { Text("Cancelar") } },
     )
-}
-
-/** Atalho usado no Painel: caixa de aviso laranja. */
-@Composable
-fun Aviso(texto: String) {
-    Box(Modifier.fillMaxWidth().background(AvisoFundo).border(3.dp, DarkOrange).padding(12.dp)) {
-        Text(texto, style = body(14))
-    }
 }

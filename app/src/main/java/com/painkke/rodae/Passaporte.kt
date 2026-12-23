@@ -28,21 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/** Os 16 municípios do Amapá, para o desafio. */
-val MUNICIPIOS_AP = listOf(
-    "Macapá", "Santana", "Mazagão", "Porto Grande", "Ferreira Gomes", "Tartarugalzinho",
-    "Amapá", "Calçoene", "Oiapoque", "Pedra Branca do Amapari", "Serra do Navio",
-    "Laranjal do Jari", "Vitória do Jari", "Itaubal", "Cutias", "Pracuúba",
-)
-
-/** "Pracuúba" -> "pracuuba": para comparar nomes sem acento e maiúscula. */
-fun semAcento(s: String): String =
-    Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().trim()
 
 /** Carimbos do passaporte: "Cidade/UF" -> quando carimbou (o primeiro). */
 fun Store.loadCarimbos(): Map<String, Long> {
@@ -79,12 +67,6 @@ fun Store.salvarCidadesDaViagem(id: String, cidades: List<String>) {
     val o = try { JSONObject(prefsTexto("cidadesViagens") ?: "{}") } catch (e: Exception) { JSONObject() }
     o.put(id, org.json.JSONArray(cidades))
     salvarTexto("cidadesViagens", o.toString())
-}
-
-/** Quais dos 16 municípios do Amapá já foram carimbados. */
-fun municipiosApVisitados(carimbos: Map<String, Long>): Set<String> {
-    val doAp = carimbos.keys.filter { it.endsWith("/AP") }.map { semAcento(it.substringBefore("/")) }.toSet()
-    return MUNICIPIOS_AP.filter { semAcento(it) in doAp }.toSet()
 }
 
 /**
@@ -139,7 +121,7 @@ fun TelaPassaporte(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
     val visitadosAp = municipiosApVisitados(carimbos)
     val datasAp = carimbos.filterKeys { it.endsWith("/AP") }.mapKeys { semAcento(it.key.substringBefore("/")) }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
+    Voltar(voltar)
     Titulo("Passaporte", "${carimbos.size} cidade(s) carimbada(s)")
     Text(
         "Cada cidade por onde uma viagem gravada passa vira um carimbo. Também dá para carimbar onde você está agora.",
@@ -153,7 +135,7 @@ fun TelaPassaporte(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
             carimbos = store.loadCarimbos()
             mudou()
         }
-    }, bg = Yellow, icon = ICON_PIN, enabled = !carimbando)
+    }, icon = IC_CARIMBO, enabled = !carimbando)
     status?.let { Text(it, style = body(14, DarkOrange)) }
 
     Text("Desafio Amapá: ${visitadosAp.size} de 16", style = pixel(20))

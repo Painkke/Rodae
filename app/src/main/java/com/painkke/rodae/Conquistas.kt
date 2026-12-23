@@ -148,7 +148,6 @@ private fun CelulaConquista(c: Conquista, dados: DadosConquista, feita: Boolean,
         feita -> CartaoFundo
         else -> Apagado
     }
-    val borda = if (feita && c.aviso) DarkOrange else Borda
     val estado = when {
         feita && c.aviso -> "aviso"
         feita -> "desbloqueada"
@@ -156,8 +155,7 @@ private fun CelulaConquista(c: Conquista, dados: DadosConquista, feita: Boolean,
     }
     Column(
         modifier
-            .background(fundo)
-            .border(3.dp, borda)
+            .background(fundo, FormaPixel)
             .padding(horizontal = 6.dp, vertical = 10.dp)
             .semantics(mergeDescendants = true) { contentDescription = "${c.nome}, $estado. ${c.descricao}" },
         horizontalAlignment = Alignment.CenterHorizontally,

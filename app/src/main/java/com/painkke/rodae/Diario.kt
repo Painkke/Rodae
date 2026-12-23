@@ -102,7 +102,7 @@ private val FORMATO_NOTA = SimpleDateFormat("dd/MM 'às' HH:mm", Locale("pt", "B
 @Composable
 fun BotaoAnotar(store: Store, texto: String = "Anotar no diário", aoSalvar: (Nota) -> Unit = {}) {
     var aberto by remember { mutableStateOf(false) }
-    PixelButton(texto, { aberto = true }, bg = Yellow, icon = ICON_PIN)
+    PixelButton(texto, { aberto = true }, bg = Areia, icon = IC_MAPA)
     if (aberto) JanelaNota(store, fechar = { aberto = false }, aoSalvar = aoSalvar)
 }
 
@@ -199,7 +199,7 @@ fun marcadoresDasNotas(notas: List<Nota>): List<Marcador> =
 fun TelaDiario(store: Store, voltar: () -> Unit) {
     var notas by remember { mutableStateOf(store.loadNotas()) }
     var confirmar by remember { mutableStateOf<Nota?>(null) }
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
+    Voltar(voltar)
     Titulo("Diário de viagem", "${notas.size} nota(s). Anote paradas, paisagens e perrengues: ficam presos no mapa.")
     BotaoAnotar(store, "Anotar aqui agora") { notas = store.loadNotas() }
     val marcadores = marcadoresDasNotas(notas)
