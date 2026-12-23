@@ -119,7 +119,7 @@ fun MapaInicio(
                 Modifier.fillMaxSize()
                     .semantics { contentDescription = "Mapa do Amapá. ${visitados.size} de 16 municípios visitados" }
                     .pointerInput(pronto, esc) {
-                        detectTapGestures { p -> escolhido = pronto?.desenho?.municipioEm((p.x / esc).toInt(), (p.y / esc).toInt())?.nome }
+                        detectTapGestures { p -> escolhido = pronto?.desenho?.municipioTocado((p.x / esc).toInt(), (p.y / esc).toInt())?.nome }
                     },
             ) { pronto?.let { imagemPixel(it.imagem, esc) } }
 

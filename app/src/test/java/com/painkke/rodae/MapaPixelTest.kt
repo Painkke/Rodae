@@ -17,9 +17,19 @@ class MapaPixelTest {
     }
 
     @Test fun cadaCidadeCaiNoProprioMunicipio() {
+        // De perto, cada sede está dentro do próprio município (longe, as da beira do rio caem na divisa)
+        dados.municipios.forEach {
+            val m = desenharMapa(dados, Vista.centrada(it.sede, 20, 20, 400.0, 40, 40))
+            assertEquals(it.nome, m.municipioEm(20, 20)?.nome)
+        }
+    }
+
+    @Test fun tocarNaCidadeEscolheEla() {
         val m = desenharMapa(dados, Vista.enquadrar(dados.cantos, 216, 250, 7, 16, 7, 16))
-        dados.municipios.forEach { assertEquals(it.nome, m.municipioEm(m.vista.x(it.sede), m.vista.y(it.sede))?.nome) }
-        assertEquals(null, m.municipioEm(2, 2))
+        dados.municipios.forEach { assertEquals(it.nome, m.municipioTocado(m.vista.x(it.sede), m.vista.y(it.sede))?.nome) }
+        val mata = Ponto(2.1, -53.6) // no meio do mato, longe de qualquer sede
+        assertEquals("Laranjal do Jari", m.municipioTocado(m.vista.x(mata), m.vista.y(mata))?.nome)
+        assertEquals(null, m.municipioTocado(2, 2))
         assertEquals(null, m.municipioEm(-1, 500))
     }
 

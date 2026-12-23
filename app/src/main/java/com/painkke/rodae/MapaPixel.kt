@@ -132,6 +132,11 @@ class DesenhoMapa(val vista: Vista, val px: IntArray, private val rotulo: ByteAr
     /** Município no pixel (x, y), ou nulo fora do estado. */
     fun municipioEm(x: Int, y: Int): MunicipioMapa? =
         if (x !in 0 until vista.w || y !in 0 until vista.h) null else dados.municipios.getOrNull(rotulo[y * vista.w + x] - 1)
+
+    /** Qual município a pessoa quis tocar: a cidade mais perto do dedo; longe de todas, o que está embaixo dele. */
+    fun municipioTocado(x: Int, y: Int, perto: Int = 5): MunicipioMapa? =
+        dados.municipios.map { it to hypot((vista.x(it.sede) - x).toDouble(), (vista.y(it.sede) - y).toDouble()) }
+            .filter { it.second <= perto }.minByOrNull { it.second }?.first ?: municipioEm(x, y)
 }
 
 // ---------- Cores ----------

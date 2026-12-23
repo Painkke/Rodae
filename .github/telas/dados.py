@@ -1,0 +1,113 @@
+"""Dados de mentira para as fotos das telas: uma moto, abastecimentos, carimbos e a viagem Macapá -> Oiapoque."""
+import json, math, time
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[2]
+MAPA = RAIZ / "app/src/main/res/raw/mapa_ap.txt"
+
+
+def ler_mapa():
+    vias, sedes = [], {}
+    for l in MAPA.read_text().splitlines():
+        c = l.split("|")
+        if c[0] == "V":
+            n = list(map(int, c[2].split())); x = y = 0; p = []
+            for i in range(0, len(n), 2):
+                x += n[i]; y += n[i + 1]; p.append((y / 1000, x / 1000))
+            vias.append(p)
+        elif c[0] == "M":
+            sedes[c[1]] = (float(c[3]), float(c[2]))
+    return vias, sedes
+
+
+def km(a, b):
+    r = 6371; la, lb = map(math.radians, (a[0], b[0])); dlo = math.radians(b[1] - a[1]); dla = lb - la
+    return 2 * r * math.asin(math.sqrt(math.sin(dla / 2) ** 2 + math.cos(la) * math.cos(lb) * math.sin(dlo / 2) ** 2))
+
+
+def rota_oiapoque():
+    vias, sedes = ler_mapa()
+    r = [sedes["Macapá"]]
+    for i in (6, 5, 4, 3, 1, 0):
+        s = vias[i]
+        r += s if km(r[-1], s[0]) < km(r[-1], s[-1]) else s[::-1]
+    r.append(sedes["Oiapoque"])
+    # Pontos a cada ~400 m, como a rota de verdade
+    fino = [r[0]]
+    for a, b in zip(r, r[1:]):
+        n = max(1, int(km(a, b) / 0.4))
+        fino += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
+    return fino, sedes
+
+
+def acumulado(r, total=590.0):
+    ac = [0.0]
+    for a, b in zip(r, r[1:]): ac.append(ac[-1] + km(a, b))
+    f = total / ac[-1]
+    return [x * f for x in ac]
+
+
+def no_km(r, ac, k):
+    i = next(i for i, x in enumerate(ac) if x >= k)
+    return r[i]
+
+
+def p(pt): return {"lat": pt[0], "lon": pt[1]}
+
+
+def plano(agora_ms):
+    r, sedes = rota_oiapoque(); ac = acumulado(r)
+    # Domingo que vem, 05:30
+    t = time.localtime(agora_ms / 1000); d = (6 - t.tm_wday) % 7 or 7
+    saida = int(time.mktime((t.tm_year, t.tm_mon, t.tm_mday + d, 5, 30, 0, 0, 0, -1)) * 1000)
+    lug = lambda k, nome, tipo="": {"km": k, "nome": nome, "tipo": tipo, "p": p(no_km(r, ac, k))}
+    postos = [lug(2, "Posto Zerão"), lug(62, "Posto da BR"), lug(103, "Porto Grande"), lug(137, "Ferreira Gomes"), lug(230, "Tartarugalzinho"), lug(300, "Amapá"), lug(372, "Calçoene"), lug(588, "Oiapoque")]
+    cidades = [lug(103, "Porto Grande", "town"), lug(137, "Ferreira Gomes", "town"), lug(230, "Tartarugalzinho", "town"), lug(300, "Amapá", "town"), lug(372, "Calçoene", "town"), lug(490, "Cassiporé", "village"), lug(589, "Oiapoque", "town")]
+    ap = []
+    for k, nome, cat in ((3, "Borracharia do Zé", "BORRACHARIA"), (104, "Borracharia Central", "BORRACHARIA"), (231, "Pneus Tartaruga", "BORRACHARIA"), (373, "Borracharia Calçoene", "BORRACHARIA"),
+                         (4, "Oficina 2 Rodas", "OFICINA"), (138, "Moto Peças Ferreira", "OFICINA"), (589, "Moto Center", "OFICINA"), (6, "Hospital de Emergência", "SAUDE"), (373, "Unidade Mista de Calçoene", "SAUDE"),
+                         (103, "Pousada Porto Grande", "POUSADA"), (371, "Hotel Calçoene", "POUSADA"), (588, "Pousada Oiapoque", "POUSADA"), (20, "PRF", "POLICIA")):
+        ap.append({"nome": nome, "cat": cat, "p": p(no_km(r, ac, k)), "dist": 0.4, "km": k})
+    for x in postos: ap.append({"nome": x["nome"], "cat": "POSTO", "p": x["p"], "dist": 0.1, "km": x["km"]})
+    return {
+        "id": "p1798000000001", "criado": agora_ms, "titulo": "Macapá → Oiapoque", "km": 590.0, "dias": 2,
+        "form": {"origem": "Macapá, AP", "destino": "Oiapoque, AP", "paradas": [], "ritmo": 70, "pausaCada": 90, "maxHoras": 8},
+        "origemNome": "Macapá", "destinoNome": "Oiapoque", "origem": p(r[0]), "destino": p(r[-1]), "meio": [],
+        "cfg": {"saida": saida, "velAsfalto": 70.0, "velTerra": 35.0, "pausaCadaMin": 90, "pausaMin": 15, "paradaPostoMin": 10, "maxHorasDia": 8.0,
+                "autonomiaKm": 168.0, "reserva": 0.2, "consumoKmL": 40.0, "precoLitro": 6.44},
+        "trajeto": {"kmTotal": 590.0, "pontos": [[round(a, 5), round(b, 5)] for a, b in r]},
+        "postos": postos, "cidades": cidades, "apoio": ap, "terra": [[380.0, 490.0]], "avisos": [],
+    }
+
+
+def prefs(agora_ms, tema="claro", grande=False, muitas=False):
+    dia = 86_400_000
+    d = {
+        "moto": json.dumps({"modelo": "Pop 110i", "tanque": 4.2, "consumoPadrao": 40.0, "kmAtual": 7302, "intervaloOleo": 1000, "kmUltimaTroca": 0}),
+        "abastecimentos": json.dumps([
+            {"data": agora_ms - 9 * dia, "km": 0.0, "litros": 3.1, "preco": 6.44, "odometro": 7180.0, "cheio": True, "valorPago": 19.96},
+            {"data": agora_ms - 2 * dia, "km": 0.0, "litros": 3.05, "preco": 6.44, "odometro": 7302.0, "cheio": True, "valorPago": 19.64}]),
+        "itens": json.dumps([
+            {"id": "oleo", "nome": "Óleo do motor", "intervalo": 1000, "ultima": 6902}, {"id": "corrente", "nome": "Lubrificar corrente", "intervalo": 500, "ultima": 6902},
+            {"id": "relacao", "nome": "Kit relação", "intervalo": 15000, "ultima": 6902}, {"id": "freio", "nome": "Freios (lona/pastilha)", "intervalo": 8000, "ultima": 6902},
+            {"id": "pneus", "nome": "Pneus", "intervalo": 12000, "ultima": 6902}, {"id": "vela", "nome": "Vela de ignição", "intervalo": 10000, "ultima": 6902},
+            {"id": "filtro", "nome": "Filtro de ar", "intervalo": 10000, "ultima": 6902}]),
+        "manutencoes": json.dumps([{"data": agora_ms - 20 * dia, "km": 6902, "itens": ["oleo", "corrente"], "valor": 45.0, "noPrazo": ["oleo"]}]),
+        "conquistas": json.dumps({"primeira_gota": agora_ms - 9 * dia, "fregues": agora_ms - 3 * dia}),
+        "carimbos": json.dumps({"Macapá/AP": agora_ms - 5 * dia}),
+        "corMoto": "azul", "tipoMoto": "street", "kmInicial": "7180", "tema": tema, "grande": "1" if grande else "0",
+    }
+    if muitas:
+        d["conquistas"] = json.dumps({k: agora_ms - 9 * dia for k in ("primeira_gota", "fregues", "medidor", "pe_leve", "mecanico", "oleo_em_dia", "primeira_viagem", "turista", "madrugador", "preparado")})
+        d["carimbos"] = json.dumps({f"{m}/AP": agora_ms - 5 * dia for m in ("Macapá", "Santana", "Mazagão", "Porto Grande", "Ferreira Gomes", "Tartarugalzinho", "Amapá", "Calçoene", "Oiapoque", "Itaubal")})
+        d["viagens"] = json.dumps([{"id": "1797000000000", "inicio": agora_ms - 5 * dia, "fim": agora_ms - 5 * dia + 7_200_000, "km": 96.4, "velMax": 82.0}])
+    return d
+
+
+def xml(d):
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    return "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".join(f'    <string name="{k}">{esc(v)}</string>\n' for k, v in d.items()) + "</map>\n"
+
+
+if __name__ == "__main__":
+    pl = plano(int(time.time() * 1000)); print(len(json.dumps(pl)), "bytes,", len(pl["trajeto"]["pontos"]), "pontos, saída", time.ctime(pl["cfg"]["saida"] / 1000))
