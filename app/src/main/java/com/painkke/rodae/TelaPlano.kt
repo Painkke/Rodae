@@ -204,8 +204,13 @@ private fun QuadroDoPlano(p: PlanoCompleto, voltar: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(end = 16.dp, top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             BotaoVoltar(voltar, Cream)
             Column(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Mudar o dia e a hora") { escolherSaida(context, saida) { Planejador.mudarSaida(context, it) } }) {
-                TextoRota(p.origemNome, p.destinoNome, pixel(23, Cream), linhas = 1)
-                Text("${fmtDia(saida).lowercase()}, saída às ${fmtHora(saida)}", style = body(13, Color(0xFFE3EAF2)), maxLines = 1)
+                // Nomes compridos: o destino em cima, inteiro, e a origem na linha de baixo
+                val comprido = p.origemNome != AQUI && p.origemNome.length + p.destinoNome.length > 19 / (Tema.escala * dens.fontScale).coerceAtLeast(1f)
+                TextoRota(if (comprido) AQUI else p.origemNome, p.destinoNome, pixel(23, Cream), linhas = 1)
+                Text(
+                    if (comprido) "de ${p.origemNome}, ${fmtDia(saida).lowercase()} às ${fmtHora(saida)}" else "${fmtDia(saida).lowercase()}, saída às ${fmtHora(saida)}",
+                    style = body(13, Color(0xFFE3EAF2)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
             BotaoCurto("Editar", { Planejador.editando = true }, Modifier.padding(start = 8.dp), fundo = Color(0xFF0F1826), tinta = Cream)
         }

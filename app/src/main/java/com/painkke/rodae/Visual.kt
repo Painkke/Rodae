@@ -149,14 +149,17 @@ val SETA_ABRIR = listOf("..........", "kk......kk", "kkk....kkk", ".kkk..kkk.", 
 val SETA_FECHAR = SETA_ABRIR.reversed()
 val FECHAR = listOf("kk......kk", "kkk....kkk", ".kkk..kkk.", "..kkkkkk..", "...kkkk...", "...kkkk...", "..kkkkkk..", ".kkk..kkk.", "kkk....kkk", "kk......kk")
 
-/** "Macapá → Oiapoque", com a seta em pixel. Quebra de linha sozinho se os nomes forem compridos. */
+/** "Macapá → Oiapoque", com a seta em pixel. Quebra de linha sozinho se os nomes forem compridos. Sem nome de origem, só o destino. */
 @Composable
 fun TextoRota(origem: String, destino: String, estilo: TextStyle, corSeta: Color = Orange, modifier: Modifier = Modifier, linhas: Int = 2) {
     val texto = remember(origem, destino) {
         buildAnnotatedString {
-            append("$origem ")
-            appendInlineContent("seta", "→")
-            append(" $destino")
+            if (origem != AQUI) {
+                append("$origem ")
+                appendInlineContent("seta", "→")
+                append(" ")
+            }
+            append(destino)
         }
     }
     val seta = InlineTextContent(Placeholder(0.95.em, 0.8.em, PlaceholderVerticalAlign.TextCenter)) {

@@ -132,6 +132,9 @@ private val PT = Locale("pt", "BR")
 fun fmtHora(ms: Long): String = SimpleDateFormat("HH:mm", PT).format(Date(ms))
 fun fmtDia(ms: Long): String = SimpleDateFormat("EEE dd/MM", PT).format(Date(ms)).replace(".", "").replaceFirstChar { it.uppercase() }
 
+/** Origem de um plano feito sem escrever de onde sai e sem achar o nome da cidade. */
+const val AQUI = "Onde você está"
+
 private fun curto(nome: String) = nome.split(",").first().trim()
 
 /**
@@ -147,7 +150,9 @@ fun calcularPlanoCompleto(
     id: String,
 ): PlanoCompleto {
     val (origem, origemNome) = if (origemTexto.isBlank()) {
-        (minhaPosicao ?: throw IllegalStateException("ative a localização ou escreva de onde sai")) to "Onde você está"
+        val aqui = minhaPosicao ?: throw IllegalStateException("ative a localização ou escreva de onde sai")
+        // O nome da cidade deixa o plano (e a mensagem para a família) mais claro do que "onde você está"
+        aqui to (try { Rede.nomeDaCidade(aqui)?.substringBefore("/") } catch (e: Exception) { null } ?: AQUI)
     } else {
         Rede.buscarLugar(origemTexto)?.let { it.first to curto(it.second) }
             ?: throw IllegalStateException("não encontrei \"$origemTexto\"")
