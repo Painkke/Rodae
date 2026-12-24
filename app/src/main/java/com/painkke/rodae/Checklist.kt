@@ -40,6 +40,13 @@ val CHECKLIST = listOf(
     "Celular carregado e carregador",
 )
 
+/** O item [i] do checklist, com as palavras certas para a moto: nem toda moto tem corrente. */
+fun itemDoChecklist(i: Int, perfil: PerfilMoto): String = if (i != 2) CHECKLIST[i] else when (perfil.transmissao) {
+    Transmissao.CORRENTE -> CHECKLIST[i]
+    Transmissao.CORREIA -> "Transmissão sem tranco"
+    Transmissao.CARDA -> "Cardã sem vazamento"
+}
+
 private val FORMATO_DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 fun dataBr(dia: Long): String = LocalDate.ofEpochDay(dia).format(FORMATO_DIA)
 
@@ -62,6 +69,7 @@ fun TelaChecklist(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
     val context = LocalContext.current
     var marcados by remember { mutableStateOf(store.loadChecklist()) }
     var docs by remember { mutableStateOf(store.loadDocumentos()) }
+    val perfil = remember { store.perfilAtual() }
 
     fun alternar(i: Int) {
         marcados = if (i in marcados) marcados - i else marcados + i
@@ -87,13 +95,13 @@ fun TelaChecklist(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
     PixelBar(marcados.size.toFloat() / CHECKLIST.size, Green)
 
     PixelCard {
-        CHECKLIST.forEachIndexed { i, item ->
+        CHECKLIST.indices.forEach { i ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Checkbox) { alternar(i) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(checked = i in marcados, onCheckedChange = { alternar(i) }, colors = CheckboxDefaults.colors(checkedColor = Orange))
-                Text(item, style = body(15))
+                Text(itemDoChecklist(i, perfil), style = body(15))
             }
         }
         TextButton(onClick = { marcados = emptySet(); store.saveChecklist(marcados) }) {

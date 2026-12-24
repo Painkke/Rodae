@@ -56,14 +56,14 @@ fun TelaSuaMoto(d: DadosDaRevisao) {
         alto = {
             CenaPixel(Cena.OFICINA_ALT, "Sua moto na oficina", listOf(tipo, d.cor.id), corte = 118, pintar = { c ->
                 cenaComMoto(c, R.drawable.oficina_dia, tipo, d.cor) { f, m, w, h -> montarRetrato(f, m, w, h) }
-            }) { _, _ -> TituloEscuro("Sua moto", Oficina::voltar) }
+            }) { _, _, _ -> TituloEscuro("Sua moto", Oficina::voltar) }
         },
         rodape = {
             PixelButton(if (Oficina.montando) "Continuar" else "Pronto", {
                 d.store.savePerfil(p)
                 d.salvarItens(d.store.loadItens(d.moto))
                 d.mudou()
-                if (Oficina.montando) Oficina.trocar(TelaRev.QUEM) else Oficina.voltar()
+                if (Oficina.montando) Oficina.ir(TelaRev.QUEM) else Oficina.voltar()
             })
         },
     ) {
@@ -111,6 +111,7 @@ fun TelaPrazos(d: DadosDaRevisao) {
         alto = { AltoEscuro("Prazos da sua moto", "Abra o manual na tabela de manutenção e copie o que tiver. O que ficar sem anotar usa a sugestão do app.") },
         rodape = {
             PixelButton("Escolher outras peças", { escolhendo = true }, bg = Areia)
+            PixelButton("Pronto", Oficina::voltar)
         },
     ) {
         Column {
@@ -126,7 +127,7 @@ fun TelaPrazos(d: DadosDaRevisao) {
                 arteDeQuem(d.cuidador.quem), "Revisão geral", "a cada ${fmtInt(d.geral.cada)} km. A próxima é a dos ${fmtInt(d.geral.proxima)}", tocar = { geral = true }, acao = "Mudar a revisão geral",
             ) { Icone(SETA_IR, DarkOrange, 20.dp) }
             LinhaDePeca(
-                "farol", "Quanto você roda", if (d.agenda.ritmo > 0) "uns ${fmtInt(d.agenda.ritmo.roundToInt())} km por dia" else "conte para o app dizer as datas", tocar = { ritmo = true }, acao = "Mudar quantos km por dia",
+                "pneu", "Quanto você roda", if (d.agenda.ritmo > 0) "uns ${fmtInt(d.agenda.ritmo.roundToInt())} km por dia" else "conte para o app dizer as datas", tocar = { ritmo = true }, acao = "Mudar quantos km por dia",
             ) { Icone(SETA_IR, DarkOrange, 20.dp) }
         }
     }
@@ -287,7 +288,7 @@ private fun JanelaRevisaoCada(d: DadosDaRevisao, fechar: () -> Unit) {
                 Campo("A última foi a dos", ultima, { ultima = it; erro = null }, KeyboardType.Number, "km")
                 val c = parseInt(cada) ?: 0
                 val u = parseInt(ultima)
-                if (c > 0 && u != null) Text("A próxima é a dos ${fmtInt(u + c)}.", style = body(15, Tinta, FontWeight.SemiBold))
+                if (c > 0 && u != null) Text("A próxima é a dos ${fmtInt(proximaRevisao(u, c))}.", style = body(15, Tinta, FontWeight.SemiBold))
                 erro?.let { Text(it, style = body(14, DarkOrange)) }
             }
         },
@@ -346,7 +347,7 @@ fun TelaQuemCuida(d: DadosDaRevisao) {
             PixelButton(if (Oficina.montando) "Continuar" else "Pronto", {
                 d.store.saveCuidador(c.copy(nome = c.nome.trim(), fone = c.fone.trim(), lugar = c.lugar.trim()))
                 d.mudou()
-                if (Oficina.montando) Oficina.trocar(TelaRev.ACERTAR) else Oficina.voltar()
+                if (Oficina.montando) Oficina.ir(TelaRev.ACERTAR) else Oficina.voltar()
             })
         },
     ) {
@@ -416,7 +417,7 @@ fun TelaAcertar(d: DadosDaRevisao) {
             val alvo = id ?: "pneus"
             CenaPixel(CenaPerto.ALT, "Sua moto na oficina, de perto", listOf(alvo, tipo, d.cor.id), pintar = { c ->
                 cenaComMoto(c, R.drawable.oficina_dia, tipo, d.cor) { f, m, w, h -> montarPerto(f, m, w, h, pontosDaMoto(tipo.id)[alvo] ?: (64 to 60)) }
-            }) { _, _ ->
+            }) { _, _, _ ->
                 Column {
                     TituloEscuro("Acertar a revisão", Oficina::voltar) { if (total > 0) Text("${n + 1} de $total", style = pixel(20, Cream)) }
                     if (total > 0) BarraDePassos(n + 1, total, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))

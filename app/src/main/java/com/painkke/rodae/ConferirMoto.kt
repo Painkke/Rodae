@@ -69,7 +69,7 @@ private fun PassoDaConferencia(d: DadosDaRevisao, passos: List<Passo>, n: Int, v
         alto = {
             CenaPixel(Cena.OFICINA_ALT, "Sua moto na oficina, com a luz no que é para conferir agora", listOf(p.id, tipo, d.cor.id), pintar = { c ->
                 cenaComMoto(c, R.drawable.oficina_dia, tipo, d.cor) { f, m, w, h -> montarConferencia(f, m, w, h, focosDoPasso(p, tipo.id)) }
-            }) { _, _ ->
+            }) { _, _, _ ->
                 Column {
                     TituloEscuro(if (d.agenda.viagem != null) "Antes da viagem" else "Antes de sair", voltar) { Text("${n + 1} de ${passos.size}", style = pixel(20, Cream)) }
                     BarraDePassos(n + 1, passos.size, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -126,11 +126,11 @@ private fun FimDaConferencia(d: DadosDaRevisao, passos: List<Passo>, falta: List
             if (pronta) {
                 CenaPixel(CenaNascer.ALT, "Sua moto na estrada, com o sol nascendo", listOf("pronta", tipo, d.cor.id), pintar = { c ->
                     cenaComMoto(c, R.drawable.nascer_do_sol, tipo, d.cor) { f, m, w, h -> montarPronta(f, m, w, h) }
-                }) { _, _ -> TituloEscuro("", Oficina::inicio) }
+                }) { _, _, _ -> TituloEscuro("", Oficina::inicio) }
             } else {
                 CenaPixel(Cena.OFICINA_ALT, "Sua moto na oficina, com a luz no que falta cuidar", listOf(falta, tipo, d.cor.id), pintar = { c ->
                     cenaComMoto(c, R.drawable.oficina_dia, tipo, d.cor) { f, m, w, h -> montarConferencia(f, m, w, h, faltas.flatMap { focosDoPasso(it, tipo.id) }) }
-                }) { _, _ -> TituloEscuro("", Oficina::inicio) }
+                }) { _, _, _ -> TituloEscuro("", Oficina::inicio) }
             }
         },
         rodape = {

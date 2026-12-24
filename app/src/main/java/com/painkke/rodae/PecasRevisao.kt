@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -74,8 +73,10 @@ object Oficina {
     var montando by mutableStateOf(false)
 
     fun ir(t: TelaRev, assunto: String = "") { caminho.add(t to assunto) }
-    fun voltar() { if (caminho.isNotEmpty()) caminho.removeAt(caminho.size - 1) else montando = false }
-    fun trocar(t: TelaRev, assunto: String = "") { if (caminho.isNotEmpty()) caminho.removeAt(caminho.size - 1); ir(t, assunto) }
+    fun voltar() {
+        if (caminho.isNotEmpty()) caminho.removeAt(caminho.size - 1)
+        if (caminho.isEmpty()) montando = false
+    }
     fun inicio() { caminho.clear(); montando = false }
     fun registrar(ids: Set<String>, assunto: String = "") { marcados = ids; ir(TelaRev.REGISTRAR, assunto) }
     fun mandar(texto: String) { mensagem = texto; ir(TelaRev.LISTA) }
@@ -171,10 +172,11 @@ fun cenaComMoto(context: Context, fundo: Int, tipo: TipoMoto, cor: CorMoto, mont
 
 /**
  * Uma cena em pixel na largura da tela, com [alt] pontos de altura (aparecem os primeiros [corte]) e o que vier
- * por cima. [pintar] roda fora da tela, e só de novo quando a [chave] muda.
+ * por cima. [pintar] roda fora da tela, e só de novo quando a [chave] muda. Com [topoLivre], a cena desce o que
+ * for preciso para o título caber nesses pontos vazios do alto (em tela pequena ele cobriria o desenho).
  */
 @Composable
-fun CenaPixel(alt: Int, descricao: String, chave: Any?, pintar: (Context) -> IntArray, corte: Int = alt, porCima: @Composable BoxWithConstraintsScope.(esc: Int, dx: Int) -> Unit) {
+fun CenaPixel(alt: Int, descricao: String, chave: Any?, pintar: (Context) -> IntArray, corte: Int = alt, topoLivre: Int? = null, porCima: @Composable BoxWithConstraintsScope.(esc: Int, dx: Int, dy: Int) -> Unit) {
     val context = LocalContext.current
     val imagem by produceState<ImageBitmap?>(null, chave) {
         value = withContext(Dispatchers.Default) { imagemDePixels(pintar(context), Cena.LARG, alt) }
@@ -182,9 +184,11 @@ fun CenaPixel(alt: Int, descricao: String, chave: Any?, pintar: (Context) -> Int
     BoxWithConstraints(Modifier.fillMaxWidth().background(Topo)) {
         val esc = escalaDaCena(constraints.maxWidth)
         val dx = (constraints.maxWidth - Cena.LARG * esc) / 2
-        val altura = with(LocalDensity.current) { (corte * esc).toDp() }
-        Canvas(Modifier.fillMaxWidth().height(altura).clipToBounds().semantics { contentDescription = descricao }) { imagem?.let { imagemPixel(it, esc, dx) } }
-        porCima(esc, dx)
+        val dens = LocalDensity.current
+        val dy = if (topoLivre == null) 0 else with(dens) { (56.dp.roundToPx() - topoLivre * esc).coerceAtLeast(0) }
+        val altura = with(dens) { (corte * esc + dy).toDp() }
+        Canvas(Modifier.fillMaxWidth().height(altura).clipToBounds().semantics { contentDescription = descricao }) { imagem?.let { imagemPixel(it, esc, dx, dy) } }
+        porCima(esc, dx, dy)
     }
 }
 
@@ -215,7 +219,7 @@ fun TituloEscuro(titulo: String, voltar: (() -> Unit)?, direita: (@Composable ()
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (voltar != null) BotaoVoltar(voltar, Cream)
-        Text(titulo, style = pixel(28, Cream), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Box(Modifier.weight(1f).padding(end = 8.dp)) { TextoJusto(titulo, pixel(28, Cream)) }
         direita?.invoke()
     }
 }

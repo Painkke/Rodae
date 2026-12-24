@@ -16,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +39,12 @@ import java.time.LocalDate
 
 @Composable
 fun FichaDaPeca(d: DadosDaRevisao, id: String) {
-    val i = d.itens.firstOrNull { it.id == id } ?: return
+    val i = d.itens.firstOrNull { it.id == id }
+    if (i == null) {
+        // A peça saiu da lista (a moto mudou): volta para o começo
+        LaunchedEffect(id) { Oficina.inicio() }
+        return
+    }
     val p = peca(id)
     val e = d.estado(i)
     val passos = passosDaPeca(id, d.perfil)
@@ -94,7 +100,7 @@ private fun CenaDaPeca(d: DadosDaRevisao, id: String, nome: String) {
             if (corrente) pixelsDoRecurso(c, R.drawable.corrente_perto).first
             else cenaComMoto(c, R.drawable.oficina_dia, tipo, d.cor) { f, m, w, h -> montarPerto(f, m, w, h, pontosDaMoto(tipo.id)[id] ?: (64 to 60)) }
         },
-    ) { esc, dx ->
+    ) { esc, dx, _ ->
         TituloEscuro(nome, Oficina::voltar, historico)
         if (corrente) {
             Etiqueta("folga", Navy, Yellow, Modifier.offset { IntOffset((Cena.X0 + 36) * esc + dx, 108 * esc) })

@@ -677,11 +677,10 @@ fun registrarServico(
         itens.map { if (it.id in pecas) it.copy(ultima = km, ultimaData = data, saber = Saber.CERTO) else it }
 }
 
-/** Quantos dos últimos serviços foram com o mesmo mecânico: "fez as 3 últimas". */
+/** Quantos serviços já foram com quem cuida da moto: "já fez 3 serviços nela". */
 fun historicoCom(c: Cuidador, manutencoes: List<Manutencao>): String {
-    val seguidas = manutencoes.filter { it.quem.isNotEmpty() }.sortedBy { it.data }.reversed()
-        .takeWhile { it.quem == c.quem.id && (c.quem != QuemCuida.MECANICO || it.nome.equals(c.chamado, true)) }.size
-    return when (seguidas) { 0 -> "nenhum serviço registrado ainda"; 1 -> "fez o último serviço"; else -> "fez os $seguidas últimos serviços" }
+    val n = manutencoes.count { it.quem == c.quem.id && (c.quem != QuemCuida.MECANICO || it.nome.equals(c.chamado, true)) }
+    return if (n == 0) "nenhum serviço registrado ainda" else "já fez ${plural(n.toLong(), "serviço", "serviços")} nela"
 }
 
 /** O serviço que ainda está na garantia para esta peça, se houver. */
@@ -800,9 +799,14 @@ fun recadoDaViagem(itens: List<ItemRevisao>, ag: Agenda): Pair<String, Boolean> 
 // ---------- A revisão geral ----------
 
 const val REVISAO_CADA = 6000
+/** A primeira revisão de uma moto nova vem cedo, em quase todas as marcas. */
+const val PRIMEIRA_REVISAO = 1000
 
 /** A revisão geral que já passou, quando a pessoa começa a usar: a dos 6.000, para quem está com 7.302 km. */
-fun revisaoPassada(km: Int, cada: Int): Int = if (cada > 0) km / cada * cada else 0
+fun revisaoPassada(km: Int, cada: Int): Int = if (km < PRIMEIRA_REVISAO) 0 else maxOf(PRIMEIRA_REVISAO, km / cada.coerceAtLeast(1) * cada)
+
+/** A que vem depois da [feita]: a dos 1.000 na moto nova, e daí em diante de [cada] em [cada] km. */
+fun proximaRevisao(feita: Int, cada: Int): Int = if (feita < minOf(PRIMEIRA_REVISAO, cada)) minOf(PRIMEIRA_REVISAO, cada) else (feita / cada + 1) * cada
 
 /** Fez a revisão [alvo] com [km]: qual fica sendo a última. Quem deixou passar mais de uma não fica devendo todas. */
 fun revisaoFeita(alvo: Int, km: Int, cada: Int): Int = maxOf(alvo, revisaoPassada(km, cada))

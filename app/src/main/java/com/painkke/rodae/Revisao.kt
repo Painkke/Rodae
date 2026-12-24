@@ -138,7 +138,13 @@ private fun AbaPecas(d: DadosDaRevisao) {
             Modifier.fillMaxWidth().subir(8.dp).background(Fundo, FormaFolha).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val semContar = d.itens.count { it.saber == Saber.FALTA }
             if (!d.respondeu) CartaoMontar()
+            else if (semContar > 0) {
+                FaixaIr(
+                    if (semContar == 1) "Falta contar 1 peça" else "Falta contar $semContar peças", "Quando foi a última vez de cada uma", { Oficina.ir(TelaRev.ACERTAR) }, fundo = CartaoEscuro,
+                ) { Icone(IC_LISTA, Yellow) }
+            }
             PainelDaPeca(d, item, fazer = { fazendo = item }, contar = { contando = item })
             pioraNoConsumo(d.abastecimentos)?.let { q ->
                 Recado("Consumo piorou ${fmt(q * 100, 0)}% no último tanque. Vale olhar calibragem dos pneus, freios presos e filtro de ar.")
@@ -180,13 +186,13 @@ private fun CenaDasPecas(d: DadosDaRevisao, escolhida: String) {
     val lugar = if (escolhida in esq) 0 to esq.indexOf(escolhida) else 1 to dir.indexOf(escolhida)
     val chave = listOf(tipo, d.cor.id, escolhida, d.itens.map { vaga(it.id).let { v -> Triple(v.arte, v.gomos, v.estado) } })
     CenaPixel(
-        CenaPecas.alt(linhas), "Sua moto na oficina, com as peças dela em volta", chave,
+        CenaPecas.alt(linhas), "Sua moto na oficina, com as peças dela em volta", chave, topoLivre = CenaPecas.TOPO - 1,
         pintar = { context ->
             montarPecas(
                 fundoDasPecas(context, tipo, d.cor, linhas), linhas, esq.map(::vaga), dir.map(::vaga), lugar, pontosDaMoto(tipo.id)[escolhida],
             ) { ArtesDasPecas.pixels(context, it) }
         },
-    ) { esc, dx ->
+    ) { esc, dx, dy ->
         val dens = LocalDensity.current
         fun lado(n: Int): Dp = with(dens) { (n * esc).toDp() }
         // A letra acompanha o tamanho do desenho, para o nome sempre caber embaixo da vaga
@@ -198,7 +204,7 @@ private fun CenaDasPecas(d: DadosDaRevisao, escolhida: String) {
                 val on = id == escolhida
                 val tinta = when (e) { Estado.AGORA -> Color(0xFFFFB48A); Estado.PERTO, Estado.FALTA_CONTAR -> Yellow; Estado.OK -> if (on) Cream else Color(0xFFE3EAF2) }
                 Box(
-                    Modifier.offset { IntOffset((x - 3) * esc + dx, (CenaPecas.TOPO - 1 + i * CenaPecas.PASSO) * esc) }.size(lado(36), lado(CenaPecas.PASSO))
+                    Modifier.offset { IntOffset((x - 3) * esc + dx, (CenaPecas.TOPO - 1 + i * CenaPecas.PASSO) * esc + dy) }.size(lado(36), lado(CenaPecas.PASSO))
                         .clickable(role = Role.Button, onClickLabel = "Ver esta peça") { Oficina.escolhida = id }
                         .semantics { contentDescription = "${peca(id).nome}, ${estadoEmPalavras(e)}"; selected = on },
                     contentAlignment = Alignment.BottomCenter,
@@ -225,7 +231,7 @@ private fun PainelDaPeca(d: DadosDaRevisao, i: ItemRevisao, fazer: () -> Unit, c
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (e == Estado.FALTA_CONTAR) PixelButton("Contar", contar, Modifier.weight(1f)) else PixelButton(i.servico.botao, fazer, Modifier.weight(1f))
-            PixelButton("Ver a ficha", { Oficina.ir(TelaRev.FICHA, i.id) }, Modifier.weight(1f), bg = Areia)
+            PixelButton("Como fazer", { Oficina.ir(TelaRev.FICHA, i.id) }, Modifier.weight(1f), bg = Areia)
         }
     }
 }
@@ -263,10 +269,12 @@ private fun CartaoMontar() {
 @Composable
 private fun FaixaConferir(d: DadosDaRevisao) {
     val v = d.agenda.viagem
-    val feita = d.store.loadConferencia()?.takeIf { it.dia == d.hoje || v != null && it.plano == v.id }
+    // A conferência vale por dois dias: depois disso a moto já rodou, e é para olhar de novo
+    val feita = remember(d.hoje, v) { d.store.loadConferencia()?.takeIf { d.hoje - it.dia in 0..2 } }
+    val quando = when (feita?.dia) { null -> ""; d.hoje -> " hoje"; d.hoje - 1 -> " ontem"; else -> " anteontem" }
     val titulo = when {
-        feita != null && feita.falta.isEmpty() -> "Moto conferida"
-        feita != null -> "Conferida, e falta cuidar de ${feita.falta.size}"
+        feita != null && feita.falta.isEmpty() -> "Moto conferida$quando"
+        feita != null -> "Conferida$quando: falta ${plural(feita.falta.size.toLong(), "cuidado", "cuidados")}"
         v != null -> "Conferir a moto antes da viagem"
         else -> "Conferir a moto antes de sair"
     }

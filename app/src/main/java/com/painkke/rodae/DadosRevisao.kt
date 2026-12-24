@@ -76,7 +76,7 @@ fun Store.anotarKm(km: Int, dia: Long = LocalDate.now().toEpochDay()) {
 
 /** A revisão geral: de quantos em quantos km, e qual foi a última. */
 data class PlanoDeRevisao(val cada: Int, val feita: Int) {
-    val proxima: Int get() = feita + cada
+    val proxima: Int get() = proximaRevisao(feita, cada)
 }
 
 /** Na primeira vez guarda de onde a conta começa, para a próxima revisão não andar junto com o hodômetro. */

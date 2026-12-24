@@ -134,7 +134,14 @@ class RevisaoTest {
             assertEquals("$p", ids.size, a.size + b.size)
             assertTrue("$p $a $b", kotlin.math.abs(a.size - b.size) <= 1 && a.size <= 5 && b.size <= 5)
         }
-        ladosDasPecas(PECAS.map { it.id }.take(1)).let { (a, b) -> assertEquals(1, a.size + b.size) }
+        // A pessoa pode escolher outras peças: qualquer escolha até o limite continua equilibrada
+        val todas = pecasPossiveis(PerfilMoto(radiador = true))
+        for (n in 1 until (1 shl todas.size)) {
+            val ids = todas.filterIndexed { i, _ -> n shr i and 1 == 1 }
+            if (ids.size > MAX_PECAS) continue
+            val (a, b) = ladosDasPecas(ids)
+            assertTrue("$ids", (a + b).toSet() == ids.toSet() && a.size + b.size == ids.size && kotlin.math.abs(a.size - b.size) <= 1)
+        }
     }
 
     @Test fun freioFalaDiscoOuTambor() {
@@ -302,6 +309,11 @@ class RevisaoTest {
 
     @Test fun revisaoGeral() {
         assertEquals(6000, revisaoPassada(7302, 6000))
+        assertEquals(12000, proximaRevisao(6000, 6000))
+        // Moto nova: a primeira é a dos 1.000, e quem já passou dela vai para a dos 6.000
+        assertEquals(1000, proximaRevisao(revisaoPassada(300, 6000), 6000))
+        assertEquals(6000, proximaRevisao(revisaoPassada(1500, 6000), 6000))
+        assertEquals(6000, proximaRevisao(revisaoFeita(1000, 1010, 6000), 6000))
         assertEquals(12000, revisaoFeita(12000, 11900, 6000))
         assertEquals(24000, revisaoFeita(12000, 25300, 6000)) // ficou sem ir: não deve as antigas
         val ag = Agenda(11620, 30.0, hoje)
@@ -346,7 +358,8 @@ class RevisaoTest {
         fun m(d: Long, quem: String, nome: String = "", garantia: Long = 0, vararg i: String) = Manutencao(msDoDia(hoje - d), 7000, i.toList(), quem = quem, nome = nome, garantia = garantia)
         assertEquals("nenhum serviço registrado ainda", historicoCom(ze, listOf(m(9, "", i = arrayOf("oleo")))))
         val l = listOf(m(90, "concessionaria", i = arrayOf("oleo")), m(60, "mecanico", "Zé", i = arrayOf("oleo")), m(30, "mecanico", "Zé", hoje + 60, "vela"), m(5, "mecanico", "Zé", hoje + 85, "freio_ok"))
-        assertEquals("fez os 3 últimos serviços", historicoCom(ze, l))
+        assertEquals("já fez 3 serviços nela", historicoCom(ze, l))
+        assertEquals("já fez 1 serviço nela", historicoCom(Cuidador(QuemCuida.CONCESSIONARIA), l))
         assertEquals("Zé", naGarantia("vela", l, hoje)?.porQuem)
         assertNull(naGarantia("freio", l, hoje)) // só olhar não dá garantia
         assertNull(naGarantia("vela", l, hoje + 61))
