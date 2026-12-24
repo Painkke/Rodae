@@ -22,6 +22,9 @@ data class TrechoKm(val de: Double, val ate: Double) {
     val km: Double get() = ate - de
 }
 
+/** Trecho de terra (km) que merece parada na lista e aviso. Menos que isso costuma ser desvio de obra ou acerto do mapa. */
+const val TERRA_QUE_CONTA = 3.0
+
 data class ConfigViagem(
     /** Hora da saída (epoch ms). Nos outros dias, sai no mesmo horário. */
     val saida: Long,
@@ -194,7 +197,7 @@ fun montarRoteiro(
     data class Ev(val km: Double, val ordem: Int, val tipo: TipoParada, val posto: NaRota? = null, val cidade: NaRota? = null, val terra: TrechoKm? = null)
     val eventos = mutableListOf<Ev>()
     tanque.paradas.forEach { eventos += Ev(it.km, 0, TipoParada.ABASTECER, posto = it) }
-    terra.forEach { eventos += Ev(it.de, 1, TipoParada.TERRA, terra = it) }
+    terra.filter { it.km >= TERRA_QUE_CONTA }.forEach { eventos += Ev(it.de, 1, TipoParada.TERRA, terra = it) }
     fins.forEach { (k, c) -> eventos += Ev(k, 2, TipoParada.FIM_DIA, cidade = c) }
     // No trecho em que precisa de galão: completar quando o tanque chega na reserva.
     tanque.galao.forEach { g ->
@@ -332,7 +335,7 @@ fun montarRoteiro(
             false,
         )
     }
-    if (terra.isNotEmpty()) {
+    if (terra.sumOf { it.km } >= TERRA_QUE_CONTA) {
         val maior = terra.maxBy { it.km }
         alertas += Alerta(
             "${terra.sumOf { it.km }.toInt()} km de estrada de terra",

@@ -2,6 +2,8 @@ package com.painkke.rodae
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 
 /*
@@ -159,12 +161,24 @@ fun piorChuvaDia1(r: Roteiro, clima: List<SerieClima?>, deltaMin: Int): Int? {
 }
 
 /**
- * Sugere outro horário de saída (de 2h30 antes a 1h30 depois) se ele diminuir bem a chuva no caminho.
- * Devolve os minutos de diferença e a nova pior chance de chuva.
+ * Não vale fugir da chuva para pegar estrada no escuro: a mudança não pode adiantar a saída para antes das
+ * 5h nem empurrar o fim do primeiro dia para depois das 18h30.
  */
-fun sugerirSaida(r: Roteiro, clima: List<SerieClima?>): Pair<Int, Int>? {
+fun mudancaDeDia(r: Roteiro, deltaMin: Int, zona: ZoneId = ZoneId.systemDefault()): Boolean {
+    fun minuto(ms: Long) = Instant.ofEpochMilli(ms).atZone(zona).let { it.hour * 60 + it.minute }
+    val saida = r.paradas.first().hora
+    val fimDoDia1 = r.paradas.last { it.dia == 1 }.hora
+    return if (deltaMin < 0) minuto(saida + deltaMin * 60_000L) in 5 * 60..minuto(saida)
+    else minuto(fimDoDia1 + deltaMin * 60_000L) in minuto(saida)..18 * 60 + 30
+}
+
+/**
+ * Sugere outro horário de saída (de 2h30 antes a 1h30 depois) se ele diminuir bem a chuva no caminho, sempre
+ * de dia. Devolve os minutos de diferença e a nova pior chance de chuva.
+ */
+fun sugerirSaida(r: Roteiro, clima: List<SerieClima?>, zona: ZoneId = ZoneId.systemDefault()): Pair<Int, Int>? {
     val atual = piorChuvaDia1(r, clima, 0) ?: return null
-    val melhor = (-150..90 step 30).filter { it != 0 }
+    val melhor = (-150..90 step 30).filter { it != 0 && mudancaDeDia(r, it, zona) }
         .mapNotNull { d -> piorChuvaDia1(r, clima, d)?.let { d to it } }
         .minWithOrNull(compareBy({ it.second }, { kotlin.math.abs(it.first) })) ?: return null
     return if (atual - melhor.second >= 20) melhor else null

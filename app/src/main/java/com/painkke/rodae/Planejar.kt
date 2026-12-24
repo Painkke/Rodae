@@ -598,7 +598,7 @@ fun tiposDeBagagem(p: PlanoCompleto): List<String> {
     return buildList {
         add(if (r.dias.size > 1) "Vários dias" else "Bate-volta")
         if (chove) add("Com chuva")
-        if (r.kmTerra > 0) add("Estrada de terra")
+        if (r.kmTerra >= TERRA_QUE_CONTA) add("Estrada de terra")
     }
 }
 
