@@ -35,6 +35,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import kotlin.math.abs
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 
 enum class Alvo { BOMBA, PAINEL }
@@ -173,13 +174,12 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     val l = parseNum(litros) ?: if (t != null && p != null) t / p else null
     val batem = valoresBatem(t, parseNum(litros), p)
 
-    // Conta do trecho: do último tanque cheio até agora (parciais no meio entram nos litros)
-    val base = ultimoCheio(lista)
-    val rodados = if (o != null && o > ultimoOdo) o - ultimoOdo else null
-    val consumo = if (cheio && base != null && o != null && l != null && o > base.odometro) {
-        val litrosTrecho = lista.filter { it.odometro > base.odometro }.sumOf { it.litros } + l
-        (o - base.odometro) / litrosTrecho
-    } else null
+    // Com algum campo preenchido, o quadro mostra a conta deste abastecimento. Vazio, mostra o que já foi salvo.
+    val hoje = LocalDate.now().toEpochDay()
+    val preenchendo = listOf(odo, total, litros, preco).any { it.isNotBlank() }
+    val novo = if (o != null && l != null && o >= ultimoOdo) Abastecimento(Long.MAX_VALUE, 0.0, l, p ?: 0.0, o, cheio, t ?: 0.0) else null
+    val quadro = if (preenchendo) novo?.let { quadroDoNovo(lista, it, moto.tanque) } else quadroSalvo(lista, moto.tanque, hoje)
+    val custoDoLitro = if (preenchendo) p ?: if (t != null && l != null) t / l else null else ultimoPreco(lista)
 
     Titulo("Abastecimento", "Tire as fotos ou digite. O app faz a conta.")
 
@@ -237,15 +237,18 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
             Text("Seu consumo", style = pixel(20, Yellow))
         }
         when {
-            consumo != null -> Resultado("Quilômetros por litro", "${fmt(consumo, 1)} km/L", grande = true)
-            !cheio -> Text("Abastecimento parcial: entra na conta quando você completar o tanque.", style = body(14, Cream))
-            base == null -> Text("Primeiro tanque cheio: o consumo aparece no próximo tanque cheio.", style = body(14, Cream))
-            else -> Resultado("Quilômetros por litro", "-- km/L", grande = true)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Resultado("Rodados", if (rodados != null) "${fmt(rodados, 0)} km" else "-- km", modifier = Modifier.weight(1f))
-            Resultado("Custo por km", if (consumo != null && p != null) reais(p / consumo) else "R$ --", modifier = Modifier.weight(1f))
-            Resultado("Autonomia", if (consumo != null) "${fmt(consumo * moto.tanque, 0)} km" else "-- km", modifier = Modifier.weight(1f))
+            quadro != null -> {
+                Resultado(quadro.titulo, quadro.texto, grande = true)
+                Text(quadro.explica, style = body(14, Color(0xFFC9D4E2)))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (custoDoLitro != null) Resultado("Custo por km", quadro.custo(custoDoLitro), modifier = Modifier.weight(1f))
+                    Resultado("Roda com um tanque", "${if (quadro.exato) "" else "uns "}${fmt(quadro.autonomia(moto.tanque), 0)} km", modifier = Modifier.weight(1f))
+                }
+            }
+            !preenchendo -> Text(oQueFalta(lista, hoje), style = body(15, Cream))
+            !cheio -> Text("Abastecimento parcial: entra na conta quando você completar o tanque.", style = body(15, Cream))
+            novo == null -> Text("Preencha o km do painel e os litros para ver a conta.", style = body(15, Cream))
+            else -> Text("Primeiro tanque cheio: a média aparece no próximo tanque cheio.", style = body(15, Cream))
         }
     }
 

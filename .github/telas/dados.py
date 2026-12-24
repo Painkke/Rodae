@@ -167,6 +167,13 @@ def revisao(agora_ms, tipo="street"):
     }
 
 
+def abastecimentos(agora_ms, caso):
+    """O quadro "Seu consumo": "estimativa" (um parcial quase cheio e um cheio), "media" (dois cheios) ou "falta" (um cheio)."""
+    a = lambda ha, km_, l, v, cheio: {"data": agora_ms - ha * 86_400_000, "km": 0.0, "litros": l, "preco": round(v / l, 3), "odometro": km_, "cheio": cheio, "valorPago": v}
+    l = [a(4, 7302.0, 3.883, 25.0, caso == "media"), a(0, 7512.0, 3.809, 27.0, True)]
+    return {"abastecimentos": json.dumps(l[1:] if caso == "falta" else l)}
+
+
 def xml(d):
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
     return "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".join(f'    <string name="{k}">{esc(v)}</string>\n' for k, v in d.items()) + "</map>\n"

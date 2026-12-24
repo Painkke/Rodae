@@ -26,10 +26,10 @@ def guardar(caminho, texto):
     subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p {pasta} && cat > {caminho}'"], input=texto.encode(), check=True, timeout=60)
 
 
-def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None):
+def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None):
     sh(f"am force-stop {PKG}")
     agora = int(time.time() * 1000)
-    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **(dados.revisao(agora, moto) if moto else {})}))
+    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **(dados.revisao(agora, moto) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {})}))
     sh(f"run-as {PKG} rm -rf files/planos")
     if com_plano:
         pl = dados.plano_curto(agora, tipo) if tipo else dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
@@ -270,6 +270,9 @@ def revisao():
         voltar(2); topo(); foto("p05_pecas_depois")
         # Abrir a câmera e desistir não pode derrubar o app
         if tocar("Foto do painel", 6, exato=True): foto("p06_camera"); voltar(3); voltar(1) if not achar("Garagem") else None; caiu("abrir a câmera")
+    # O quadro "Seu consumo" com o que já foi salvo: estimativa, média e o que falta
+    for caso in ("estimativa", "media", "falta"):
+        preparar("escuro" if caso == "media" else "claro", tipo="porto", moto="street", consumo=caso); abrir(6); tocar("Abastecer", 3, exato=True); descer(); foto(f"q_{caso}"); caiu(f"consumo, {caso}")
     # Registrar de verdade: a corrente vencida passa a em dia, e a revisão geral anda para a próxima
     preparar("claro", tipo="porto", moto="street"); abrir(6); aba(); tocar("Lubrifiquei", 2, exato=True); tocar("Registrar", 2, exato=True); foto("u01_registrada"); caiu("registrar")
     tocar("Estrada", 3, exato=True); foto("u02_estrada_depois")
