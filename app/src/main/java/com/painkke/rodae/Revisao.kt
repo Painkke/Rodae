@@ -379,7 +379,10 @@ private fun JanelaItem(
         title = { Text(item.servico.pergunta, style = pixel(22)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Contando desde ${fmtInt(item.ultima)} km: ${item.situacao(kmAtual)}.", style = body(15, Slate))
+                Text(
+                    item.situacao(kmAtual).replaceFirstChar(Char::uppercase) + if (item.restante(kmAtual) > 0) " para a próxima." else ".",
+                    style = body(15, Slate),
+                )
                 Campo("Km na hora", kmTxt, { kmTxt = it; erro = null }, KeyboardType.Number, "km")
                 Campo("Quanto gastou (opcional)", valorTxt, { valorTxt = it }, KeyboardType.Decimal, "R$")
                 parseInt(kmTxt)?.let { Text("A próxima fica para ${fmtInt(it + item.intervalo)} km.", style = body(15, Tinta, FontWeight.SemiBold)) }
