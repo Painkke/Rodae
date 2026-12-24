@@ -178,12 +178,12 @@ fun RodaeApp() {
 
     fun salvarMoto(m: Moto) {
         val primeiraVez = moto.kmAtual == 0 && m.kmAtual > 0
+        if (m.kmAtual != moto.kmAtual && m.kmAtual > 0) store.anotarKm(m.kmAtual)
         moto = m
         store.saveMoto(m)
-        if (primeiraVez && !store.temItens()) {
-            itens = itensPadrao(m)
-            store.saveItens(itens)
-        }
+        // As peças da revisão mudam com o tipo da moto
+        itens = store.loadItens(m)
+        if (primeiraVez && !store.temItens()) store.saveItens(itens)
         conferir()
     }
     fun salvarItens(l: List<ItemRevisao>) { itens = l; store.saveItens(l) }
@@ -196,8 +196,12 @@ fun RodaeApp() {
 
     val pedirAviso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
-        // Grava os itens da revisão na primeira vez (senão a "última troca" andaria junto com o km).
-        if (!store.temItens() && moto.kmAtual > 0) store.saveItens(itens)
+        // Grava os itens e a revisão geral na primeira vez (senão a conta andaria junto com o km).
+        if (moto.kmAtual > 0) {
+            if (!store.temItens()) store.saveItens(itens)
+            store.loadRevisaoGeral(moto.kmAtual)
+            if (store.loadKms().isEmpty()) store.anotarKm(moto.kmAtual)
+        }
         conferir()
         agendarAvisos(context)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -237,6 +241,8 @@ fun RodaeApp() {
         Planejador.destino = destino
         abrirMapa(ModoMapa.PLANEJAR, daGaragem)
     }
+    /** Da viagem planejada direto para conferir a moto, passo a passo. */
+    fun conferirMoto() { Oficina.inicio(); Oficina.ir(TelaRev.CONFERIR); aba = Aba.REVISAO; sub = null }
     fun voltarDoMapa() {
         if (modoMapa == ModoMapa.PLANEJAR && Planejador.editando && Planejador.plano != null) { Planejador.editando = false; return }
         modoMapa = ModoMapa.INICIO
@@ -338,16 +344,21 @@ fun RodaeApp() {
                         abrirEmergencia = { abrirSub(Sub.EMERGENCIA) },
                         abrirViagens = { abrirSub(Sub.VIAGENS) },
                         abrirChecklist = { abrirSub(Sub.CHECKLIST) },
+                        conferirMoto = ::conferirMoto,
                         somarKm = { km -> salvarMoto(moto.copy(kmAtual = moto.kmAtual + km.toInt())) },
                         voltar = ::voltarDoMapa,
                     )
-                    Aba.REVISAO -> TelaRevisao(moto, cor, itens, manutencoes, lista, ::registrarManutencao, ::salvarItens)
+                    Aba.REVISAO -> TelaRevisao(
+                        moto, cor, itens, manutencoes, lista, proxima, ::registrarManutencao, ::salvarItens,
+                        abrirPlano = { abrirPlano(it, daGaragem = false) }, mudarMoto = { abrirSub(Sub.MOTO) },
+                    )
                     Aba.MAIS -> Folha(aba) { TelaMais(::abrirSub) }
                 }
             }
         }
         if (!planoAberto) BarraDeAbas(aba) { a ->
             if (a == Aba.MAPA) { modoMapa = ModoMapa.INICIO; mapaDaGaragem = false }
+            if (a == Aba.REVISAO) Oficina.inicio()
             aba = a
             sub = null
         }

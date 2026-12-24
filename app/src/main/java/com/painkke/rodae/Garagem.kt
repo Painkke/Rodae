@@ -149,10 +149,10 @@ fun TelaGaragem(
     var editarKm by remember { mutableStateOf(false) }
     var confirmarOleo by remember { mutableStateOf(false) }
     val autonomia = consumoMedio(moto, lista) * moto.tanque
+    val hoje = LocalDate.now().toEpochDay()
     val oleo = itens.firstOrNull { it.id == "oleo" }
-    val restante = oleo?.restante(moto.kmAtual) ?: oleoRestante(moto)
-    val vencendo = itensPertoDeVencer(itens, moto.kmAtual)
-    val avisos = vencendo.map { it.aviso(moto.kmAtual) } + documentosPertoDeVencer(docs).map { (nome, dias) -> textoPrazo(nome, dias) } +
+    val vencendo = itensPertoDeVencer(itens, moto.kmAtual, hoje)
+    val avisos = vencendo.map { it.aviso(moto.kmAtual, hoje) } + documentosPertoDeVencer(docs).map { (nome, dias) -> textoPrazo(nome, dias) } +
         listOfNotNull(pioraNoConsumo(lista)?.let { "Consumo piorou ${fmt(it * 100, 0)}% no último tanque" })
 
     Column(Modifier.fillMaxSize().background(Fundo).verticalScroll(rememberScrollState())) {
@@ -179,10 +179,7 @@ fun TelaGaragem(
             ProximaViagem(proxima, irViagem, planejar)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Dado("${fmt(autonomia, 0)} km", "com tanque cheio", Modifier.clickable(onClickLabel = "Ver o consumo", onClick = irConsumo))
-                Dado(
-                    if (restante > 0) "${fmtInt(restante)} km" else "Vencida", if (restante > 0) "até trocar o óleo" else "troca de óleo",
-                    Modifier.clickable(onClickLabel = "Registrar troca de óleo") { confirmarOleo = true }, if (restante > 0) Tinta else DarkOrange,
-                )
+                DadoDoOleo(oleo, moto, hoje, Modifier.clickable(onClickLabel = "Registrar troca de óleo") { confirmarOleo = true })
                 Dado(
                     if (vencendo.isEmpty()) "Em dia" else "${vencendo.size} ${if (vencendo.size == 1) "item" else "itens"}",
                     if (vencendo.isEmpty()) "revisões" else "para revisar",
@@ -226,6 +223,18 @@ fun TelaGaragem(
             },
             dismissButton = { TextButton(onClick = { confirmarOleo = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** Quanto falta para trocar o óleo, em km ou em dias, o que vencer primeiro. */
+@Composable
+private fun DadoDoOleo(oleo: ItemRevisao?, moto: Moto, hoje: Long, modifier: Modifier) {
+    val porTempo = oleo?.mandaOTempo(moto.kmAtual, hoje) == true
+    val resta = if (oleo == null) oleoRestante(moto) else if (porTempo) oleo.faltaDias(hoje)!! else oleo.faltaKm(moto.kmAtual) ?: 0
+    when {
+        oleo?.saber == Saber.FALTA -> Dado("Óleo", "conte a última troca", modifier, DarkOrange)
+        oleo?.saber == Saber.NAO_LEMBRA || resta <= 0 -> Dado("Vencida", "troca de óleo", modifier, DarkOrange)
+        else -> Dado(if (porTempo) tempo(resta) else "${fmtInt(resta)} km", "até trocar o óleo", modifier)
     }
 }
 

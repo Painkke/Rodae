@@ -236,6 +236,14 @@ fun montarConferencia(fundo: IntArray, moto: IntArray, motoW: Int, motoH: Int, p
     return px
 }
 
+/** A moto inteira na oficina, com a luz em cima dela. */
+fun montarRetrato(fundo: IntArray, moto: IntArray, motoW: Int, motoH: Int): IntArray {
+    val px = fundo.copyOf()
+    colar(px, Cena.LARG, Cena.OFICINA_ALT, moto, motoW, motoH, Cena.MOTO_X, Cena.OFICINA_MOTO_Y)
+    holofote(px, Cena.LARG, Cena.OFICINA_ALT, listOf(Triple(Cena.X0 + 98, Cena.OFICINA_MOTO_Y + 50, 74)))
+    return px
+}
+
 /** Medidas da estrada com o sol nascendo, de quando a moto está pronta. */
 object CenaNascer {
     const val ALT = 128

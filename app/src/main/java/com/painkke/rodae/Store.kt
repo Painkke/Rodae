@@ -105,24 +105,32 @@ class Store(private val context: Context) {
 
     // ---------- Revisão ----------
 
-    fun loadItens(moto: Moto): List<ItemRevisao> {
-        val raw = prefs.getString("itens", null) ?: return itensPadrao(moto)
+    /** Tudo o que já foi guardado, inclusive de peças que não estão mais em volta da moto. */
+    private fun itensGuardados(): List<ItemRevisao> {
+        val raw = prefs.getString("itens", null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                ItemRevisao(o.getString("id"), o.getString("nome"), o.getInt("intervalo"), o.getInt("ultima"))
-            }
+            val feitas = loadManutencoes()
+            val inicio = loadKmInicial()
+            (0 until arr.length()).map { itemDoJson(arr.getJSONObject(it), feitas, inicio) }
         } catch (e: Exception) {
-            itensPadrao(moto)
+            emptyList()
         }
+    }
+
+    /** Os itens da revisão desta moto: as peças que ela tem, com o que já se sabe de cada uma. */
+    fun loadItens(moto: Moto): List<ItemRevisao> {
+        val guardados = itensGuardados().associateBy { it.id }
+        return loadPecas().map { guardados[it] ?: itemNovo(it, moto) }
     }
 
     fun temItens(): Boolean = prefs.contains("itens")
 
+    /** Guarda os itens. O que se sabia de uma peça que saiu da lista continua guardado, para quando ela voltar. */
     fun saveItens(itens: List<ItemRevisao>) {
+        val ids = itens.map { it.id }.toSet()
         val arr = JSONArray()
-        itens.forEach { arr.put(JSONObject().put("id", it.id).put("nome", it.nome).put("intervalo", it.intervalo).put("ultima", it.ultima)) }
+        (itens + itensGuardados().filter { it.id !in ids }).forEach { arr.put(itemEmJson(it)) }
         prefs.edit().putString("itens", arr.toString()).apply()
     }
 
@@ -130,16 +138,7 @@ class Store(private val context: Context) {
         val raw = prefs.getString("manutencoes", null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                Manutencao(
-                    data = o.getLong("data"),
-                    km = o.getInt("km"),
-                    itens = o.getJSONArray("itens").let { a -> (0 until a.length()).map { a.getString(it) } },
-                    valor = o.optDouble("valor", 0.0),
-                    noPrazo = o.optJSONArray("noPrazo")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
-                )
-            }
+            (0 until arr.length()).map { manutencaoDoJson(arr.getJSONObject(it)) }
         } catch (e: Exception) {
             emptyList()
         }
@@ -147,12 +146,7 @@ class Store(private val context: Context) {
 
     fun saveManutencoes(lista: List<Manutencao>) {
         val arr = JSONArray()
-        lista.forEach {
-            arr.put(
-                JSONObject().put("data", it.data).put("km", it.km).put("itens", JSONArray(it.itens))
-                    .put("valor", it.valor).put("noPrazo", JSONArray(it.noPrazo))
-            )
-        }
+        lista.forEach { arr.put(manutencaoEmJson(it)) }
         prefs.edit().putString("manutencoes", arr.toString()).apply()
     }
 

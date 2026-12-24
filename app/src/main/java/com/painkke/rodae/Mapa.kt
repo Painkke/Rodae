@@ -104,6 +104,7 @@ fun TelaMapa(
     abrirEmergencia: () -> Unit,
     abrirViagens: () -> Unit,
     abrirChecklist: () -> Unit,
+    conferirMoto: () -> Unit,
     somarKm: (Double) -> Unit,
     voltar: () -> Unit,
 ) {
@@ -167,7 +168,7 @@ fun TelaMapa(
                         if (!permitido) permitir() else if (!TrajetoAtual.gravando) TrajetoService.iniciar(context)
                         mudarModo(ModoMapa.GRAVAR)
                     },
-                    abrirChecklist = abrirChecklist, voltar = voltar,
+                    abrirChecklist = abrirChecklist, conferirMoto = conferirMoto, voltar = voltar,
                 )
             } else {
                 TelaFormViagem(moto, abastecimentos, permitido, ::permitir, voltar, abrirEmergencia)

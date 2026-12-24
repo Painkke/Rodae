@@ -87,6 +87,24 @@ class RevisaoTest {
         assertEquals(Saber.CERTO, itensPadrao(Moto(kmAtual = 7302, kmUltimaTroca = 6700)).first { it.id == "oleo" }.saber)
     }
 
+    @Test fun quemJaUsavaNaoPerdeOQueAnotou() {
+        val feitas = listOf(Manutencao(msDoDia(dia(2026, 12, 3)), 7350, listOf("oleo"), 45.0))
+        // Registrou a troca: continua certo, e agora com a data
+        val oleo = itemAntigo("oleo", "Óleo do motor", 1000, 7350, feitas, 7302)
+        assertEquals(Saber.CERTO, oleo.saber)
+        assertEquals("Última troca em 03/dez, com 7.350 km.", oleo.fraseDaUltima(hoje))
+        // Mudou o prazo e o km da última vez na mão: continua valendo
+        val corrente = itemAntigo("corrente", "Lubrificar corrente", 700, 7100, feitas, 7302)
+        assertEquals(listOf(700, 7100), listOf(corrente.intervalo, corrente.ultima))
+        assertEquals(Origem.MEU, corrente.origem)
+        assertEquals("Corrente", corrente.nome)
+        // Nunca mexeu: a barra estava cheia sem ninguém ter contado nada
+        assertEquals(Saber.FALTA, itemAntigo("pneus", "Pneus", 12000, 7302, feitas, 7302).saber)
+        // Os freios agora se olham a cada 6.000 km, em vez de trocar a cada 8.000
+        assertEquals(6000, itemAntigo("freio", "Freios (lona/pastilha)", 8000, 7302, feitas, 7302).intervalo)
+        assertEquals(9000, itemAntigo("freio", "Freios (lona/pastilha)", 9000, 7302, feitas, 7302).intervalo)
+    }
+
     // ---------- Qualquer moto ----------
 
     @Test fun asPecasMudamComAMoto() {

@@ -119,9 +119,9 @@ class CenaGaragemTest {
     }
 
     @Test fun todaPecaDaRevisaoTemLugarNaMoto() {
-        val pecas = itensPadrao(Moto()).map { it.id }.toSet()
+        val pecas = PECAS.map { it.id }.toSet() + setOf("comandos", "farol", "gasolina")
         TipoMoto.values().forEach { t ->
-            val p = pontosDaRevisao(t)
+            val p = pontosDaMoto(t.id)
             assertEquals(t.nome, pecas, p.keys)
             p.values.forEach { (x, y) -> assertTrue("${t.nome} $x,$y", x in 0 until 128 && y in 11 until 96) }
         }

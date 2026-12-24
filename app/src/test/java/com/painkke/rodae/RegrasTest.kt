@@ -33,7 +33,7 @@ class RegrasTest {
 
     @Test fun itemRevisaoRestante() {
         val i = ItemRevisao("oleo", "Óleo", 1000, 7302)
-        assertEquals(1000, i.restante(7302))
-        assertEquals(-50, i.restante(8352))
+        assertEquals(1000, i.faltaKm(7302))
+        assertEquals(-50, i.faltaKm(8352))
     }
 }

@@ -357,6 +357,25 @@ fun itemNovo(id: String, moto: Moto): ItemRevisao {
 /** Os itens de uma moto nova no app. Os prazos são um ponto de partida: valem até a pessoa copiar os do manual. */
 fun itensPadrao(moto: Moto, perfil: PerfilMoto = PerfilMoto()): List<ItemRevisao> = pecasPadrao(perfil).map { itemNovo(it, moto) }
 
+/** Os prazos que as versões antigas do app traziam prontos. */
+private val PRAZOS_ANTIGOS = mapOf("oleo" to 1000, "corrente" to 500, "relacao" to 15000, "freio" to 8000, "pneus" to 12000, "vela" to 10000, "filtro" to 10000)
+
+/**
+ * Um item guardado por uma versão antiga, que só tinha o intervalo e o km da última vez. O que nunca foi
+ * registrado nem mudado à mão estava só com o km de quando o app foi instalado: aí falta contar a última vez.
+ */
+fun itemAntigo(id: String, nome: String, intervalo: Int, ultima: Int, manutencoes: List<Manutencao>, kmInicial: Int): ItemRevisao {
+    val p = peca(id)
+    val registro = manutencoes.filter { m -> m.itens.any { pecaDoFeito(it) == id } }.maxByOrNull { it.data }
+    val mudou = intervalo != (PRAZOS_ANTIGOS[id] ?: 0)
+    return ItemRevisao(
+        id, if (p.nome == id) nome else p.nome, if (mudou || id == "oleo") intervalo else p.km, ultima, p.dias,
+        if (registro != null && registro.km == ultima) registro.data else 0L,
+        if (registro != null || ultima != kmInicial) Saber.CERTO else Saber.FALTA,
+        if (mudou) Origem.MEU else Origem.SUGESTAO,
+    )
+}
+
 enum class Estado { OK, PERTO, AGORA, FALTA_CONTAR }
 
 /** Quanto falta, em km. Null quando a peça não conta por km. */
@@ -399,7 +418,7 @@ fun itensPertoDeVencer(itens: List<ItemRevisao>, km: Int, hoje: Long): List<Item
 
 // ---------- Em palavras ----------
 
-private val MESES = listOf("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
+private val MESES_DO_ANO = listOf("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 
 /** "12 dias", "5 meses", "2 anos". */
 fun tempo(dias: Int): String = when {
@@ -416,7 +435,7 @@ fun textoDoPrazo(km: Int, dias: Int): String =
 fun quando(dia: Long, hoje: Long): String {
     val d = LocalDate.ofEpochDay(dia)
     val falta = dia - hoje
-    val mes = MESES[d.monthValue - 1]
+    val mes = MESES_DO_ANO[d.monthValue - 1]
     return when {
         falta <= 0 -> "hoje"
         falta == 1L -> "amanhã"
@@ -439,7 +458,7 @@ fun laPor(dia: Long, hoje: Long): String = quando(dia, hoje).let {
 /** Um dia que já passou: "05/dez" (até uns 10 meses) ou "dezembro de 2024". */
 fun diaPassado(dia: Long, hoje: Long): String {
     val d = LocalDate.ofEpochDay(dia)
-    val mes = MESES[d.monthValue - 1]
+    val mes = MESES_DO_ANO[d.monthValue - 1]
     return if (hoje - dia <= 300) "%02d/%s".format(d.dayOfMonth, mes.take(3)) else "$mes de ${d.year}"
 }
 
@@ -674,7 +693,7 @@ enum class QuandoFoi(val texto: String, val detalhe: String, val dias: Int) {
     DIAS("Faz poucos dias", "", 3),
     SEMANAS("Faz umas semanas", "", 21),
     RECENTE("Faz pouco tempo", "uns 2 meses", 45),
-    MESES("Faz uns meses", "perto de meio ano", 170),
+    MESES_DO_ANO("Faz uns meses", "perto de meio ano", 170),
     ANO("Faz mais de um ano", "", 420),
     NUNCA("Nunca", "ainda é a que veio na moto", 0),
     SEI("Sei o km", "digitar", 0),
@@ -684,7 +703,7 @@ enum class QuandoFoi(val texto: String, val detalhe: String, val dias: Int) {
 fun opcoesDeQuando(i: ItemRevisao): List<QuandoFoi> {
     val curto = i.intervalo in 1..2000 || i.intervalo == 0 && i.dias in 1..60
     return buildList {
-        if (curto) { add(QuandoFoi.DIAS); add(QuandoFoi.SEMANAS) } else { add(QuandoFoi.RECENTE); add(QuandoFoi.MESES) }
+        if (curto) { add(QuandoFoi.DIAS); add(QuandoFoi.SEMANAS) } else { add(QuandoFoi.RECENTE); add(QuandoFoi.MESES_DO_ANO) }
         if (i.intervalo > 0) { if (!curto && i.id != "freio") add(QuandoFoi.NUNCA); add(QuandoFoi.SEI) } else if (!curto) add(QuandoFoi.ANO)
         add(QuandoFoi.NAO_LEMBRO)
     }
@@ -819,25 +838,34 @@ fun pedidosDaRevisao(itens: List<ItemRevisao>, alvo: Int, cada: Int, ag: Agenda,
 /** Os serviços da lista marcada. Na revisão, os freios são olhados. */
 fun feitosDaRevisao(marcados: Collection<String>): Set<String> = marcados.map { if (it == "freio") "freio_ok" else it }.toSet()
 
+private fun nomeDaMoto(modelo: String) = if (modelo.isBlank() || modelo == "Minha moto") "moto" else modelo.trim()
+
+private fun oi(c: Cuidador) = if (c.quem == QuemCuida.MECANICO && c.chamado.isNotEmpty()) "Oi, ${c.chamado}!" else "Oi!"
+
+/** O aviso de viagem perto, que dá pressa: vazio quando não tem nenhuma nos próximos 20 dias. */
+private fun avisoDeViagem(ag: Agenda): String = ag.viagem?.takeIf { it.dia - ag.hoje in 0..20 }?.let {
+    val d = LocalDate.ofEpochDay(it.dia)
+    "Vou viajar ${if (it.dia == ag.hoje) "hoje" else "no dia %02d/%02d".format(d.dayOfMonth, d.monthValue)} e queria a moto pronta antes.\n\n"
+} ?: ""
+
 /** A mensagem pronta para o mecânico. A pessoa confere e muda antes de mandar. */
 fun mensagemDaRevisao(c: Cuidador, modelo: String, ag: Agenda, pedidos: List<Pedido>): String = buildString {
-    val moto = if (modelo.isBlank() || modelo == "Minha moto") "da moto" else "da $modelo"
-    appendLine(if (c.quem == QuemCuida.MECANICO && c.chamado.isNotEmpty()) "Oi, ${c.chamado}! Quero marcar a revisão $moto." else "Oi! Quero marcar a revisão $moto.")
-    appendLine()
-    appendLine("Ela está com ${fmtInt(ag.km)} km. A lista:")
+    append("${oi(c)} Quero marcar a revisão da ${nomeDaMoto(modelo)}.\n\nEla está com ${fmtInt(ag.km)} km. A lista:\n")
     pedidos.forEach { p ->
         // Só vai entre parênteses o que a pessoa anotou do manual ("10W-30, 0,8 L")
         val nota = p.detalhe.takeIf { d -> d.any(Char::isDigit) && !d.startsWith("a cada") && !d.startsWith("só ") }
-        appendLine("• ${p.pedir}" + if (nota != null) " ($nota)" else "")
+        append("• ${p.pedir}" + (if (nota != null) " ($nota)" else "") + "\n")
     }
-    appendLine()
-    ag.viagem?.takeIf { it.dia - ag.hoje in 0..20 }?.let {
-        val d = LocalDate.ofEpochDay(it.dia)
-        appendLine("Vou viajar ${if (it.dia == ag.hoje) "hoje" else "no dia %02d/%02d".format(d.dayOfMonth, d.monthValue)} e queria a moto pronta antes.")
-        appendLine()
-    }
-    append("Quanto fica, e que dia você tem?")
+    append("\n${avisoDeViagem(ag)}Quanto fica, e que dia você tem?")
 }
+
+/** A mensagem de um serviço só: "Preciso trocar a vela". [oque] começa com o verbo. */
+fun mensagemDeServico(c: Cuidador, modelo: String, ag: Agenda, oque: String): String =
+    "${oi(c)} Preciso ${oque.replaceFirstChar(Char::lowercase)} da ${nomeDaMoto(modelo)}, que está com ${fmtInt(ag.km)} km.\n\n${avisoDeViagem(ag)}Quanto fica, e que dia você tem?"
+
+/** A mensagem do que não passou na conferência antes de viajar. */
+fun mensagemDaConferencia(c: Cuidador, modelo: String, ag: Agenda, faltas: List<String>): String =
+    "${oi(c)} Conferi a ${nomeDaMoto(modelo)} e preciso de uma olhada nisto:\n" + faltas.joinToString("") { "• $it\n" } + "\n${avisoDeViagem(ag)}Que dia você tem?"
 
 // ---------- Conferir a moto antes da viagem ----------
 

@@ -129,17 +129,6 @@ fun montarGaragem(fundo: IntArray, mapa: DesenhoMapa, moto: IntArray, motoW: Int
     return px
 }
 
-/** A moto na plataforma, com um alfinete numerado em cada peça. [pontos]: número, pixel na moto e se está vencendo. */
-fun montarOficina(fundo: IntArray, moto: IntArray, motoW: Int, motoH: Int, pontos: List<Triple<Int, Pair<Int, Int>, Boolean>>, noite: Boolean): IntArray {
-    val w = Cena.LARG
-    val h = Cena.OFICINA_ALT
-    val px = fundo.copyOf()
-    colar(px, w, h, moto, motoW, motoH, Cena.MOTO_X, Cena.OFICINA_MOTO_Y, if (noite) 0.84f else 1f)
-    val aviso = CORES_MAPA + mapOf('o' to c(0xFFC94A), 'O' to c(0xC9891F))
-    pontos.forEach { (n, p, alerta) -> alfinete(px, w, h, n, Cena.MOTO_X + p.first, Cena.OFICINA_MOTO_Y + p.second, if (alerta) aviso else CORES_MAPA) }
-    return px
-}
-
 /** Parede de tábuas com um quadro em volta do mapa (tela do plano). Devolve as cores e o tamanho total. */
 fun montarQuadro(mapa: DesenhoMapa, topo: Int, lado: Int, base: Int, noite: Boolean): Triple<IntArray, Int, Int> {
     val e = 4

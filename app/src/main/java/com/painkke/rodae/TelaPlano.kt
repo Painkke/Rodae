@@ -112,14 +112,14 @@ private fun prepararQuadro(context: Context, p: PlanoCompleto, k: ChaveQuadro): 
 }
 
 @Composable
-fun TelaPlano(p: PlanoCompleto, moto: Moto, comecar: (PlanoCompleto) -> Unit, abrirChecklist: () -> Unit, voltar: () -> Unit) {
+fun TelaPlano(p: PlanoCompleto, moto: Moto, comecar: (PlanoCompleto) -> Unit, abrirChecklist: () -> Unit, conferirMoto: () -> Unit, voltar: () -> Unit) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().background(Parede)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             QuadroDoPlano(p, voltar)
             Prancheta(Modifier.offset(y = (-26).dp)) {
                 AbasDoPlano()
-                if (Planejador.aba == 0) Paradas(p) else DetalhesDoPlano(p, moto, abrirChecklist)
+                if (Planejador.aba == 0) Paradas(p) else DetalhesDoPlano(p, moto, abrirChecklist, conferirMoto)
                 p.avisos.forEach { Text(it, style = body(13, DarkOrange)) }
                 Text("Plano salvo no celular. Dados do OpenStreetMap e Open-Meteo: o mapa é colaborativo, pode faltar posto ou trecho de terra, principalmente no interior.", style = body(12, Slate))
             }

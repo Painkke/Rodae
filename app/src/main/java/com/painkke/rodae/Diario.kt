@@ -76,15 +76,15 @@ fun Store.saveNotas(lista: List<Nota>) {
 }
 
 /** Guarda uma cópia menor da foto dentro do app (a original pode sumir do cache). */
-private fun guardarFotoDaNota(context: Context, uri: Uri, id: String): String? {
+fun guardarFotoNoApp(context: Context, uri: Uri, pasta: String, id: String): String? {
     val bmp = carregarBitmap(context, uri, 1600) ?: return null
-    val dir = File(context.filesDir, "diario").apply { mkdirs() }
+    val dir = File(context.filesDir, pasta).apply { mkdirs() }
     val f = File(dir, "$id.jpg")
     f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
     return f.absolutePath
 }
 
-private fun miniatura(caminho: String, lado: Int): Bitmap? = try {
+fun miniatura(caminho: String, lado: Int): Bitmap? = try {
     val op = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(caminho, op)
     var escala = 1
@@ -120,7 +120,7 @@ private fun JanelaNota(store: Store, fechar: () -> Unit, aoSalvar: (Nota) -> Uni
         salvando = true
         localizacaoAtual(context) { loc ->
             val id = "n" + System.currentTimeMillis()
-            val caminho = foto?.let { guardarFotoDaNota(context, it, id) }
+            val caminho = foto?.let { guardarFotoNoApp(context, it, "diario", id) }
             val n = Nota(id, System.currentTimeMillis(), loc?.latitude, loc?.longitude, texto.trim(), caminho)
             store.saveNotas(store.loadNotas() + n)
             salvando = false

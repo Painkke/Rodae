@@ -482,7 +482,7 @@ private val vermelhoTexto: Color get() = if (Tema.escuro) Color(0xFFFF8A7A) else
 
 /** Segunda aba da prancheta: chuva, tanque, apoio e o que conferir antes de sair. */
 @Composable
-fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
+fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit, conferirMoto: () -> Unit) {
     val context = LocalContext.current
     val r = p.roteiro
 
@@ -562,12 +562,19 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
     val itens = remember { store.loadItens(moto) }
     val docs = remember { store.loadDocumentos() }
     Parte("Antes de sair") {
-        itens.forEach { item ->
-            val resta = item.restante(moto.kmAtual)
-            if (resta <= 0) Conferir(IC_ALERTA, DarkOrange, "${item.servico.fazer}: já passou da hora. Faça antes de viajar.")
-            else if (resta < r.kmTotal) Conferir(IC_ALERTA, DarkOrange, "${item.servico.fazer}: vence no km $resta da viagem. Faça antes de sair.")
+        val hoje = java.time.LocalDate.now().toEpochDay()
+        val ag = remember(p.id, r.kmTotal) {
+            Agenda(moto.kmAtual, store.ritmoAtual(hoje), hoje, viagemMarcada(p.id, "${p.origemNome} → ${p.destinoNome}", r.paradas.first().hora, r.kmTotal))
         }
-        if (itens.none { it.restante(moto.kmAtual) < r.kmTotal }) Conferir(IC_CHAVE, Green, "Revisões em dia para essa distância.")
+        val cuidar = itens.filter { it.id != "calibragem" }.mapNotNull { item ->
+            when {
+                item.estado(ag.km, hoje) == Estado.AGORA -> "${item.servico.fazer}: já passou da hora. Faça antes de viajar."
+                item.venceNaViagem(ag) -> "${item.servico.fazer}: vence no meio da viagem${if (item.mandaOTempo(ag.km, hoje)) "" else ", no km ${item.ultima + item.intervalo - ag.kmNaSaida}"}. Faça antes de sair."
+                else -> null
+            }
+        }
+        cuidar.forEach { Conferir(IC_ALERTA, DarkOrange, it) }
+        if (cuidar.isEmpty()) Conferir(IC_CHAVE, Green, "Os cuidados da moto aguentam ${if (ag.viagem?.idaEVolta == true) "a ida e a volta" else "essa distância"}.")
         val ultimoDia = java.time.Instant.ofEpochMilli(r.chegada).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
         val vencidos = listOf("IPVA" to docs.ipva, "Licenciamento" to docs.licenciamento, "CNH" to docs.cnh).filter { (_, d) -> d != null && d < ultimoDia }
         when {
@@ -578,6 +585,7 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
         val tipos = tiposDeBagagem(p)
         val n = BAGAGEM.filter { it.first in tipos }.flatMap { it.second }.distinct().size
         Conferir(IC_LISTA, Slate, "Bagagem para esta viagem: ${tipos.joinToString(", ").lowercase()} ($n itens).")
+        PixelButton("Conferir a moto, passo a passo", conferirMoto, Modifier.fillMaxWidth(), bg = Areia, icon = IC_CHAVE)
         PixelButton("Montar a bagagem e o checklist", { prepararBagagem(context, p); abrirChecklist() }, Modifier.fillMaxWidth(), bg = Areia)
     }
 }
