@@ -1,6 +1,6 @@
 """Abre o app num celular virtual, passa pelas telas e fotografa cada uma.
 
-Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos ou gravando.
+Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando ou planejar.
 """
 import json, re, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
@@ -176,5 +176,22 @@ def gravando():
     tocar("Mapa", 3, exato=True); tocar("Postos", 30, exato=True); foto("c45_perto"); caiu("perto"); andando[0] = False
 
 
-{"claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+def planejar():
+    """Monta um plano de verdade, pela internet: da posição atual (Macapá) até Porto Grande."""
+    sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
+    for _ in range(3): adb("emu", "geo", "fix", "-51.0694", "0.0349"); time.sleep(1)
+    preparar("claro", com_plano=False); abrir(7); tocar("Planejar", 6, exato=True, rolar=1); foto("n01_form")
+    if tocar("Indo para", 2): sh("input text 'Porto%sGrande,%sAP'"); time.sleep(2); foto("n02_digitado"); voltar()
+    for _ in range(3): descer()
+    if not tocar("Montar o plano", 5): return
+    foto("n03_montando"); inicio = time.time()
+    while time.time() - inicio < 240 and not achar("Começar a viagem"): time.sleep(5)
+    print("levou", int(time.time() - inicio), "s"); foto("n04_plano"); caiu("montar o plano"); descer(); foto("n05_plano2"); descer(); foto("n06_plano3")
+    for _ in range(3): sh("input swipe 540 700 540 2000 150")
+    time.sleep(1)
+    if tocar("Clima, gasolina", 3, rolar=2): foto("n07_detalhes"); descer(); foto("n08_detalhes2"); descer(); foto("n09_detalhes3")
+    voltar(3); foto("n10_garagem"); caiu("voltar do plano"); tocar("Mapa", 5, exato=True); foto("n11_mapa")
+
+
+{"planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
 (SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")

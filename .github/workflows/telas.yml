@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [claro, escuro, tamanhos, gravando]
+        parte: [claro, escuro, tamanhos, gravando, planejar]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
