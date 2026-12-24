@@ -34,20 +34,6 @@ enum class TipoMoto(val id: String, val nome: String, val exemplos: String, val 
 
 fun tipoMoto(id: String?): TipoMoto = TipoMoto.values().firstOrNull { it.id == id } ?: TipoMoto.STREET
 
-/** Onde fica cada peça da revisão no desenho de cada moto (pixels da arte de 128 x 96). */
-fun pontosDaRevisao(t: TipoMoto): Map<String, Pair<Int, Int>> {
-    fun p(oleo: Pair<Int, Int>, corrente: Pair<Int, Int>, relacao: Pair<Int, Int>, freio: Pair<Int, Int>, pneus: Pair<Int, Int>, vela: Pair<Int, Int>, filtro: Pair<Int, Int>) =
-        mapOf("oleo" to oleo, "corrente" to corrente, "relacao" to relacao, "freio" to freio, "pneus" to pneus, "vela" to vela, "filtro" to filtro)
-    return when (t) {
-        TipoMoto.STREET -> p(61 to 69, 38 to 72, 17 to 70, 103 to 73, 120 to 60, 70 to 46, 45 to 45)
-        TipoMoto.SCOOTER -> p(52 to 81, 37 to 76, 20 to 83, 109 to 81, 122 to 67, 65 to 71, 28 to 59)
-        TipoMoto.TRAIL -> p(57 to 67, 38 to 71, 20 to 75, 106 to 75, 123 to 64, 63 to 51, 46 to 45)
-        TipoMoto.BIGTRAIL -> p(58 to 72, 40 to 75, 23 to 83, 106 to 79, 122 to 68, 73 to 61, 46 to 57)
-        TipoMoto.ESPORTIVA -> p(56 to 65, 37 to 69, 18 to 72, 104 to 75, 122 to 62, 71 to 55, 58 to 41)
-        TipoMoto.CUSTOM -> p(62 to 73, 38 to 75, 18 to 75, 106 to 75, 122 to 62, 60 to 55, 42 to 59)
-    }
-}
-
 /** Tipo escolhido (estado global, como o tema: a tela muda na hora). */
 object EstiloMoto {
     var tipo by mutableStateOf(TipoMoto.STREET)
