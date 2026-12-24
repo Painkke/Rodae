@@ -140,7 +140,7 @@ private fun Escolher(texto: String, mudar: (String) -> Unit, cor: CorMoto, daLis
         procurando = escreveu
         if (!escreveu) return@LaunchedEffect
         delay(600) // espera a pessoa parar de escrever
-        BuscaMoto.procurar(context, texto, achou = { net = it }) { deuCerto ->
+        BuscaMoto.procurar(context, texto, achou = { net = semRepetir(it, achadas) }) { deuCerto ->
             procurando = false
             recado = when {
                 !deuCerto -> "Sem internet agora: só aparecem as motos da lista do app."

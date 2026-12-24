@@ -30,6 +30,10 @@ class FichaMotoTest {
     @Test
     fun `acha a moto do jeito que a pessoa escreve`() {
         assertEquals(setOf("Honda Pop 110i ES", "Honda Pop 110i"), nomes("pop").toSet())
+        assertEquals("Honda Pop 110i ES", nomes("pop").first())
+        val honda = ItemFipe("80", "HONDA")
+        val net = listOf(ModeloFipe(honda, ItemFipe("1", "POP 110i")), ModeloFipe(honda, ItemFipe("2", "POP 100 97cc")))
+        assertEquals(listOf("Honda POP 100 97cc"), semRepetir(net, procurarNaLista(lista, "pop")).map { it.nome })
         assertEquals(nomes("cg 160"), nomes("CG160"))
         assertEquals(3, nomes("cg 160").size)
         assertEquals("Yamaha NMAX 160", nomes("nmax").first())

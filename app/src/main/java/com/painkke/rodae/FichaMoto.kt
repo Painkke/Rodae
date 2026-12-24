@@ -145,9 +145,17 @@ fun combina(nome: String, escrito: List<String>): Int {
     return pontos * 10 - palavras.size
 }
 
+/** As que combinam, a melhor primeiro. No empate, a que ainda é vendida vem antes da que saiu de linha. */
 fun procurarNaLista(lista: ListaDeMotos, texto: String, max: Int = 6): List<MotoDaLista> {
     val t = pedacos(texto)
-    return lista.motos.map { it to combina("${it.nome} ${it.apelidos}", t) }.filter { it.second > 0 }.sortedByDescending { it.second }.take(max).map { it.first }
+    return lista.motos.map { it to combina("${it.nome} ${it.apelidos}", t) }.filter { it.second > 0 }
+        .sortedWith(compareByDescending<Pair<MotoDaLista, Int>> { (it.second + 9) / 10 }.thenBy { it.first.ate > 0 }.thenByDescending { it.second }).take(max).map { it.first }
+}
+
+/** Tira da internet o que a lista do app já mostra com o mesmo nome. */
+fun semRepetir(daInternet: List<ModeloFipe>, daLista: List<MotoDaLista>): List<ModeloFipe> {
+    val ja = daLista.map { pedacos(it.nome) }.toSet()
+    return daInternet.filter { pedacos(it.nome) !in ja }
 }
 
 // ---------- Tabela FIPE: nomes e anos de quase toda moto vendida no Brasil ----------
