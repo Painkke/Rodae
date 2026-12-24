@@ -49,6 +49,8 @@ object Rede {
             try {
                 val r = trabalho()
                 main.post { ok(r) }
+            } catch (e: MontagemCancelada) {
+                // A pessoa desistiu: não há o que mostrar
             } catch (e: ServicoOcupado) {
                 main.post { erro("O serviço do mapa está ocupado agora. Espere 1 minuto e tente de novo.") }
             } catch (e: java.io.IOException) {
@@ -58,6 +60,9 @@ object Rede {
             }
         }
     }
+
+    /** Roda na thread da tela, depois de [ms] milésimos se for o caso. */
+    fun naTela(ms: Long = 0L, acao: () -> Unit) { main.postDelayed({ acao() }, ms) }
 
     fun codificar(s: String): String = URLEncoder.encode(s, "UTF-8")
 

@@ -465,6 +465,18 @@ private inline fun bresenham(xa: Int, ya: Int, xb: Int, yb: Int, faz: (Int, Int)
     }
 }
 
+/** Um mapa de papel, só com as dobras: para a rota que sai do estado desenhado. */
+fun mapaDePapel(d: DadosMapa, v: Vista): DesenhoMapa {
+    val px = IntArray(v.w * v.h) { i ->
+        val x = i % v.w
+        val y = i / v.w
+        val mancha = (kotlin.math.sin((x + v.ox) / 17.0) + kotlin.math.cos((y + v.oy) / 13.0) + 2) / 8
+        val base = if (pontilhado(x, y) < mancha) c(0xD9CB9C) else c(0xE9DDB8)
+        if (x % 33 == 16 || y % 33 == 16) misturar(base, c(0xB9A878), 0.45f) else base
+    }
+    return DesenhoMapa(v, px, ByteArray(v.w * v.h), d)
+}
+
 /** Estradas do estado, finas e discretas (para o mapa não ficar vazio sem viagem marcada). */
 fun riscarVias(m: DesenhoMapa) {
     val v = m.vista
@@ -578,7 +590,7 @@ fun DesenhoMapa.motinho(p: Ponto, cor: Int, sombra: Int) {
     figuraDestacada(fig, vista.x(p), vista.y(p), 11, 14, CORES_MAPA + mapOf('o' to cor, 'O' to sombra))
 }
 
-private val MOTO_MAPA = listOf(
+val MOTO_MAPA = listOf(
     "..............kkk.......", ".............kGGk.......", "..............kk........", "........kkkkkkokk.......",
     ".......koooooooOolk.....", "..kkkkkoooooooooOkk.....", ".kGGGGkkOOOOOOOkkGk.....", "..kkkkk.kkGGGkk.kk......",
     "...kkkk...kGk...kkkk....", "..kgggk...kkk..kgggk....", ".kg.k.gk......kg.k.gk...", ".kgkGkgk......kgkGkgk...",

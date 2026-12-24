@@ -280,7 +280,7 @@ fun LinhaDePeca(arte: String, nome: String, detalhe: String, tocar: (() -> Unit)
     }
 }
 
-private val CERTO = listOf("........", ".......k", "......kk", "k....kk.", "kk..kk..", ".kkkk...", "..kk....", "........")
+val CERTO = listOf("........", ".......k", "......kk", "k....kk.", "kk..kk..", ".kkkk...", "..kk....", "........")
 
 /** A caixinha de marcar em pixel. */
 @Composable

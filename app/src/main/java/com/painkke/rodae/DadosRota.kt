@@ -53,8 +53,8 @@ fun lerTerra(json: JSONObject, t: Trajeto): List<TrechoKm> {
     return juntarTrechos(out)
 }
 
-/** Busca os dados da rota. O que falhar vira aviso, não erro. */
-fun buscarDadosDaRota(rota: Rede.Rota): DadosRota {
+/** Busca os dados da rota. O que falhar vira aviso, não erro. [avisar] conta o que cada parte achou. */
+fun buscarDadosDaRota(rota: Rede.Rota, avisar: (Etapa, Achado) -> Unit = { _, _ -> }): DadosRota {
     val t = Trajeto(amostrar(rota.pontos, 1500), rota.km)
     val avisos = mutableListOf<String>()
     val linha = amostrar(rota.pontos, 150).joinToString(",") { coord(it) }
@@ -83,15 +83,27 @@ fun buscarDadosDaRota(rota: Rede.Rota): DadosRota {
     } catch (e: Exception) {
         avisos += "Não consegui buscar postos, cidades e apoio da rota agora (o serviço do mapa está ocupado). Tente de novo em 1 minuto."
     }
+    avisar(Etapa.APOIO, if (avisos.isEmpty()) Achado(achadoDoApoio(DadosRota(t, postos, cidades, apoio, emptyList(), avisos))) else Achado("o serviço do mapa não respondeu", ok = false))
 
     var terra = emptyList<TrechoKm>()
+    var semTerra = false
     try {
         val linhaFina = amostrar(rota.pontos, 500).joinToString(",") { coord(it) }
         val q = "[out:json][timeout:80];way(around:60,$linhaFina)[\"highway\"][\"surface\"~\"$TERRA\"];out geom;"
         terra = lerTerra(Rede.overpass(q), t)
     } catch (e: Exception) {
         avisos += "Não consegui ver se a rota tem estrada de terra agora."
+        semTerra = true
     }
+    val kmDeTerra = terra.sumOf { it.km }
+    avisar(
+        Etapa.TERRA,
+        when {
+            semTerra -> Achado("o serviço do mapa não respondeu", ok = false)
+            kmDeTerra >= TERRA_QUE_CONTA -> Achado("${kmDeTerra.toInt()} km de terra no caminho")
+            else -> Achado("nenhum trecho marcado no mapa")
+        },
+    )
     return DadosRota(t, postos, cidades, apoio, terra, avisos)
 }
 

@@ -244,6 +244,7 @@ fun RodaeApp() {
     /** Da viagem planejada direto para conferir a moto, passo a passo. */
     fun conferirMoto() { Oficina.inicio(); Oficina.ir(TelaRev.CONFERIR); aba = Aba.REVISAO; sub = null }
     fun voltarDoMapa() {
+        if (modoMapa == ModoMapa.PLANEJAR && Planejador.calculando) { Planejador.cancelarMontagem(); return }
         if (modoMapa == ModoMapa.PLANEJAR && Planejador.editando && Planejador.plano != null) { Planejador.editando = false; return }
         modoMapa = ModoMapa.INICIO
         if (mapaDaGaragem) { mapaDaGaragem = false; aba = Aba.GARAGEM }

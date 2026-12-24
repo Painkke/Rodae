@@ -71,6 +71,8 @@ object Planejador {
     var maxHoras by mutableIntStateOf(8)
     var calculando by mutableStateOf(false)
     var status by mutableStateOf<String?>(null)
+    /** Por que o plano não saiu. Aparece no alto do formulário. */
+    var falha by mutableStateOf<String?>(null)
     var plano by mutableStateOf<PlanoCompleto?>(null)
     var editando by mutableStateOf(true)
     var aba by mutableIntStateOf(0)
@@ -88,7 +90,16 @@ object Planejador {
         this.saida = saida
     }
 
+    /** Desiste do plano que está sendo montado. O que chegar depois é ignorado. */
+    fun cancelarMontagem() {
+        if (!calculando) return
+        Montagem.cancelar()
+        calculando = false
+    }
+
     fun novaViagem() {
+        cancelarMontagem()
+        falha = null
         plano = null; idEditando = null; editando = true; status = null
         preencher(FormPlano("", "", emptyList(), 70, 90, 8), saidaPadrao())
     }
@@ -96,6 +107,8 @@ object Planejador {
     /** Abre um plano salvo e busca a previsão do tempo de novo. */
     fun abrir(context: Context, id: String): Boolean {
         val (p, f) = carregarPlano(context, id) ?: return false
+        cancelarMontagem()
+        falha = null
         preencher(f, p.cfg.saida)
         plano = p; idEditando = p.id; editando = false; aba = 0; status = null
         atualizarClima(p)
@@ -146,7 +159,7 @@ private fun curto(nome: String) = nome.split(",").first().trim()
 
 /**
  * Faz tudo: acha os lugares, a rota, os dados do caminho, monta o roteiro e a previsão.
- * Roda fora da tela (Rede.fundo). Pode levar até 1 minuto.
+ * Roda fora da tela (Rede.fundo). Pode levar 1 ou 2 minutos: [avisar] conta cada parte que acabou.
  */
 fun calcularPlanoCompleto(
     origemTexto: String,
@@ -155,6 +168,7 @@ fun calcularPlanoCompleto(
     paradasTexto: List<String>,
     cfgBase: ConfigViagem,
     id: String,
+    avisar: (Etapa, Achado) -> Unit = { _, _ -> },
 ): PlanoCompleto {
     val (origem, origemNome) = if (origemTexto.isBlank()) {
         val aqui = minhaPosicao ?: throw IllegalStateException("ative a localização ou escreva de onde sai")
@@ -171,8 +185,10 @@ fun calcularPlanoCompleto(
     Thread.sleep(1100)
     val (destino, destinoNome) = Rede.buscarLugar(destinoTexto)?.let { it.first to curto(it.second) }
         ?: throw IllegalStateException("não encontrei \"$destinoTexto\"")
+    avisar(Etapa.LUGARES, Achado(emLista(listOf(origemNome) + paradasTexto.filter { it.isNotBlank() }.map { curto(it) } + destinoNome)))
     val rota = Rede.rota(origem, destino, meio) ?: throw IllegalStateException("não achei rota de estrada entre esses lugares")
-    val dados = buscarDadosDaRota(rota)
+    avisar(Etapa.ROTA, Achado("${fmtInt(rota.km.toInt())} km de estrada"))
+    val dados = buscarDadosDaRota(rota, avisar)
     val roteiro = montarRoteiroDe(dados, cfgBase, origemNome, destinoNome)
     val avisos = dados.avisos.toMutableList()
     val clima = try {
@@ -181,6 +197,14 @@ fun calcularPlanoCompleto(
         avisos += "Previsão do tempo indisponível agora."
         roteiro.paradas.map { null }
     }
+    avisar(
+        Etapa.CLIMA,
+        when {
+            clima.all { it == null } -> Achado("o serviço do tempo não respondeu", ok = false)
+            roteiro.paradas.indices.none { clima.getOrNull(it)?.em(roteiro.paradas[it].hora) != null } -> Achado("só dá para prever até 16 dias antes")
+            else -> Achado("de hora em hora, em cada parada")
+        },
+    )
     return PlanoCompleto(id, origemNome, destinoNome, origem, destino, meio, dados, cfgBase, roteiro, clima, sugerirSaida(roteiro, clima), avisos)
 }
 
@@ -291,7 +315,8 @@ private fun calcular(context: Context, moto: Moto, abastecimentos: List<Abasteci
         return
     }
     Planejador.calculando = true
-    Planejador.status = "Buscando rota, postos, cidades, estrada de terra e clima… pode levar 1 a 2 minutos em viagens longas."
+    Planejador.status = null
+    Planejador.falha = null
     val consumo = consumoMedio(moto, abastecimentos)
     val cfg = ConfigViagem(
         saida = Planejador.saida,
@@ -308,25 +333,41 @@ private fun calcular(context: Context, moto: Moto, abastecimentos: List<Abasteci
     val meio = Planejador.paradas.toList()
     val id = Planejador.idEditando ?: "p${System.currentTimeMillis()}"
     val form = Planejador.form()
+    val pedido = Montagem.comecar(origem, destino, System.currentTimeMillis())
+    fun avisar(e: Etapa, a: Achado) {
+        if (!Montagem.vale(pedido)) throw MontagemCancelada()
+        Rede.naTela { if (Montagem.vale(pedido)) Montagem.acabou(e, a, System.currentTimeMillis()) }
+    }
     Rede.fundo(
-        { calcularPlanoCompleto(origem, pos, destino, meio, cfg, id) },
+        { calcularPlanoCompleto(origem, pos, destino, meio, cfg, id, ::avisar) },
         ok = { r ->
-            try { salvarPlano(context, r, form) } catch (e: Exception) { }
-            Planejador.idEditando = r.id
-            Planejador.versaoLista++
-            Planejador.calculando = false
-            Planejador.plano = r
-            Planejador.editando = false
-            Planejador.aba = 0
-            Planejador.status = null
+            if (Montagem.vale(pedido)) {
+                try { salvarPlano(context, r, form) } catch (e: Exception) { }
+                Planejador.versaoLista++
+                Montagem.terminar()
+                // Um instante para ver a motinho chegar na bandeira
+                Rede.naTela(900) {
+                    if (Montagem.vale(pedido)) {
+                        Planejador.idEditando = r.id
+                        Planejador.calculando = false
+                        Planejador.plano = r
+                        Planejador.editando = false
+                        Planejador.aba = 0
+                    }
+                }
+            }
         },
-        erro = { Planejador.calculando = false; Planejador.status = "Não deu: $it" },
+        erro = { if (Montagem.vale(pedido)) { Planejador.calculando = false; Planejador.falha = "Não deu para montar o plano: ${it.removePrefix("Algo deu errado: ").replaceFirstChar(Char::lowercase)}" } },
     )
 }
 
 /** O formulário da viagem, com os planos já salvos em cima. */
 @Composable
 fun TelaFormViagem(moto: Moto, abastecimentos: List<Abastecimento>, permitido: Boolean, permitir: () -> Unit, voltar: () -> Unit, sos: () -> Unit) {
+    if (Planejador.calculando) {
+        TelaMontando(Planejador::cancelarMontagem)
+        return
+    }
     val context = LocalContext.current
     val consumo = consumoMedio(moto, abastecimentos)
     val autonomia = consumo * moto.tanque
@@ -338,6 +379,7 @@ fun TelaFormViagem(moto: Moto, abastecimentos: List<Abastecimento>, permitido: B
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Planejador.falha?.let { Recado(it) }
             ListaPlanos()
             Cartao {
                 Subtitulo(if (Planejador.idEditando != null) "Para onde?" else "Viagem nova: para onde?")
@@ -396,7 +438,7 @@ fun TelaFormViagem(moto: Moto, abastecimentos: List<Abastecimento>, permitido: B
                     }
                 }
             }
-            PixelButton(if (Planejador.calculando) "Montando o plano…" else "Montar o plano", { if (!Planejador.calculando) calcular(context, moto, abastecimentos) }, Modifier.fillMaxWidth(), enabled = !Planejador.calculando)
+            PixelButton("Montar o plano", { calcular(context, moto, abastecimentos) }, Modifier.fillMaxWidth())
             Planejador.status?.let { Text(it, style = body(15, if (it.startsWith("Não")) DarkOrange else Slate)) }
             if (Planejador.idEditando != null) TextButton(onClick = { Planejador.novaViagem() }) { Text("Começar uma viagem nova (em branco)", style = body(15, Slate)) }
         }
@@ -418,7 +460,7 @@ private fun ListaPlanos() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(
                     Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Abrir") {
-                        if (!Planejador.abrir(context, r.id)) Planejador.status = "Não consegui abrir esse plano."
+                        if (!Planejador.abrir(context, r.id)) Planejador.falha = "Não consegui abrir esse plano."
                     }.padding(vertical = 6.dp),
                 ) {
                     Text(r.titulo, style = body(16, if (passou) Slate else Tinta, FontWeight.Bold), maxLines = 1)
@@ -427,7 +469,7 @@ private fun ListaPlanos() {
                         style = body(13, Slate),
                     )
                 }
-                TextButton(onClick = { if (!Planejador.abrir(context, r.id)) Planejador.status = "Não consegui abrir esse plano." }) {
+                TextButton(onClick = { if (!Planejador.abrir(context, r.id)) Planejador.falha = "Não consegui abrir esse plano." }) {
                     Text("Abrir", style = body(14, DarkOrange, FontWeight.SemiBold))
                 }
                 TextButton(onClick = { apagar = r }) { Text("Apagar", style = body(13, Slate)) }
@@ -620,25 +662,6 @@ fun prepararBagagem(context: Context, p: PlanoCompleto) {
     val store = Store(context)
     store.salvarTexto("bagagemTipos", tiposDeBagagem(p).joinToString("|"))
     store.salvarTexto("bagagemFeitos", "")
-}
-
-/** Texto do plano para mandar à família. */
-fun textoDoPlano(p: PlanoCompleto): String = buildString {
-    val r = p.roteiro
-    appendLine("Vou viajar de moto: ${p.origemNome} → ${p.destinoNome} (${r.kmTotal.toInt()} km).")
-    appendLine("Saída: ${fmtDia(r.paradas.first().hora)} às ${fmtHora(r.paradas.first().hora)}.")
-    r.dias.dropLast(1).forEach { appendLine("Dia ${it.dia}: durmo em ${it.termina}.") }
-    appendLine("Chegada prevista: ${fmtDia(r.chegada)} por volta das ${fmtHora(r.chegada)}.")
-    val ps = r.paradas.filter { it.tipo == TipoParada.ABASTECER || it.tipo == TipoParada.FIM_DIA }
-    if (ps.isNotEmpty()) appendLine("Paradas: " + ps.joinToString(", ") { "${it.nome} (${fmtHora(it.hora)})" } + ".")
-    append("Plano feito no Rodaê.")
-}
-
-fun enviarPlano(context: Context, p: PlanoCompleto) {
-    val st = Store(context)
-    val fone = st.prefsTexto("contatoFone")
-    val txt = textoDoPlano(p)
-    if (!fone.isNullOrBlank()) mandarWhatsApp(context, fone, txt) else compartilharTexto(context, txt)
 }
 
 /** Marcadores e linhas do plano para o mapa (terra em amarelo). */

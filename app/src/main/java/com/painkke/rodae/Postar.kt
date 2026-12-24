@@ -41,7 +41,7 @@ object Postar {
     var pendente by mutableStateOf<PedidoPostar?>(null)
 }
 
-private fun instalado(context: Context, pacote: String): Boolean =
+fun instalado(context: Context, pacote: String): Boolean =
     context.packageManager.getLaunchIntentForPackage(pacote) != null
 
 private fun intentEnvio(context: Context, p: PedidoPostar): Intent {
@@ -53,7 +53,7 @@ private fun intentEnvio(context: Context, p: PedidoPostar): Intent {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }
 
-private fun enviarPara(context: Context, p: PedidoPostar, pacote: String?) {
+fun enviarPara(context: Context, p: PedidoPostar, pacote: String?) {
     val i = intentEnvio(context, p)
     try {
         if (pacote != null) context.startActivity(i.setPackage(pacote))

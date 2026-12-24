@@ -88,9 +88,26 @@ private fun prepararQuadro(context: Context, p: PlanoCompleto, k: ChaveQuadro): 
     val v = if (k.faixa > 0) Vista.enquadrar(t.pontos, w, ALT_MAPA, 16, 20 + k.faixa, 16, BASE) else Vista.enquadrar(t.pontos, w, ALT_MAPA, 16, 18, k.nota + 10, BASE)
     val m = desenharMapa(dados, v, nevoa = 0f)
     riscarVias(m)
+    val (_, rota, figuras) = desenharMapaDoPlano(m, p)
+    val (px, qw, qh) = montarQuadro(m, k.topo, LADO, 4, k.noite)
+    return QuadroPronto(imagemDePixels(px, qw, qh), LADO + 4, k.topo + 4, v, rota, figuras)
+}
+
+/** O mapa do plano com tudo desenhado: a linha da rota e as figuras, para os nomes desviarem delas. */
+data class MapaDoPlano(val desenho: DesenhoMapa, val rota: List<Pair<Int, Int>>, val figuras: List<Caixa>)
+
+/**
+ * Põe no mapa [m] a rota, as sedes dos municípios, os alfinetes numerados, onde dorme, a chegada e a garagem.
+ * Fora do estado desenhado ([noEstado] falso), as cidades são as do próprio caminho. Sem [alfinetes], as
+ * abastecidas não aparecem.
+ */
+fun desenharMapaDoPlano(m: DesenhoMapa, p: PlanoCompleto, noEstado: Boolean = true, alfinetes: Boolean = true): MapaDoPlano {
+    val v = m.vista
+    val t = p.dados.trajeto
     riscarRota(m, t.pontos, t.kms(), p.dados.terra)
     val figuras = mutableListOf<Caixa>()
-    dados.municipios.forEach { if (distanciaKm(it.sede, t.pontos.first()) > 12) m.figura(FIG_VILA, v.x(it.sede), v.y(it.sede), 2, 2) }
+    if (!noEstado) p.dados.cidades.filter { it.tipo != "village" && it.km > 12 && it.km < t.kmTotal - 12 }.forEach { m.figura(FIG_VILA, v.x(it.ponto), v.y(it.ponto), 2, 2) }
+    else m.dados.municipios.forEach { if (distanciaKm(it.sede, t.pontos.first()) > 12) m.figura(FIG_VILA, v.x(it.sede), v.y(it.sede), 2, 2) }
     fun em(x: Parada) = (x.ponto ?: t.ponto(x.km)).let { v.x(it) to v.y(it) }
     val numeros = numerosDasParadas(p.roteiro)
     // Posto colado na chegada ou em onde dorme: fica só a bandeira ou a cama, sem um alfinete sobrando atrás
@@ -98,7 +115,7 @@ private fun prepararQuadro(context: Context, p: PlanoCompleto, k: ChaveQuadro): 
     p.roteiro.paradas.forEach { x ->
         val (a, b) = em(x)
         when (x.tipo) {
-            TipoParada.ABASTECER -> if (marcos.none { (c, d) -> kotlin.math.abs(c - a) <= 5 && kotlin.math.abs(d - b) <= 6 }) { m.alfinete(numeros.getValue(x), a, b); figuras += Caixa(a - 5, b - 11, 11, 12) }
+            TipoParada.ABASTECER -> if (alfinetes && marcos.none { (c, d) -> kotlin.math.abs(c - a) <= 5 && kotlin.math.abs(d - b) <= 6 }) { m.alfinete(numeros.getValue(x), a, b); figuras += Caixa(a - 5, b - 11, 11, 12) }
             TipoParada.FIM_DIA -> { m.figura(FIG_CAMA, a, b, 5, 11); figuras += Caixa(a - 5, b - 11, 11, 12) }
             TipoParada.CHEGADA -> { m.figura(FIG_CHEGADA, a, b, 1, 13); figuras += Caixa(a - 2, b - 14, 15, 16) }
             else -> {}
@@ -107,8 +124,7 @@ private fun prepararQuadro(context: Context, p: PlanoCompleto, k: ChaveQuadro): 
     val casa = v.x(t.pontos.first()) to v.y(t.pontos.first())
     m.figuraDestacada(FIG_GARAGEM, casa.first, casa.second, 12, 15)
     figuras += Caixa(casa.first - 13, casa.second - 16, 26, 18)
-    val (px, qw, qh) = montarQuadro(m, k.topo, LADO, 4, k.noite)
-    return QuadroPronto(imagemDePixels(px, qw, qh), LADO + 4, k.topo + 4, v, pixelsDaRota(v, t.pontos), figuras)
+    return MapaDoPlano(m, pixelsDaRota(v, t.pontos), figuras)
 }
 
 @Composable
@@ -225,10 +241,10 @@ private fun QuadroDoPlano(p: PlanoCompleto, voltar: () -> Unit) {
     }
 }
 
-private class NomeNoMapa(val nome: String, val detalhe: String?, val ponto: Ponto, val longe: Int, val terra: Boolean = false)
+class NomeNoMapa(val nome: String, val detalhe: String?, val ponto: Ponto, val longe: Int, val terra: Boolean = false)
 
 /** O que merece nome no mapa: a chegada, onde dorme e o maior trecho de terra. */
-private fun nomesNoMapa(p: PlanoCompleto): List<NomeNoMapa> = buildList {
+fun nomesNoMapa(p: PlanoCompleto): List<NomeNoMapa> = buildList {
     val t = p.dados.trajeto
     add(NomeNoMapa(p.destinoNome, null, t.pontos.last(), 7))
     p.roteiro.paradas.filter { it.tipo == TipoParada.FIM_DIA }.forEach { add(NomeNoMapa(it.nome, "dorme aqui", it.ponto ?: t.ponto(it.km), 8)) }
@@ -285,6 +301,8 @@ private fun Paradas(p: PlanoCompleto) {
     val context = LocalContext.current
     val r = p.roteiro
     val numeros = remember(r) { numerosDasParadas(r) }
+    var mandando by remember { mutableStateOf(false) }
+    if (mandando) JanelaFamilia(p) { mandando = false }
     if (r.alertas.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         r.alertas.sortedByDescending { it.grave }.forEach { AlertaDaViagem(it) }
     }
@@ -301,7 +319,7 @@ private fun Paradas(p: PlanoCompleto) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelButton("Enviar à família", { enviarPlano(context, p) }, Modifier.weight(1f), bg = Areia)
+        PixelButton("Enviar à família", { mandando = true }, Modifier.weight(1f), bg = Areia)
         PixelButton("Rota no Maps", { abrirRotaNoMaps(context, p.origem, p.destino, p.meio) }, Modifier.weight(1f), bg = Areia)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
