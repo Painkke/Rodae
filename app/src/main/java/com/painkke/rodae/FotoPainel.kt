@@ -224,8 +224,9 @@ fun TelaPainel(d: DadosDaRevisao) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Hodometro(km, 48.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(if (km > antes) "Rodou ${fmtInt(km - antes)} km" else if (km == antes) "O mesmo km" else "Km menor", style = pixel(22))
-                    Text(if (dia != null && dia < d.hoje) "desde ${diaPassado(dia, d.hoje)}" else "desde a última leitura", style = body(14, Slate))
+                    Text(if (km > antes) "Rodou ${fmtInt(km - antes)} km" else if (km == antes) "O mesmo km" else "${fmtInt(antes - km)} km a menos", style = pixel(22))
+                    val ultima = if (dia != null && dia < d.hoje) diaPassado(dia, d.hoje) else "a última leitura"
+                    Text(if (km >= antes) "desde $ultima" else if (ultima.startsWith("a ")) "que n$ultima" else "que em $ultima", style = body(14, Slate))
                 }
             }
             avisoDoKm(km, antes)?.let { Recado(it) }
@@ -264,7 +265,7 @@ private fun MudancaDasPecas(d: DadosDaRevisao, antes: Int, km: Int) {
                 ArteDaPeca(arteDaPeca(i.id, d.perfil), 24.dp)
                 Text(peca(i.id).nome, style = body(16, Tinta, FontWeight.Bold), modifier = Modifier.weight(1f))
                 if (km != antes) {
-                    Text(fmtInt(i.faltaKm(antes)!!.coerceAtLeast(0)), style = body(14, Slate))
+                    Text(i.faltaKm(antes)!!.let { if (it < 0) "passou ${fmtInt(-it)}" else fmtInt(it) }, style = body(14, Slate))
                     Icone(SETINHA, DarkOrange, 14.dp)
                 }
                 Text(textoDaFalta(falta), style = pixel(17, if (falta <= 0) DarkOrange else Tinta))
@@ -362,7 +363,7 @@ fun DesdeOUltimo(i: ItemRevisao, paradas: List<PontoDoCaminho>, d: DadosDaRevisa
             val passou = p.tipo == PontoDoCaminho.Tipo.PROXIMO && p.km <= d.km
             val quando = p.dia?.let { dia -> if (p.tipo == PontoDoCaminho.Tipo.PROXIMO) laPor(dia, d.hoje) else if (dia == d.hoje) "hoje" else diaPassado(dia, d.hoje) }
             val (nome, detalhe) = when (p.tipo) {
-                PontoDoCaminho.Tipo.SERVICO -> (if (i.ultima == 0) "Moto nova" else s.registro) to listOfNotNull(quando, feito?.porQuem?.ifEmpty { null }).joinToString(", ")
+                PontoDoCaminho.Tipo.SERVICO -> (if (i.ultima == 0) "Moto nova" else s.registro) to listOfNotNull(quando, feito?.porQuem?.ifEmpty { null }?.let { if (it == "Você mesmo") "você mesmo" else it }).joinToString(", ")
                 PontoDoCaminho.Tipo.LEITURA, PontoDoCaminho.Tipo.AGORA -> "Rodou ${fmtInt(p.km - i.ultima)} km" to (quando ?: "")
                 PontoDoCaminho.Tipo.PROXIMO -> (if (passou) "Era a hora de ${s.verbo.lowercase()}" else "${s.verbo} de novo") to (quando ?: "")
             }
