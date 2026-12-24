@@ -11,8 +11,8 @@ android {
         applicationId = "com.painkke.rodae"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "0.11.1"
+        versionCode = 30
+        versionName = "0.12.0"
     }
 
     // Chave fixa: todo APK gerado pelo GitHub Actions sai com a mesma assinatura,

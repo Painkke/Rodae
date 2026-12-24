@@ -821,7 +821,8 @@ fun pedidosDaRevisao(itens: List<ItemRevisao>, alvo: Int, cada: Int, ag: Agenda,
     val pecas = itens.filter { it.id != "calibragem" }.map { i ->
         val porKm = i.intervalo > 0 && i.ultima + i.intervalo <= limite
         val porDia = i.dias > 0 && i.ultimaData > 0 && dia != null && diaDe(i.ultimaData) + i.dias <= dia + 30
-        val entra = porKm || porDia || i.saber == Saber.FALTA || i.saber == Saber.NAO_LEMBRA
+        // Freio e corrente se olham em toda revisão, mesmo fora do prazo deles
+        val entra = porKm || porDia || i.saber == Saber.FALTA || i.saber == Saber.NAO_LEMBRA || i.id == "freio" || i.id == "corrente"
         val detalhe = when {
             !entra && i.intervalo > 0 -> "só aos ${fmtInt(i.ultima + i.intervalo)} km"
             !entra && i.dias > 0 && i.ultimaData > 0 -> "só em ${quando(diaDe(i.ultimaData) + i.dias, ag.hoje)}"

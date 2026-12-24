@@ -66,14 +66,19 @@ def reta(pontos):
 def plano_curto(agora_ms, tipo):
     """Outros formatos de viagem: "jari" (rota deitada, dentro do estado) e "fora" (longe do mapa em pixel, nomes compridos)."""
     pl = plano(agora_ms); _, sedes = ler_mapa()
-    if tipo == "jari":
+    if tipo == "porto":
+        # O bate e volta de sábado, do desenho da revisão: 113 km de ida
+        rota, _ = rota_oiapoque(); r = rota[:next(i for i, x in enumerate(acumulado(rota)) if x >= 103)]; de, ate, total, saindo = "Macapá", "Porto Grande", 113.0, "Posto da BR"
+        t = time.localtime(agora_ms / 1000); d = (5 - t.tm_wday) % 7 or 7
+        pl["cfg"]["saida"] = int(time.mktime((t.tm_year, t.tm_mon, t.tm_mday + d, 5, 30, 0, 0, 0, -1)) * 1000)
+    elif tipo == "jari":
         r = reta([sedes["Macapá"], sedes["Mazagão"], sedes["Laranjal do Jari"]]); de, ate, total, saindo = "Onde você está", "Laranjal do Jari", 268.0, "Mazagão"
     else:
         r = reta([(-20.8113, -49.3758), (-21.3, -50.4), (-22.1207, -51.3882)]); de, ate, total, saindo = "São José do Rio Preto", "Presidente Prudente", 262.0, "Araçatuba"
     ac = acumulado(r, total); lug = lambda k, nome, tipo="": {"km": k, "nome": nome, "tipo": tipo, "p": p(no_km(r, ac, k))}
     pl.update(titulo=f"{de} → {ate}", km=total, dias=1, origemNome=de, destinoNome=ate, origem=p(r[0]), destino=p(r[-1]), terra=[[60.0, 150.0]] if tipo == "jari" else [],
-              postos=[lug(1, "Posto da Saída"), lug(100, "Auto Posto Beira Rio"), lug(190, "Posto Boa Viagem"), lug(total - 1, "Posto Central")],
-              cidades=[lug(100, saindo, "town"), lug(190, "Vila do Meio", "village"), lug(total - 1, ate, "town")], apoio=pl["apoio"][:3])
+              postos=[lug(1, "Posto da Saída"), lug(total * .4, "Auto Posto Beira Rio"), lug(total * .7, "Posto Boa Viagem"), lug(total - 1, "Posto Central")],
+              cidades=[lug(total * .4, saindo, "town"), lug(total * .7, "Vila do Meio", "village"), lug(total - 1, ate, "town")], apoio=pl["apoio"][:3])
     pl["trajeto"] = {"kmTotal": total, "pontos": [[round(a, 5), round(b, 5)] for a, b in r]}
     pl["form"].update(origem="" if tipo == "jari" else de, destino=ate)
     return pl
@@ -126,6 +131,39 @@ def prefs(agora_ms, tema="claro", grande=False, muitas=False):
         d["carimbos"] = json.dumps({f"{m}/AP": agora_ms - 5 * dia for m in ("Macapá", "Santana", "Mazagão", "Porto Grande", "Ferreira Gomes", "Tartarugalzinho", "Amapá", "Calçoene", "Oiapoque", "Itaubal")})
         d["viagens"] = json.dumps([{"id": "1797000000000", "inicio": agora_ms - 5 * dia, "fim": agora_ms - 5 * dia + 7_200_000, "km": 96.4, "velMax": 82.0}])
     return d
+
+
+# As peças de cada tipo de moto: (km da última vez ou None, dias atrás, intervalo em km, prazo em dias)
+PERFIS = {
+    "street": dict(transmissao="corrente", discoFrente=False, discoTras=False, radiador=False, manete=False),
+    "scooter": dict(transmissao="correia", discoFrente=True, discoTras=False, radiador=True, manete=False),
+    "trail": dict(transmissao="corrente", discoFrente=True, discoTras=True, radiador=False, manete=True),
+    "bigtrail": dict(transmissao="corrente", discoFrente=True, discoTras=True, radiador=True, manete=True),
+    "esportiva": dict(transmissao="corrente", discoFrente=True, discoTras=True, radiador=True, manete=True),
+    "custom": dict(transmissao="carda", discoFrente=True, discoTras=True, radiador=True, manete=True),
+}
+NOMES = dict(oleo="Óleo do motor", corrente="Corrente", relacao="Kit relação", correia="Correia", oleo_trans="Óleo da transmissão", oleo_carda="Óleo do cardã", freio="Freios", fluido="Fluido de freio",
+             radiador="Líquido do radiador", pneus="Pneus", calibragem="Calibragem", vela="Vela", filtro="Filtro de ar", filtro_oleo="Filtro de óleo")
+
+
+def revisao(agora_ms, tipo="street"):
+    """A revisão já montada, com as peças do desenho: uma vencida, uma perto e o resto em dia. Junta com [prefs]."""
+    dia = 86_400_000
+    k = 7302
+    u = {"oleo": (6702, 21, 1000, 365), "corrente": (6750, 18, 500, 0), "relacao": (0, 0, 15000, 0), "correia": (0, 0, 8000, 0), "oleo_trans": (2100, 300, 12000, 730), "oleo_carda": (2100, 300, 20000, 730),
+         "freio": (5800, 60, 6000, 0), "fluido": (0, 742 if tipo == "trail" else 200, 0, 730), "radiador": (0, 200, 0, 730), "pneus": (0, 0, 12000, 0), "calibragem": (k, 14, 0, 15), "vela": (0, 0, 12000, 0),
+         "filtro": (0, 0, 8000 if tipo == "trail" else 18000, 0), "filtro_oleo": (2000, 200, 10000, 0)}
+    manual = {"oleo": "10W-30, 0,8 L", "corrente": "", "vela": "CPR8EA-9"}
+    itens = [{"id": i, "nome": NOMES[i], "intervalo": iv, "ultima": km_, "dias": d, "ultimaData": agora_ms - ha * dia if ha else 0, "saber": "certo", "origem": "manual" if i in manual else "sugestao", "nota": manual.get(i, "")}
+             for i, (km_, ha, iv, d) in u.items()]
+    m = lambda ha, km_, ids, valor=0, quem="", nome="", garantia=0, geral=0: {"data": agora_ms - ha * dia, "km": km_, "itens": ids, "valor": valor, "noPrazo": ids[:1], "quem": quem, "nome": nome, "garantia": (agora_ms // dia + garantia) if garantia else 0, "foto": "", "geral": geral}
+    feitas = [m(90, 4710, ["oleo"], 42, "mecanico", "Zé"), m(60, 5800, ["oleo", "freio_ok", "valvula", "rodas"], 120, "mecanico", "Zé", 30, 6000), m(21, 6702, ["oleo"], 45, "mecanico", "Zé", 69), m(18, 6750, ["corrente"], 0, "eu")]
+    return {
+        "itens": json.dumps(itens), "manutencoes": json.dumps(feitas), "tipoMoto": tipo, "perfilMoto": json.dumps(PERFIS[tipo]), "ritmoPorDia": "30",
+        "cuidador": json.dumps({"quem": "mecanico", "nome": "Zé da Oficina", "fone": "96 99999-0000", "lugar": "Oficina do Zé, Macapá"}), "calibragem": "25,29,36", "revisaoGeral": "6000,6000",
+        "corMoto": {"street": "azul", "scooter": "vermelha", "trail": "verde", "bigtrail": "branca", "esportiva": "amarela", "custom": "preta"}[tipo],
+        "abastecimentos": json.dumps([{"data": agora_ms - 2 * dia, "km": 0.0, "litros": 3.05, "preco": 6.44, "odometro": 7302.0, "cheio": True, "valorPago": 19.64}]),
+    }
 
 
 def xml(d):

@@ -1,6 +1,6 @@
 """Abre o app num celular virtual, passa pelas telas e fotografa cada uma.
 
-Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando ou planejar.
+Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando, planejar ou revisao.
 """
 import json, re, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
@@ -26,10 +26,10 @@ def guardar(caminho, texto):
     subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p {pasta} && cat > {caminho}'"], input=texto.encode(), check=True, timeout=60)
 
 
-def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None):
+def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None):
     sh(f"am force-stop {PKG}")
     agora = int(time.time() * 1000)
-    guardar("shared_prefs/rodae.xml", dados.xml(dados.prefs(agora, tema, grande, muitas)))
+    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **(dados.revisao(agora, moto) if moto else {})}))
     sh(f"run-as {PKG} rm -rf files/planos")
     if com_plano:
         pl = dados.plano_curto(agora, tipo) if tipo else dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
@@ -119,14 +119,7 @@ def telas(tema):
         if tocar("Para onde vamos", 2): sh("input text 'Itaubal'"); time.sleep(1.5); foto(f"{k}11_mapa_teclado"); tocar("Planejar", 3, exato=True); foto(f"{k}12_form"); descer(); foto(f"{k}13_form2"); descer(); foto(f"{k}14_form3"); voltar()
         tocar("Mapa", 3, exato=True); tocar("Postos", 4, exato=True); foto(f"{k}15_perto_sem_permissao"); voltar()
     tocar("Revisão", 4, exato=True); foto(f"{k}16_revisao"); caiu("revisão")
-    # Tocar numa peça abre com o serviço dela pronto para registrar
-    if tocar("Lubrificar corrente", 2):
-        foto(f"{k}16b_corrente")
-        if tocar("Mudar o intervalo", 2): foto(f"{k}16c_corrente_intervalo"); tocar("Voltar", 1.5, exato=True)
-        tocar("Registrar", 1, exato=True); foto(f"{k}16d_corrente_registrada"); caiu("registrar a corrente")
-    if tocar("Pneus", 2): foto(f"{k}16e_pneus"); voltar()
-    if tocar("Histórico", 2): foto(f"{k}17_historico")
-    if tocar("Registrar manuten", 2): foto(f"{k}18_registrar"); voltar()
+    if tocar("Estrada", 3, exato=True): foto(f"{k}17_estrada"); caiu("estrada")
     tocar("Abastecer", 3, exato=True); foto(f"{k}19_abastecer"); descer(); foto(f"{k}20_abastecer2")
     tocar("Mais", 3, exato=True); foto(f"{k}21_mais"); caiu("mais"); descer(); foto(f"{k}22_mais2")
     for i, n in enumerate(("Medalhas", "Passaporte de cidades", "Desafios", "Minha moto", "Checklist", "Diário de viagem", "Retrospectiva", "Minhas viagens", "Ajustes", "Emergência")):
@@ -199,5 +192,75 @@ def planejar():
     voltar(3); foto("n10_garagem"); caiu("voltar do plano"); tocar("Mapa", 5, exato=True); foto("n11_mapa")
 
 
-{"planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+def revisao():
+    """A aba Revisão: quem já usava o app monta a dela, e depois como ela fica em cada tipo de moto."""
+    def aba(): tocar("Revisão", 4, exato=True)
+
+    def topo():
+        for _ in range(3): sh("input swipe 540 900 540 2000 120")
+        time.sleep(1)
+
+    # Dados do jeito da v0.11.1: a barra de quem nunca foi registrado não pode aparecer cheia
+    preparar("claro", tipo="porto"); abrir(6); aba(); foto("r01_quem_ja_usava"); caiu("revisão, dados antigos"); descer(); foto("r01b_rolada"); topo()
+    if tocar("Começar", 3, exato=True):
+        tocar("Tambor", 1, exato=True); tocar("Automática", 1, exato=True, rolar=1); foto("r02_sua_moto"); tocar("Continuar", 3, exato=True); foto("r03_quem_cuida")
+        if tocar("Nome", 1, exato=True): sh("input text 'Ze'"); time.sleep(1); voltar(1)
+        if tocar("WhatsApp com DDD", 1): sh("input text '96999990000'"); time.sleep(1); voltar(1)
+        foto("r04_quem_preenchido"); tocar("Continuar", 3, exato=True)
+        for i in range(12):
+            if not achar("Acertar a revisão"): break
+            foto(f"r05_acertar_{i:02d}")
+            if i == 1 and tocar("Sei o km", 1): sh("input text '6900'"); time.sleep(1); foto("r05_digitando"); voltar(1); tocar("Pronto", 2, exato=True); continue
+            for r in ("Uns 30 km", "Nunca", "Faz umas semanas", "Faz uns meses", "Não lembro"):
+                if achar(r): tocar(r, 2); break
+        caiu("montar a revisão"); foto("r06_montada"); tocar("Estrada", 3, exato=True); foto("r07_estrada_montada")
+    for tema in ("claro", "escuro"):
+        k = "s" if tema == "claro" else "t"
+        preparar(tema, tipo="porto", moto="street"); abrir(6); aba(); foto(f"{k}01_pecas"); caiu("peças"); descer(); foto(f"{k}02_pecas_roladas"); topo()
+        if tocar("Óleo do motor", 2): foto(f"{k}03_oleo_escolhido")
+        if tocar("Como fazer", 4, exato=True): foto(f"{k}04_ficha_oleo"); descer(); foto(f"{k}05_ficha_oleo2"); caiu("ficha do óleo"); voltar(2)
+        tocar("Corrente,", 2)
+        if tocar("Lubrifiquei", 2, exato=True): foto(f"{k}06_lubrifiquei"); voltar(1)
+        if tocar("Como fazer", 4, exato=True): foto(f"{k}07_ficha_corrente"); descer(); foto(f"{k}08_ficha_corrente2"); caiu("ficha da corrente"); voltar(2)
+        if tocar("Freios,", 2) and tocar("Olhei", 2, exato=True): foto(f"{k}09_olhei_freio"); voltar(1)
+        tocar("Estrada", 4, exato=True); foto(f"{k}10_estrada"); caiu("estrada"); descer(); foto(f"{k}11_estrada2"); topo()
+        if tocar("Revisão dos", 4, rolar=2): foto(f"{k}12_revisao_geral"); descer(); foto(f"{k}13_revisao_geral2"); caiu("revisão geral")
+        if tocar("Mandar a lista", 3): foto(f"{k}14_lista_pronta"); voltar(2)
+        if tocar("Já fiz, registrar", 3): foto(f"{k}15_registrar"); descer(); foto(f"{k}16_registrar2"); caiu("registrar a revisão"); voltar(2)
+        voltar(2); tocar("Peças", 3, exato=True)
+        if tocar("Prazos", 3, exato=True, rolar=2):
+            foto(f"{k}17_prazos"); descer(); foto(f"{k}18_prazos2"); topo()
+            if tocar("Vela", 2, exato=True): foto(f"{k}19_prazo_da_vela"); voltar(1)
+            if tocar("Calibragem", 2, exato=True, rolar=1): foto(f"{k}20_calibragem"); voltar(1)
+            if tocar("Escolher outras", 2): foto(f"{k}21_outras_pecas"); voltar(1)
+            voltar(2); caiu("prazos")
+        if tocar("Histórico", 3, exato=True, rolar=2): foto(f"{k}22_historico"); caiu("histórico"); voltar(2)
+        topo()
+        if tocar("Conferir a moto", 4, rolar=2):
+            for i in range(9):
+                foto(f"{k}23_conferir_{i}")
+                if not tocar("Tudo certo", 2, exato=True) or not achar("Tudo certo", exato=True): break
+            foto(f"{k}24_pronta"); caiu("conferir"); voltar(2)
+        topo(); tocar("Moto conferida", 4, rolar=2)
+        for i in range(8):
+            if not achar("Tudo certo", exato=True): break
+            tocar("Precisa de cuidado" if i in (1, 3) else "Tudo certo", 2, exato=True)
+        foto(f"{k}25_falta_cuidar"); caiu("falta cuidar")
+    # Registrar de verdade: a corrente vencida passa a em dia, e a revisão geral anda para a próxima
+    preparar("claro", tipo="porto", moto="street"); abrir(6); aba(); tocar("Lubrifiquei", 2, exato=True); tocar("Registrar", 2, exato=True); foto("u01_registrada"); caiu("registrar")
+    tocar("Estrada", 3, exato=True); foto("u02_estrada_depois")
+    if tocar("Revisão dos", 3, rolar=2) and tocar("Já fiz, registrar", 3) and tocar("Salvar", 3, exato=True): foto("u03_depois_da_revisao"); caiu("salvar a revisão")
+    for m in ("scooter", "trail", "bigtrail", "esportiva", "custom"):
+        preparar("claro", tipo="porto", moto=m); abrir(6); aba(); foto(f"m_{m}1_pecas"); caiu(f"peças, {m}"); tocar("Estrada", 3, exato=True); foto(f"m_{m}2_estrada")
+        if m in ("scooter", "custom"): voltar(2); aba(); tocar("Peças", 2, exato=True); tocar("Como fazer", 3, exato=True); foto(f"m_{m}3_ficha"); caiu(f"ficha, {m}")
+    # Letras grandes, letra grande do celular e tela pequena
+    preparar("claro", grande=True, tipo="porto", moto="scooter"); abrir(6); aba(); foto("x01_letras_grandes"); tocar("Estrada", 3, exato=True); foto("x02_letras_grandes_estrada"); caiu("letras grandes")
+    sh("settings put system font_scale 1.3"); time.sleep(2); preparar("claro", tipo="porto", moto="street"); abrir(6); aba(); foto("x03_letra_do_celular"); tocar("Lubrifiquei", 2, exato=True); foto("x04_janela"); voltar(1); tocar("Estrada", 3, exato=True); foto("x05_estrada")
+    sh("settings put system font_scale 1.0"); sh("wm size 720x1600"); sh("wm density 320"); time.sleep(3); preparar("claro", tipo="porto", moto="scooter"); abrir(7); aba(); foto("x06_tela_pequena"); tocar("Estrada", 3, exato=True); foto("x07_tela_pequena_estrada"); caiu("tela pequena")
+    sh("wm size reset"); sh("wm density reset"); time.sleep(3)
+    preparar("claro", tipo="porto", moto="trail"); abrir(5); aba()
+    print(sh(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 60 -s 11 2500", t=500)[-600:]); time.sleep(2); foto("z_monkey_revisao"); caiu("toques ao acaso na revisão")
+
+
+{"revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
 (SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")

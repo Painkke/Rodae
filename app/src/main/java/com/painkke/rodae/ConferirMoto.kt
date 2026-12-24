@@ -1,5 +1,6 @@
 package com.painkke.rodae
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,7 @@ fun TelaConferir(d: DadosDaRevisao) {
         n++
     }
 
+    BackHandler(n in 1 until passos.size) { n-- }
     if (n >= passos.size) FimDaConferencia(d, passos, falta) { n = 0; falta = emptyList() }
     else PassoDaConferencia(d, passos, n, voltar = { if (n > 0) n-- else Oficina.voltar() }, responder = ::responder)
 }

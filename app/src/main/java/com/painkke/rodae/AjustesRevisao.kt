@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -408,6 +409,7 @@ fun TelaAcertar(d: DadosDaRevisao) {
         Toast.makeText(context, "Revisão montada para a sua moto", Toast.LENGTH_SHORT).show()
     }
     fun seguir() { if (n + 1 >= total) terminar() else n++ }
+    BackHandler(n > 0) { n-- }
 
     // O ritmo vem primeiro: ele ajuda a calcular o km de "faz umas semanas"
     val id = if (pedeRitmo) ids.getOrNull(n - 1) else ids.getOrNull(n)
@@ -419,7 +421,7 @@ fun TelaAcertar(d: DadosDaRevisao) {
                 cenaComMoto(c, R.drawable.oficina_dia, tipo, d.cor) { f, m, w, h -> montarPerto(f, m, w, h, pontosDaMoto(tipo.id)[alvo] ?: (64 to 60)) }
             }) { _, _, _ ->
                 Column {
-                    TituloEscuro("Acertar a revisão", Oficina::voltar) { if (total > 0) Text("${n + 1} de $total", style = pixel(20, Cream)) }
+                    TituloEscuro("Acertar a revisão", { if (n > 0) n-- else Oficina.voltar() }) { if (total > 0) Text("${n + 1} de $total", style = pixel(20, Cream)) }
                     if (total > 0) BarraDePassos(n + 1, total, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 }
             }
