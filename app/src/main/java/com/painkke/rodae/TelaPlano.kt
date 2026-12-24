@@ -114,12 +114,14 @@ private fun prepararQuadro(context: Context, p: PlanoCompleto, k: ChaveQuadro): 
 @Composable
 fun TelaPlano(p: PlanoCompleto, moto: Moto, comecar: (PlanoCompleto) -> Unit, abrirChecklist: () -> Unit, conferirMoto: () -> Unit, voltar: () -> Unit) {
     val context = LocalContext.current
+    var apagando by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Parede)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             QuadroDoPlano(p, voltar)
             Prancheta(Modifier.offset(y = (-26).dp)) {
                 AbasDoPlano()
                 if (Planejador.aba == 0) Paradas(p) else DetalhesDoPlano(p, moto, abrirChecklist, conferirMoto)
+                PixelButton("Apagar viagem", { apagando = true }, bg = Areia)
                 p.avisos.forEach { Text(it, style = body(13, DarkOrange)) }
                 Text("Plano salvo no celular. Dados do OpenStreetMap e Open-Meteo: o mapa é colaborativo, pode faltar posto ou trecho de terra, principalmente no interior.", style = body(12, Slate))
             }
@@ -136,6 +138,12 @@ fun TelaPlano(p: PlanoCompleto, moto: Moto, comecar: (PlanoCompleto) -> Unit, ab
                 contentAlignment = Alignment.Center,
             ) { Icone(IC_LISTA, Cream) }
         }
+    }
+    if (apagando) {
+        ConfirmarApagarViagem(
+            "${p.origemNome} a ${p.destinoNome}", p.roteiro.paradas.first().hora,
+            sim = { apagando = false; Planejador.apagar(context, p.id); voltar() }, nao = { apagando = false },
+        )
     }
 }
 

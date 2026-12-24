@@ -190,6 +190,13 @@ def planejar():
     time.sleep(1)
     if tocar("Clima, gasolina", 3, rolar=2): foto("n07_detalhes"); descer(); foto("n08_detalhes2"); descer(); foto("n09_detalhes3")
     voltar(3); foto("n10_garagem"); caiu("voltar do plano"); tocar("Mapa", 5, exato=True); foto("n11_mapa")
+    # Apagar a viagem pelo próprio plano: cancelar mantém, confirmar tira do mapa
+    if tocar("Próxima viagem", 5):
+        if tocar("Apagar viagem", 2, exato=True, rolar=5):
+            foto("n12_apagar"); tocar("Cancelar", 2, exato=True); foto("n13_cancelou")
+            if not achar("Apagar viagem"): falhas.append("cancelar não voltou para o plano")
+            tocar("Apagar viagem", 2, exato=True, rolar=2); tocar("Apagar", 4, exato=True); foto("n14_apagada"); caiu("apagar a viagem")
+            if achar("Próxima viagem"): falhas.append("a viagem apagada continua no mapa")
 
 
 def revisao():

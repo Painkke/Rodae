@@ -111,6 +111,13 @@ object Planejador {
         )
     }
 
+    /** Apaga a viagem salva. Se for a que está aberta, limpa a tela dela também. */
+    fun apagar(context: Context, id: String) {
+        apagarPlano(context, id)
+        if (plano?.id == id || idEditando == id) novaViagem()
+        versaoLista++
+    }
+
     /** Troca o dia/hora da saída sem refazer a rota, e salva. */
     fun mudarSaida(context: Context, nova: Long) {
         val p = plano ?: return
@@ -428,21 +435,19 @@ private fun ListaPlanos() {
         }
     }
     apagar?.let { r ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { apagar = null },
-            title = { Text("Apagar o plano?", style = pixel(20)) },
-            text = { Text("${r.titulo} (${fmtDia(r.saida)}). Não dá para desfazer.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    apagarPlano(context, r.id)
-                    if (Planejador.plano?.id == r.id) Planejador.novaViagem()
-                    Planejador.versaoLista++
-                    apagar = null
-                }) { Text("Apagar") }
-            },
-            dismissButton = { TextButton(onClick = { apagar = null }) { Text("Cancelar") } },
-        )
+        ConfirmarApagarViagem(r.titulo, r.saida, sim = { Planejador.apagar(context, r.id); apagar = null }, nao = { apagar = null })
     }
+}
+
+@Composable
+fun ConfirmarApagarViagem(titulo: String, saida: Long, sim: () -> Unit, nao: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = nao,
+        title = { Text("Apagar esta viagem?", style = pixel(20)) },
+        text = { Text("$titulo, ${fmtDia(saida).lowercase()}. Só o plano sai do celular. Não dá para desfazer.") },
+        confirmButton = { TextButton(onClick = sim) { Text("Apagar") } },
+        dismissButton = { TextButton(onClick = nao) { Text("Cancelar") } },
+    )
 }
 
 /** Abre o calendário e depois o relógio para escolher a nova saída. */
