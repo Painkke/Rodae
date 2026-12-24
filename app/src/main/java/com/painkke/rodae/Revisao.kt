@@ -240,7 +240,7 @@ private fun PainelDaPeca(d: DadosDaRevisao, i: ItemRevisao, fazer: () -> Unit, c
 @Composable
 fun TextoDaGarantia(m: Manutencao) {
     val quem = if (m.porQuem.isEmpty()) "Serviço na garantia" else "Na garantia com ${m.porQuem}"
-    Text("$quem até ${dataBr(m.garantia)}. Deu problema? Volte lá.", style = body(14, Green, FontWeight.SemiBold))
+    Text("$quem até ${dataBr(m.garantia)}.", style = body(14, Green, FontWeight.SemiBold))
 }
 
 @Composable
@@ -457,7 +457,7 @@ private fun AbaEstrada(d: DadosDaRevisao) {
                 marcos.forEach { m ->
                     when (m) {
                         is Marco.Agora -> NaEstrada(null) { CartaoAgora(m.itens, d) { fazendo = it } }
-                        is Marco.Viagem -> NaEstrada(null, trecho = true) { CartaoDaViagem(m) }
+                        is Marco.Viagem -> NaEstrada(null, trecho = true, primeiro = m === marcos.first()) { CartaoDaViagem(m) }
                         is Marco.Cuidados -> NaEstrada(m.km) { CartaoDeCuidados(m, d) }
                         is Marco.Geral -> NaEstrada(m.km) {
                             CartaoClaro(arteDeQuem(d.cuidador.quem), m.dia?.let { quando(it, ag.hoje) } ?: "em ${fmtInt(m.km - ag.km)} km", "Revisão dos ${fmtInt(m.km)}", d.cuidador.onde, seta = true) { Oficina.ir(TelaRev.GERAL) }
@@ -510,7 +510,7 @@ private fun DesenhoDaEstrada(modifier: Modifier) {
 
 /** Uma parada na estrada: a placa do km (se tiver) à esquerda e o cartão à direita. */
 @Composable
-private fun NaEstrada(km: Int?, trecho: Boolean = false, cartao: @Composable () -> Unit) {
+private fun NaEstrada(km: Int?, trecho: Boolean = false, primeiro: Boolean = false, cartao: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth()) {
         if (trecho) {
             // O pedaço laranja no meio do asfalto é a viagem
@@ -518,8 +518,10 @@ private fun NaEstrada(km: Int?, trecho: Boolean = false, cartao: @Composable () 
                 Canvas(Modifier.matchParentSize()) {
                     val p = 2.dp.toPx().roundToInt().coerceAtLeast(1).toFloat()
                     val x = 16.dp.roundToPx() + 13 * p
-                    drawRect(Navy, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Size(4 * p, size.height))
-                    drawRect(Orange, androidx.compose.ui.geometry.Offset(x + p, p), androidx.compose.ui.geometry.Size(2 * p, size.height - 2 * p))
+                    // Sendo a primeira da lista, começa depois da motinho, para não passar por cima dela
+                    val y = if (primeiro) 18 * p else 0f
+                    drawRect(Navy, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(4 * p, size.height - y))
+                    drawRect(Orange, androidx.compose.ui.geometry.Offset(x + p, y + p), androidx.compose.ui.geometry.Size(2 * p, size.height - y - 2 * p))
                 }
             }
         }

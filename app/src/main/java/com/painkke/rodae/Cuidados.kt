@@ -601,7 +601,7 @@ fun ItemRevisao.explicacao(ag: Agenda): String {
     if (saber == Saber.FALTA) return "${servico.quando} ${fraseDaUltima(ag.hoje)}"
     val frase = when {
         saber == Saber.NAO_LEMBRA -> null
-        estado(ag.km, ag.hoje) == Estado.AGORA && mandaOTempo(ag.km, ag.hoje) && faltaDias(ag.hoje)!! < 0 -> "Passou ${tempo(-faltaDias(ag.hoje)!!)} ${if (dias >= 365) "dos" else "de"} ${tempo(dias)}.".replace("dos 1 ano", "de 1 ano")
+        estado(ag.km, ag.hoje) == Estado.AGORA && mandaOTempo(ag.km, ag.hoje) && faltaDias(ag.hoje)!! < 0 -> "Passou ${tempo(-faltaDias(ag.hoje)!!)} do prazo."
         estado(ag.km, ag.hoje) == Estado.AGORA -> "${titulo(ag.km, ag.hoje)}."
         venceNaViagem(ag) -> "${titulo(ag.km, ag.hoje)}, no meio da viagem. Faça antes de sair."
         mandaOTempo(ag.km, ag.hoje) -> "${titulo(ag.km, ag.hoje)}."
@@ -793,7 +793,7 @@ fun recadoDaViagem(itens: List<ItemRevisao>, ag: Agenda): Pair<String, Boolean> 
     if (sobra < 0) return "Não aguenta a viagem toda: ${item.servico.fazer.replaceFirstChar(Char::lowercase)} no caminho." to true
     val oque = item.servico.oque.replaceFirstChar(Char::uppercase)
     val varios = oque.startsWith("Os ") || oque.startsWith("As ")
-    return "$oque ${if (varios) "aguentam" else "aguenta"} e ${if (sobra == 1) "sobra" else "sobram"} ${fmtInt(sobra)} km." to false
+    return "$oque ${if (varios) "aguentam" else "aguenta"} e ${if (sobra == 1) "sobra" else "sobram"} ${fmtInt(sobra)}\u00A0km." to false
 }
 
 // ---------- A revisão geral ----------
@@ -853,15 +853,18 @@ private fun avisoDeViagem(ag: Agenda): String = ag.viagem?.takeIf { it.dia - ag.
     "Vou viajar ${if (it.dia == ag.hoje) "hoje" else "no dia %02d/%02d".format(d.dayOfMonth, d.monthValue)} e queria a moto pronta antes.\n\n"
 } ?: ""
 
-/** A mensagem pronta para o mecânico. A pessoa confere e muda antes de mandar. */
-fun mensagemDaRevisao(c: Cuidador, modelo: String, ag: Agenda, pedidos: List<Pedido>): String = buildString {
+/**
+ * A mensagem pronta para o mecânico. A pessoa confere e muda antes de mandar. A viagem só entra como pressa
+ * se a revisão dos [alvo] km cai antes dela ou logo depois: a que vence daqui a meses não é para já.
+ */
+fun mensagemDaRevisao(c: Cuidador, modelo: String, ag: Agenda, pedidos: List<Pedido>, alvo: Int): String = buildString {
     append("${oi(c)} Quero marcar a revisão da ${nomeDaMoto(modelo)}.\n\nEla está com ${fmtInt(ag.km)} km. A lista:\n")
     pedidos.forEach { p ->
         // Só vai entre parênteses o que a pessoa anotou do manual ("10W-30, 0,8 L")
         val nota = p.detalhe.takeIf { d -> d.any(Char::isDigit) && !d.startsWith("a cada") && !d.startsWith("só ") }
         append("• ${p.pedir}" + (if (nota != null) " ($nota)" else "") + "\n")
     }
-    append("\n${avisoDeViagem(ag)}Quanto fica, e que dia você tem?")
+    append("\n${if (alvo <= ag.kmNaVolta + 500) avisoDeViagem(ag) else ""}Quanto fica, e que dia você tem?")
 }
 
 /** A mensagem de um serviço só: "Preciso trocar a vela". [oque] começa com o verbo. */

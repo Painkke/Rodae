@@ -78,7 +78,7 @@ fun TelaRevisaoGeral(d: DadosDaRevisao) {
         rodape = {
             if (eu) PixelButton("Já fiz, registrar", { Oficina.registrar(marcados, "geral") })
             else {
-                PixelButton("Mandar a lista para ${d.paraQuem}", { Oficina.mandar(mensagemDaRevisao(c, d.moto.modelo, d.agenda, pedidos.filter { it.id in marcados })) }, enabled = marcados.isNotEmpty())
+                PixelButton("Mandar a lista para ${d.paraQuem}", { Oficina.mandar(mensagemDaRevisao(c, d.moto.modelo, d.agenda, pedidos.filter { it.id in marcados }, alvo)) }, enabled = marcados.isNotEmpty())
                 PixelButton("Já fiz, registrar", { Oficina.registrar(marcados, "geral") }, bg = Areia)
             }
         },

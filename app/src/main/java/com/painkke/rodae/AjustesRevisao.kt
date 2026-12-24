@@ -120,7 +120,7 @@ fun TelaPrazos(d: DadosDaRevisao) {
                 val calibrada = i.id == "calibragem" && d.calibragem.anotada
                 val manual = i.origem != Origem.SUGESTAO || calibrada
                 LinhaDePeca(
-                    arteDaPeca(i.id, d.perfil), i.nome, listOfNotNull(if (calibrada) d.calibragem.texto else null, "a cada ${textoDoPrazo(i.intervalo, i.dias)}", i.nota.ifBlank { null }).joinToString(". "),
+                    arteDaPeca(i.id, d.perfil), i.nome, listOfNotNull(if (calibrada) d.calibragem.texto else null, "a cada ${textoDoPrazo(i.intervalo, i.dias)}", i.nota.ifBlank { null }).joinToString("; "),
                     tocar = { mudando = i }, acao = "Mudar o prazo", forte = manual,
                 ) { TagDoPrazo(if (calibrada && i.origem == Origem.SUGESTAO) Origem.MANUAL else i.origem) }
             }
@@ -176,7 +176,7 @@ fun JanelaPrazo(d: DadosDaRevisao, i: ItemRevisao, fechar: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Preencha o que o manual pedir. Se tiver os dois, vale o que chegar primeiro.", style = body(14, Slate))
                 Campo(i.servico.aCada, km, { km = it; erro = null }, KeyboardType.Number, "km")
-                Campo("Ou a cada", meses, { meses = it; erro = null }, KeyboardType.Number, "meses")
+                Campo("Ou a cada (meses)", meses, { meses = it; erro = null }, KeyboardType.Number, "meses")
                 p.anotar?.let { Campo("$it (opcional)", nota, { nota = it }, KeyboardType.Text) }
                 EscolherOrigem(origem) { origem = it }
                 erro?.let { Text(it, style = body(14, DarkOrange)) }

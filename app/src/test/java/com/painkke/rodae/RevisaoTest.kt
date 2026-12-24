@@ -62,7 +62,7 @@ class RevisaoTest {
         assertEquals(-12, f.faltaDias(hoje))
         assertEquals(Estado.AGORA, f.estado(7302, hoje))
         assertEquals("passou 12 dias do prazo", f.situacao(7302, hoje))
-        assertEquals("Passou 12 dias dos 2 anos. Última troca em dezembro de 2024.", f.explicacao(Agenda(7302, 30.0, hoje)))
+        assertEquals("Passou 12 dias do prazo. Última troca em dezembro de 2024.", f.explicacao(Agenda(7302, 30.0, hoje)))
         val cal = itemNovo("calibragem", Moto(kmAtual = 7302)).copy(saber = Saber.CERTO, ultimaData = msDoDia(hoje - 14))
         assertEquals("Calibrar amanhã", cal.titulo(7302, hoje))
         assertEquals(Estado.PERTO, cal.estado(7302, hoje))
@@ -239,7 +239,7 @@ class RevisaoTest {
         assertEquals("em 400 km, após a viagem", pop.first { it.id == "oleo" }.resumo(ag))
         assertEquals("fazer agora", pop.first { it.id == "corrente" }.resumo(ag))
         assertEquals("Trocar em 400 km, lá pelo dia 29/12. Última troca em 03/dez, com 6.702 km.", pop.first { it.id == "oleo" }.explicacao(ag))
-        assertEquals("O óleo aguenta e sobram 84 km.", recadoDaViagem(pop, ag).first)
+        assertEquals("O óleo aguenta e sobram 84\u00A0km.", recadoDaViagem(pop, ag).first)
     }
 
     @Test fun oQueVenceNoCaminhoSeFazAntes() {
@@ -342,13 +342,15 @@ class RevisaoTest {
         val ze = Cuidador(QuemCuida.MECANICO, "Zé da Oficina", "96 99999-0000")
         val m = mensagemDaRevisao(
             ze, "Minha moto", Agenda(11620, 30.0, hoje),
-            listOf(Pedido("oleo", "Trocar o óleo", "10W-30, 0,8 L", true), Pedido("vela", "Trocar a vela", "a cada 12.000 km", true), Pedido("valvula", "Folga das válvulas", "conferir", true, "Conferir a folga das válvulas")),
+            listOf(Pedido("oleo", "Trocar o óleo", "10W-30, 0,8 L", true), Pedido("vela", "Trocar a vela", "a cada 12.000 km", true), Pedido("valvula", "Folga das válvulas", "conferir", true, "Conferir a folga das válvulas")), 12000,
         )
         assertEquals(
             "Oi, Zé! Quero marcar a revisão da moto.\n\nEla está com 11.620 km. A lista:\n• Trocar o óleo (10W-30, 0,8 L)\n• Trocar a vela\n• Conferir a folga das válvulas\n\nQuanto fica, e que dia você tem?",
             m.replace("\r", ""),
         )
-        assertTrue(mensagemDaRevisao(ze, "Pop 110i", ag, emptyList()).let { it.contains("da Pop 110i") && it.contains("no dia 26/12") })
+        assertTrue(mensagemDaRevisao(ze, "Pop 110i", ag, emptyList(), 8000).let { it.contains("da Pop 110i") && it.contains("no dia 26/12") })
+        // Revisão que só vence daqui a meses não ganha a pressa da viagem
+        assertFalse(mensagemDaRevisao(ze, "Pop 110i", ag, emptyList(), 12000).contains("viajar"))
         assertEquals("Zé, seu mecânico", ze.onde)
         assertEquals("com o seu mecânico", Cuidador().onde)
     }

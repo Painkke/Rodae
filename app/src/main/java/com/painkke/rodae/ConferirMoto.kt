@@ -171,7 +171,7 @@ private fun FimDaConferencia(d: DadosDaRevisao, passos: List<Passo>, falta: List
             val (texto, alerta) = remember(d.itens, d.agenda) { recadoDaViagem(d.itens, d.agenda) }
             Row(Modifier.fillMaxWidth().background(CartaoEscuro, FormaPixel).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box { ArteDaPeca(if (alerta) "ferramentas" else "oleo") }
-                Text("$texto São ${fmtInt(v.km)} km${if (v.idaEVolta) ", ida e volta" else ""}.", style = body(15, if (alerta) Color(0xFFFFB48A) else Cream), modifier = Modifier.weight(1f))
+                Text("$texto São ${fmtInt(v.km)}\u00A0km${if (v.idaEVolta) ", ida e volta" else ""}.", style = body(15, if (alerta) Color(0xFFFFB48A) else Cream), modifier = Modifier.weight(1f))
             }
         }
     }
