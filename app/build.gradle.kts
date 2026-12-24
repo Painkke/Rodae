@@ -64,4 +64,6 @@ dependencies {
     // Corrige a rotação das fotos da câmera
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     testImplementation("junit:junit:4.13.2")
+    // O leitor de JSON do Android não funciona fora do celular: só para os testes, não entra no app
+    testImplementation("org.json:json:20240303")
 }
