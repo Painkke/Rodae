@@ -564,8 +564,8 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
     Parte("Antes de sair") {
         itens.forEach { item ->
             val resta = item.restante(moto.kmAtual)
-            if (resta <= 0) Conferir(IC_ALERTA, DarkOrange, "${item.nome} já está vencido. Faça antes de viajar.")
-            else if (resta < r.kmTotal) Conferir(IC_ALERTA, DarkOrange, "${item.nome} vence no km $resta da viagem. Faça antes de sair.")
+            if (resta <= 0) Conferir(IC_ALERTA, DarkOrange, "${item.servico.fazer}: já passou da hora. Faça antes de viajar.")
+            else if (resta < r.kmTotal) Conferir(IC_ALERTA, DarkOrange, "${item.servico.fazer}: vence no km $resta da viagem. Faça antes de sair.")
         }
         if (itens.none { it.restante(moto.kmAtual) < r.kmTotal }) Conferir(IC_CHAVE, Green, "Revisões em dia para essa distância.")
         val ultimoDia = java.time.Instant.ofEpochMilli(r.chegada).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()

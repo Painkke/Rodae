@@ -37,10 +37,7 @@ fun agendarAvisos(context: Context) {
 /** Monta as linhas do aviso: itens da revisão e documentos perto de vencer. */
 fun linhasDeAviso(store: Store): List<String> {
     val moto = store.loadMoto()
-    val itens = itensPertoDeVencer(store.loadItens(moto), moto.kmAtual).map {
-        val r = it.restante(moto.kmAtual)
-        if (r <= 0) "${it.nome}: vencido há ${fmtInt(-r)} km" else "${it.nome}: faltam ${fmtInt(r)} km"
-    }
+    val itens = itensPertoDeVencer(store.loadItens(moto), moto.kmAtual).map { it.aviso(moto.kmAtual) }
     val docs = documentosPertoDeVencer(store.loadDocumentos()).map { (nome, dias) -> textoPrazo(nome, dias) }
     return itens + docs
 }

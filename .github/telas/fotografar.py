@@ -119,6 +119,12 @@ def telas(tema):
         if tocar("Para onde vamos", 2): sh("input text 'Itaubal'"); time.sleep(1.5); foto(f"{k}11_mapa_teclado"); tocar("Planejar", 3, exato=True); foto(f"{k}12_form"); descer(); foto(f"{k}13_form2"); descer(); foto(f"{k}14_form3"); voltar()
         tocar("Mapa", 3, exato=True); tocar("Postos", 4, exato=True); foto(f"{k}15_perto_sem_permissao"); voltar()
     tocar("Revisão", 4, exato=True); foto(f"{k}16_revisao"); caiu("revisão")
+    # Tocar numa peça abre com o serviço dela pronto para registrar
+    if tocar("Lubrificar corrente", 2):
+        foto(f"{k}16b_corrente")
+        if tocar("Mudar o intervalo", 2): foto(f"{k}16c_corrente_intervalo"); tocar("Voltar", 1.5, exato=True)
+        tocar("Registrar", 1, exato=True); foto(f"{k}16d_corrente_registrada"); caiu("registrar a corrente")
+    if tocar("Pneus", 2): foto(f"{k}16e_pneus"); voltar()
     if tocar("Histórico", 2): foto(f"{k}17_historico")
     if tocar("Registrar manuten", 2): foto(f"{k}18_registrar"); voltar()
     tocar("Abastecer", 3, exato=True); foto(f"{k}19_abastecer"); descer(); foto(f"{k}20_abastecer2")

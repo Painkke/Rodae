@@ -152,10 +152,7 @@ fun TelaGaragem(
     val oleo = itens.firstOrNull { it.id == "oleo" }
     val restante = oleo?.restante(moto.kmAtual) ?: oleoRestante(moto)
     val vencendo = itensPertoDeVencer(itens, moto.kmAtual)
-    val avisos = vencendo.map {
-        val r = it.restante(moto.kmAtual)
-        if (r <= 0) "${it.nome}: vencido há ${fmtInt(-r)} km" else "${it.nome}: faltam ${fmtInt(r)} km"
-    } + documentosPertoDeVencer(docs).map { (nome, dias) -> textoPrazo(nome, dias) } +
+    val avisos = vencendo.map { it.aviso(moto.kmAtual) } + documentosPertoDeVencer(docs).map { (nome, dias) -> textoPrazo(nome, dias) } +
         listOfNotNull(pioraNoConsumo(lista)?.let { "Consumo piorou ${fmt(it * 100, 0)}% no último tanque" })
 
     Column(Modifier.fillMaxSize().background(Fundo).verticalScroll(rememberScrollState())) {

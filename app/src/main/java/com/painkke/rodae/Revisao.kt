@@ -1,5 +1,6 @@
 package com.painkke.rodae
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,10 +46,67 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Um item da revisão: troca a cada [intervalo] km; a última foi com [ultima] km. */
+/** Um item da revisão: o serviço se repete a cada [intervalo] km; a última vez foi com [ultima] km. */
 data class ItemRevisao(val id: String, val nome: String, val intervalo: Int, val ultima: Int) {
     fun restante(kmAtual: Int): Int = ultima + intervalo - kmAtual
     fun usado(kmAtual: Int): Float = ((kmAtual - ultima).toFloat() / intervalo.coerceAtLeast(1)).coerceIn(0f, 1.2f)
+}
+
+/**
+ * Como se fala do serviço de cada peça: a corrente se lubrifica, as outras se trocam.
+ * As frases da janela, do histórico, dos avisos e do plano de viagem saem daqui.
+ */
+class Servico(
+    /** "Lubrificar a corrente" */
+    val fazer: String,
+    /** "Lubrificou a corrente?" */
+    val pergunta: String,
+    /** "Lubrificar a cada" */
+    val aCada: String,
+    /** "Última lubrificação com" */
+    val ultima: String,
+    /** "Lubrificação da corrente", o nome do serviço já feito */
+    val registro: String,
+)
+
+private fun troca(peca: String, daPeca: String) =
+    Servico("Trocar $peca", "Trocou $peca?", "Trocar a cada", "Última troca com", "Troca $daPeca")
+
+val ItemRevisao.servico: Servico
+    get() = when (id) {
+        "oleo" -> troca("o óleo", "do óleo")
+        "corrente" -> Servico(
+            "Lubrificar a corrente", "Lubrificou a corrente?", "Lubrificar a cada", "Última lubrificação com", "Lubrificação da corrente",
+        )
+        "freio" -> troca("a lona ou a pastilha", "da lona ou pastilha")
+        "pneus" -> troca("os pneus", "dos pneus")
+        "vela" -> troca("a vela", "da vela")
+        "filtro" -> troca("o filtro de ar", "do filtro de ar")
+        "relacao" -> troca("o kit relação", "do kit relação")
+        else -> Servico(nome, "Fez este serviço?", "Fazer a cada", "Última vez com", nome)
+    }
+
+/** "faltam 500 km", "chegou a hora" ou "passou 30 km do prazo". */
+fun ItemRevisao.situacao(kmAtual: Int): String {
+    val r = restante(kmAtual)
+    return when {
+        r == 1 -> "falta 1 km"
+        r > 0 -> "faltam ${fmtInt(r)} km"
+        r == 0 -> "chegou a hora"
+        else -> "passou ${fmtInt(-r)} km do prazo"
+    }
+}
+
+/** A linha dos avisos: "Lubrificar a corrente: faltam 100 km". */
+fun ItemRevisao.aviso(kmAtual: Int): String = "${servico.fazer}: ${situacao(kmAtual)}"
+
+/** O registro dos serviços [feitos] com [km], e a lista de itens já contando a partir daí. */
+fun registrarServico(
+    itens: List<ItemRevisao>, feitos: Set<String>, km: Int, valor: Double = 0.0, data: Long = System.currentTimeMillis(),
+): Pair<Manutencao, List<ItemRevisao>> {
+    val marcados = itens.filter { it.id in feitos }
+    val registro = Manutencao(data, km, marcados.map { it.id }, valor, marcados.filter { it.restante(km) >= 0 }.map { it.id })
+    return registro to itens.map { if (it.id in feitos) it.copy(ultima = km) else it }
 }
 
 data class Manutencao(
@@ -97,10 +155,10 @@ fun pioraNoConsumo(lista: List<Abastecimento>): Double? {
 /** A ordem dos alfinetes na moto e na lista. */
 private val ORDEM_PINOS = listOf("oleo", "corrente", "freio", "pneus", "vela", "filtro", "relacao")
 
-/** Quanto ainda falta para a troca, de 0 a 1. */
+/** Quanto ainda falta para o próximo serviço, de 0 a 1. */
 private fun ItemRevisao.sobra(km: Int): Float = (restante(km).toFloat() / intervalo.coerceAtLeast(1)).coerceIn(0f, 1f)
 
-/** Perto da hora de trocar: menos de 30% do intervalo. */
+/** Perto da hora: menos de 30% do intervalo. */
 private fun ItemRevisao.perto(km: Int): Boolean = sobra(km) <= 0.3f
 
 @Composable
@@ -116,6 +174,7 @@ fun TelaRevisao(
     var registrando by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<ItemRevisao?>(null) }
     var historico by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val km = moto.kmAtual
     val ordenados = remember(itens) { itens.sortedBy { i -> ORDEM_PINOS.indexOf(i.id).let { if (it < 0) 99 else it } } }
 
@@ -132,26 +191,40 @@ fun TelaRevisao(
                 if (historico) Historico(manutencoes, itens)
                 else {
                     Column { ordenados.forEachIndexed { i, item -> LinhaItem(i + 1, item, km) { editando = item } } }
-                    Text("Toque numa peça para ajustar. Os intervalos iniciais são genéricos: confira no manual da sua moto.", style = body(14, Slate))
+                    Text("Fez o serviço? Toque na peça para registrar. Os intervalos iniciais são genéricos: confira no manual da sua moto.", style = body(14, Slate))
                 }
             }
         }
         PixelButton("Registrar manutenção", { registrando = true }, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp))
     }
 
+    fun feito(m: Manutencao, novos: List<ItemRevisao>) {
+        registrar(m, novos)
+        val nomes = itens.filter { it.id in m.itens }.map { it.servico.registro }
+        val oque = if (nomes.size == 1) "${nomes[0]} registrada" else "${nomes.size} serviços registrados"
+        Toast.makeText(context, "$oque com ${fmtInt(m.km)} km", Toast.LENGTH_SHORT).show()
+    }
+
     if (registrando) {
-        DialogoManutencao(moto, ordenados, fechar = { registrando = false }) { m, novos ->
-            // A lista volta para a ordem em que fica salva
-            registrar(m, itens.map { i -> novos.first { it.id == i.id } })
+        DialogoManutencao(moto, ordenados, fechar = { registrando = false }) { feitos, kmNaHora, valor ->
+            registrarServico(itens, feitos, kmNaHora, valor).let { (m, novos) -> feito(m, novos) }
             registrando = false
         }
     }
 
     editando?.let { item ->
-        DialogoItem(item, fechar = { editando = null }) { novo ->
-            salvarItens(itens.map { if (it.id == novo.id) novo else it })
-            editando = null
-        }
+        JanelaItem(
+            item, km, manutencoes.filter { item.id in it.itens }.maxOfOrNull { it.km },
+            fechar = { editando = null },
+            registrar = { kmNaHora, valor ->
+                registrarServico(itens, setOf(item.id), kmNaHora, valor).let { (m, novos) -> feito(m, novos) }
+                editando = null
+            },
+            ajustar = { novo ->
+                salvarItens(itens.map { if (it.id == novo.id) novo else it })
+                editando = null
+            },
+        )
     }
 }
 
@@ -191,14 +264,14 @@ private fun LinhaItem(numero: Int, item: ItemRevisao, km: Int, tocar: () -> Unit
     val restante = item.restante(km)
     val perto = item.perto(km)
     Row(
-        Modifier.fillMaxWidth().pontilhado(Borda).clickable(role = Role.Button, onClickLabel = "Ajustar", onClick = tocar).heightIn(min = 54.dp).padding(vertical = 7.dp),
+        Modifier.fillMaxWidth().pontilhado(Borda).clickable(role = Role.Button, onClickLabel = "Registrar ou ajustar", onClick = tocar).heightIn(min = 54.dp).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Alfinete(numero, alerta = perto)
         Column(Modifier.weight(1f)) {
             Text(item.nome, style = body(16, Tinta, FontWeight.Bold))
             Text(
-                if (restante > 0) "faltam ${fmtInt(restante)} de ${fmtInt(item.intervalo)} km" else "vencido há ${fmtInt(-restante)} km",
+                if (restante > 0) "faltam ${fmtInt(restante)} de ${fmtInt(item.intervalo)} km" else item.situacao(km),
                 style = if (perto) body(14, DarkOrange, FontWeight.Bold) else body(14, Slate),
             )
         }
@@ -209,7 +282,7 @@ private fun LinhaItem(numero: Int, item: ItemRevisao, km: Int, tocar: () -> Unit
 @Composable
 private fun Historico(manutencoes: List<Manutencao>, itens: List<ItemRevisao>) {
     val df = remember { SimpleDateFormat("dd/MM/yy", Locale("pt", "BR")) }
-    val nomes = itens.associate { it.id to it.nome }
+    val nomes = itens.associate { it.id to it.servico.registro }
     Text("Histórico", style = pixel(22))
     if (manutencoes.isEmpty()) Text("Nada registrado ainda. O que você registrar aparece aqui, com o km e o valor.", style = body(15, Slate))
     Column {
@@ -219,7 +292,10 @@ private fun Historico(manutencoes: List<Manutencao>, itens: List<ItemRevisao>) {
                     Text("${df.format(Date(m.data))}, ${fmtInt(m.km)} km", style = body(14, Slate))
                     if (m.valor > 0) Text(reais(m.valor), style = pixel(18))
                 }
-                Text(m.itens.joinToString(", ") { nomes[it] ?: it }, style = body(16, Tinta, FontWeight.SemiBold))
+                Text(
+                    m.itens.mapIndexed { i, id -> (nomes[id] ?: id).let { if (i == 0) it else it.replaceFirstChar(Char::lowercase) } }.joinToString(", "),
+                    style = body(16, Tinta, FontWeight.SemiBold),
+                )
             }
         }
     }
@@ -230,7 +306,7 @@ private fun DialogoManutencao(
     moto: Moto,
     itens: List<ItemRevisao>,
     fechar: () -> Unit,
-    salvar: (Manutencao, List<ItemRevisao>) -> Unit,
+    salvar: (feitos: Set<String>, km: Int, valor: Double) -> Unit,
 ) {
     var marcados by remember { mutableStateOf(setOf<String>()) }
     var kmTxt by remember { mutableStateOf(moto.kmAtual.toString()) }
@@ -255,7 +331,7 @@ private fun DialogoManutencao(
                             onCheckedChange = { marcados = if (it) marcados + item.id else marcados - item.id },
                             colors = CheckboxDefaults.colors(checkedColor = Orange),
                         )
-                        Text(item.nome, style = body(14))
+                        Text(item.servico.registro, style = body(14))
                     }
                 }
                 Campo("Km na hora", kmTxt, { kmTxt = it }, KeyboardType.Number, "km")
@@ -269,14 +345,7 @@ private fun DialogoManutencao(
                 when {
                     marcados.isEmpty() -> erro = "Marque pelo menos um item."
                     km == null -> erro = "Informe o km."
-                    else -> {
-                        val noPrazo = itens.filter { it.id in marcados && it.restante(km) >= 0 }.map { it.id }
-                        val novos = itens.map { if (it.id in marcados) it.copy(ultima = km) else it }
-                        salvar(
-                            Manutencao(System.currentTimeMillis(), km, marcados.toList(), parseNum(valorTxt) ?: 0.0, noPrazo),
-                            novos,
-                        )
-                    }
+                    else -> salvar(marcados, km, parseNum(valorTxt) ?: 0.0)
                 }
             }) { Text("Salvar") }
         },
@@ -284,17 +353,65 @@ private fun DialogoManutencao(
     )
 }
 
+/**
+ * Tocar numa peça abre com o serviço dela pronto para registrar ("Lubrificou a corrente?").
+ * Mudar o intervalo fica um toque depois.
+ */
 @Composable
-private fun DialogoItem(item: ItemRevisao, fechar: () -> Unit, salvar: (ItemRevisao) -> Unit) {
+private fun JanelaItem(
+    item: ItemRevisao,
+    kmAtual: Int,
+    ultimoRegistro: Int?,
+    fechar: () -> Unit,
+    registrar: (km: Int, valor: Double) -> Unit,
+    ajustar: (ItemRevisao) -> Unit,
+) {
+    var ajustando by remember { mutableStateOf(false) }
+    if (ajustando) {
+        AjustarItem(item, voltar = { ajustando = false }, salvar = ajustar)
+        return
+    }
+    var kmTxt by remember { mutableStateOf(kmAtual.toString()) }
+    var valorTxt by remember { mutableStateOf("") }
+    var erro by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = fechar,
+        title = { Text(item.servico.pergunta, style = pixel(22)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Contando desde ${fmtInt(item.ultima)} km: ${item.situacao(kmAtual)}.", style = body(15, Slate))
+                Campo("Km na hora", kmTxt, { kmTxt = it; erro = null }, KeyboardType.Number, "km")
+                Campo("Quanto gastou (opcional)", valorTxt, { valorTxt = it }, KeyboardType.Decimal, "R$")
+                parseInt(kmTxt)?.let { Text("A próxima fica para ${fmtInt(it + item.intervalo)} km.", style = body(15, Tinta, FontWeight.SemiBold)) }
+                erro?.let { Text(it, style = body(14, DarkOrange)) }
+                BotaoCurto("Mudar o intervalo", { ajustando = true }, fundo = Areia)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val km = parseInt(kmTxt)
+                when {
+                    km == null -> erro = "Informe o km."
+                    ultimoRegistro != null && km < ultimoRegistro -> erro = "O último registro foi com ${fmtInt(ultimoRegistro)} km. Confira o número."
+                    else -> registrar(km, parseNum(valorTxt) ?: 0.0)
+                }
+            }) { Text("Registrar") }
+        },
+        dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun AjustarItem(item: ItemRevisao, voltar: () -> Unit, salvar: (ItemRevisao) -> Unit) {
     var intervalo by remember { mutableStateOf(item.intervalo.toString()) }
     var ultima by remember { mutableStateOf(item.ultima.toString()) }
     AlertDialog(
-        onDismissRequest = fechar,
-        title = { Text(item.nome, style = pixel(20)) },
+        onDismissRequest = voltar,
+        title = { Text(item.nome, style = pixel(22)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Campo("Trocar a cada", intervalo, { intervalo = it }, KeyboardType.Number, "km")
-                Campo("Última troca com", ultima, { ultima = it }, KeyboardType.Number, "km")
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Campo(item.servico.aCada, intervalo, { intervalo = it }, KeyboardType.Number, "km")
+                Campo(item.servico.ultima, ultima, { ultima = it }, KeyboardType.Number, "km")
             }
         },
         confirmButton = {
@@ -307,6 +424,6 @@ private fun DialogoItem(item: ItemRevisao, fechar: () -> Unit, salvar: (ItemRevi
                 )
             }) { Text("Salvar") }
         },
-        dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = voltar) { Text("Voltar") } },
     )
 }

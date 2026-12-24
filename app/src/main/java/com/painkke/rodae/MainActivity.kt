@@ -303,12 +303,7 @@ fun RodaeApp() {
                         visitados = visitados, proxima = proxima,
                         salvar = ::salvarMoto,
                         trocarOleo = { km ->
-                            val oleo = itens.firstOrNull { it.id == "oleo" }
-                            val noPrazo = if (oleo != null && oleo.restante(km) >= 0) listOf("oleo") else emptyList()
-                            registrarManutencao(
-                                Manutencao(System.currentTimeMillis(), km, listOf("oleo"), 0.0, noPrazo),
-                                itens.map { if (it.id == "oleo") it.copy(ultima = km) else it },
-                            )
+                            registrarServico(itens, setOf("oleo"), km).let { (m, novos) -> registrarManutencao(m, novos) }
                         },
                         fecharNovas = { novas = emptyList() },
                         irConsumo = { aba = Aba.CONSUMO },
@@ -435,7 +430,7 @@ fun TelaMoto(moto: Moto, cor: CorMoto, voltar: (() -> Unit)?, mudarCor: (CorMoto
             Campo("Consumo", consumo, { consumo = it }, KeyboardType.Decimal, "km/L", Modifier.weight(1f))
         }
         Campo("Km atual", km, { km = it }, KeyboardType.Number, "km")
-        Text("Os intervalos de óleo e das outras trocas ficam na aba Revisão.", style = body(13, Slate))
+        Text("Os intervalos do óleo e dos outros serviços ficam na aba Revisão.", style = body(13, Slate))
     }
     PixelButton("Salvar", {
         salvar(
