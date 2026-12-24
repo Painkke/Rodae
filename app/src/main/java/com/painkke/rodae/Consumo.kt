@@ -46,7 +46,7 @@ fun novaFoto(context: Context): Uri {
 }
 
 /** Lê o texto da foto no próprio celular (ML Kit, sem internet). */
-private fun lerTexto(context: Context, uri: Uri, ok: (String) -> Unit, erro: (String) -> Unit) {
+fun lerTexto(context: Context, uri: Uri, ok: (String) -> Unit, erro: (String) -> Unit) {
     try {
         val img = InputImage.fromFilePath(context, uri)
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)

@@ -59,7 +59,7 @@ fun FichaDaPeca(d: DadosDaRevisao, id: String) {
                 Text(i.titulo(d.km, d.hoje), style = pixel(24, if (e == Estado.AGORA) DarkOrange else Tinta), modifier = Modifier.weight(1f))
                 if (e != Estado.AGORA && !i.mandaOTempo(d.km, d.hoje)) i.vence(d.agenda)?.let { Text(laPor(it, d.hoje), style = body(15, Slate)) }
             }
-            if (e != Estado.FALTA_CONTAR) PixelBar(i.vida(d.km, d.hoje), if (e == Estado.OK) Green else DarkOrange)
+            Caminho(d.andamento(i))
             Text(i.fraseDaUltima(d.hoje), style = body(15, Slate))
             naGarantia(id, d.manutencoes, d.hoje)?.let { TextoDaGarantia(it) }
         }
@@ -71,6 +71,7 @@ fun FichaDaPeca(d: DadosDaRevisao, id: String) {
                 PixelButton("Pedir para ${d.paraQuem}", { Oficina.mandar(mensagemDeServico(d.cuidador, d.moto.modelo, d.agenda, i.servico.fazer + if (i.nota.isBlank()) "" else " (${i.nota})")) }, bg = Areia)
             }
         }
+        i.caminho(d.leituras, d.agenda).takeIf { it.isNotEmpty() }?.let { DesdeOUltimo(i, it, d) }
         if (passos.isNotEmpty()) {
             Column {
                 TituloDaParte("Como fazer")

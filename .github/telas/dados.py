@@ -160,6 +160,7 @@ def revisao(agora_ms, tipo="street"):
     feitas = [m(90, 4710, ["oleo"], 42, "mecanico", "Zé"), m(60, 5800, ["oleo", "freio_ok", "valvula", "rodas"], 120, "mecanico", "Zé", 30, 6000), m(21, 6702, ["oleo"], 45, "mecanico", "Zé", 69), m(18, 6750, ["corrente"], 0, "eu")]
     return {
         "itens": json.dumps(itens), "manutencoes": json.dumps(feitas), "tipoMoto": tipo, "perfilMoto": json.dumps(PERFIS[tipo]), "ritmoPorDia": "30",
+        "kmDosDias": ",".join(f"{(agora_ms - 10_800_000) // dia - ha}:{km_}" for ha, km_ in ((21, 6702), (10, 7060), (2, k))),
         "cuidador": json.dumps({"quem": "mecanico", "nome": "Zé da Oficina", "fone": "96 99999-0000", "lugar": "Oficina do Zé, Macapá"}), "calibragem": "25,29,36", "revisaoGeral": "6000,6000",
         "corMoto": {"street": "azul", "scooter": "vermelha", "trail": "verde", "bigtrail": "branca", "esportiva": "amarela", "custom": "preta"}[tipo],
         "abastecimentos": json.dumps([{"data": agora_ms - 2 * dia, "km": 0.0, "litros": 3.05, "preco": 6.44, "odometro": 7302.0, "cheio": True, "valorPago": 19.64}]),

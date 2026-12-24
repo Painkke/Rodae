@@ -64,6 +64,7 @@ fun TelaRevisao(
     proxima: ResumoPlano?,
     registrar: (Manutencao, List<ItemRevisao>) -> Unit,
     salvarItens: (List<ItemRevisao>) -> Unit,
+    mudarKm: (Int) -> Unit,
     abrirPlano: (String) -> Unit,
     mudarMoto: () -> Unit,
 ) {
@@ -81,8 +82,9 @@ fun TelaRevisao(
     val agenda = remember(moto.kmAtual, ritmo, hoje, proxima) {
         Agenda(moto.kmAtual, ritmo, hoje, proxima?.let { viagemMarcada(it.id, it.titulo, it.saida, it.km) }?.takeIf { it.dia >= hoje })
     }
+    val leituras = remember(versao, moto.kmAtual, hoje) { store.loadKms() }
     val d = DadosDaRevisao(
-        moto, cor, itens, manutencoes, abastecimentos, store, respondeu, perfil, cuidador, geral, calibragem, agenda,
+        moto, cor, itens, manutencoes, abastecimentos, store, respondeu, perfil, cuidador, geral, calibragem, agenda, leituras, mudarKm,
         registrar, salvarItens, { versao++ }, abrirPlano, mudarMoto,
     )
 
@@ -102,6 +104,8 @@ fun TelaRevisao(
             TelaRev.LISTA -> TelaListaPronta(d)
             TelaRev.REGISTRAR -> TelaRegistrar(d, assunto)
             TelaRev.CONFERIR -> TelaConferir(d)
+            TelaRev.PAINEL -> TelaPainel(d)
+            TelaRev.PROGRESSO -> TelaProgresso(d)
         }
     }
 }
@@ -145,16 +149,12 @@ private fun AbaPecas(d: DadosDaRevisao) {
                     if (semContar == 1) "Falta contar 1 peça" else "Falta contar $semContar peças", "Quando foi a última vez de cada uma", { Oficina.ir(TelaRev.ACERTAR) }, fundo = CartaoEscuro,
                 ) { Icone(IC_LISTA, Yellow) }
             }
+            CartaoDoKm(d)
             PainelDaPeca(d, item, fazer = { fazendo = item }, contar = { contando = item })
             pioraNoConsumo(d.abastecimentos)?.let { q ->
                 Recado("Consumo piorou ${fmt(q * 100, 0)}% no último tanque. Vale olhar calibragem dos pneus, freios presos e filtro de ar.")
             }
-            Column {
-                TituloDaParte("Em seguida")
-                ordem.filter { it.id != item.id }.take(3).forEach { i ->
-                    LinhaSeguinte(i, d) { Oficina.escolhida = i.id; escopo.launch { rolagem.animateScrollTo(0) } }
-                }
-            }
+            TodasAsPecas(d, ordem) { i -> Oficina.escolhida = i.id; escopo.launch { rolagem.animateScrollTo(0) } }
             FaixaConferir(d)
             CartaoDaRevisao(d)
             Atalhos(d)
@@ -226,6 +226,7 @@ private fun PainelDaPeca(d: DadosDaRevisao, i: ItemRevisao, fazer: () -> Unit, c
                 Text(peca(i.id).nome, style = pixel(28), modifier = Modifier.weight(1f))
                 EtiquetaDoEstado(e)
             }
+            Caminho(d.andamento(i))
             Text(i.explicacao(d.agenda), style = body(15, Slate))
             naGarantia(i.id, d.manutencoes, d.hoje)?.let { TextoDaGarantia(it) }
         }
@@ -241,18 +242,6 @@ private fun PainelDaPeca(d: DadosDaRevisao, i: ItemRevisao, fazer: () -> Unit, c
 fun TextoDaGarantia(m: Manutencao) {
     val quem = if (m.porQuem.isEmpty()) "Serviço na garantia" else "Na garantia com ${m.porQuem}"
     Text("$quem até ${dataBr(m.garantia)}.", style = body(14, Green, FontWeight.SemiBold))
-}
-
-@Composable
-private fun LinhaSeguinte(i: ItemRevisao, d: DadosDaRevisao, tocar: () -> Unit) {
-    val e = d.estado(i)
-    Row(
-        Modifier.fillMaxWidth().pontilhado(Borda).clickable(role = Role.Button, onClickLabel = "Ver esta peça", onClick = tocar).heightIn(min = 46.dp).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(i.servico.fazer, style = body(16, Tinta, FontWeight.Bold), modifier = Modifier.weight(1f))
-        Text(i.resumo(d.agenda), style = body(15, if (e == Estado.AGORA || i.venceNaViagem(d.agenda)) DarkOrange else Slate))
-    }
 }
 
 /** Aparece até a pessoa contar como é a moto dela. */

@@ -70,8 +70,7 @@ fun Store.loadKms(): List<Pair<Long, Int>> = prefsTexto("kmDosDias")?.split(",")
 }
 
 fun Store.anotarKm(km: Int, dia: Long = LocalDate.now().toEpochDay()) {
-    val l = loadKms().filter { it.first != dia } + (dia to km)
-    salvarTexto("kmDosDias", l.takeLast(60).joinToString(",") { "${it.first}:${it.second}" })
+    salvarTexto("kmDosDias", comLeitura(loadKms(), km, dia).takeLast(60).joinToString(",") { "${it.first}:${it.second}" })
 }
 
 /** A revisão geral: de quantos em quantos km, e qual foi a última. */

@@ -50,7 +50,7 @@ import kotlinx.coroutines.withContext
  */
 
 /** As telas de dentro da revisão. */
-enum class TelaRev { INICIO, FICHA, HISTORICO, MOTO, PRAZOS, QUEM, ACERTAR, GERAL, LISTA, REGISTRAR, CONFERIR }
+enum class TelaRev { INICIO, FICHA, HISTORICO, MOTO, PRAZOS, QUEM, ACERTAR, GERAL, LISTA, REGISTRAR, CONFERIR, PAINEL, PROGRESSO }
 
 /**
  * Onde a pessoa está na aba Revisão. Fica fora das telas para o plano da viagem abrir direto a conferência,
@@ -69,6 +69,8 @@ object Oficina {
     var marcados by mutableStateOf(setOf<String>())
     /** A lista pronta para mandar ao mecânico. */
     var mensagem by mutableStateOf("")
+    /** A foto do painel que está sendo lida. Vazio: a pessoa vai digitar o km. */
+    var fotoDoPainel by mutableStateOf("")
     /** A pessoa está montando a revisão pela primeira vez: cada tela leva à próxima. */
     var montando by mutableStateOf(false)
 
@@ -79,6 +81,9 @@ object Oficina {
     }
     fun inicio() { caminho.clear(); montando = false }
     fun registrar(ids: Set<String>, assunto: String = "") { marcados = ids; ir(TelaRev.REGISTRAR, assunto) }
+    /** Abre a leitura do painel. Tirar outra foto não empilha telas. */
+    fun lerPainel(foto: String) { fotoDoPainel = foto; if (tela != TelaRev.PAINEL) ir(TelaRev.PAINEL) }
+    fun trocar(t: TelaRev) { if (caminho.isNotEmpty()) caminho.removeAt(caminho.size - 1); ir(t) }
     fun mandar(texto: String) { mensagem = texto; ir(TelaRev.LISTA) }
 }
 
@@ -97,6 +102,10 @@ class DadosDaRevisao(
     val geral: PlanoDeRevisao,
     val calibragem: Calibragem,
     val agenda: Agenda,
+    /** O hodômetro de cada dia em que ele mudou. */
+    val leituras: List<LeituraKm>,
+    /** Guarda o km lido do painel, que vale para todas as peças. */
+    val mudarKm: (Int) -> Unit,
     val registrar: (Manutencao, List<ItemRevisao>) -> Unit,
     val salvarItens: (List<ItemRevisao>) -> Unit,
     /** Alguma coisa guardada mudou: ler de novo. */
@@ -107,6 +116,9 @@ class DadosDaRevisao(
     val km: Int get() = agenda.km
     val hoje: Long get() = agenda.hoje
     fun estado(i: ItemRevisao): Estado = i.estado(km, hoje)
+    /** A leitura antes da de agora: o que rodou desde ela aparece em laranja. */
+    val anterior: LeituraKm? = leituraAnterior(leituras, agenda.km, agenda.hoje)
+    fun andamento(i: ItemRevisao): Andamento = i.andamento(km, hoje, anterior?.second)
     fun trocarItem(novo: ItemRevisao) = salvarItens(itens.map { if (it.id == novo.id) novo else it })
     /** "Zé" ou "o mecânico", para os botões. */
     val paraQuem: String get() = when {

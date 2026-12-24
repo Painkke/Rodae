@@ -217,6 +217,13 @@ def revisao():
     for tema in ("claro", "escuro"):
         k = "s" if tema == "claro" else "t"
         preparar(tema, tipo="porto", moto="street"); abrir(6); aba(); foto(f"{k}01_pecas"); caiu("peças"); descer(); foto(f"{k}02_pecas_roladas"); topo()
+        # A foto do painel: o km digitado, a lista de todas as peças e o caminho do óleo na ficha
+        if tocar("Digitar o km", 2, exato=True, rolar=1):
+            foto(f"{k}26_digitar")
+            if tocar("Km no painel", 1, exato=True): sh("input text '7010'"); time.sleep(1); voltar(1); foto(f"{k}27_km_menor"); voltar(2)
+        topo()
+        if tocar("Todas as peças", 3, exato=True, rolar=2): foto(f"{k}28_quanto_rodou"); descer(); foto(f"{k}29_quanto_rodou2"); caiu("quanto já rodou"); topo(); voltar(2)
+        topo()
         if tocar("Óleo do motor", 2): foto(f"{k}03_oleo_escolhido")
         if tocar("Como fazer", 4, exato=True): foto(f"{k}04_ficha_oleo"); descer(); foto(f"{k}05_ficha_oleo2"); caiu("ficha do óleo"); voltar(2)
         tocar("Corrente,", 2)
@@ -246,6 +253,23 @@ def revisao():
             if not achar("Tudo certo", exato=True): break
             tocar("Precisa de cuidado" if i in (1, 3) else "Tudo certo", 2, exato=True)
         foto(f"{k}25_falta_cuidar"); caiu("falta cuidar")
+    # Ler o painel de uma foto da galeria (um painel desenhado), confirmar e ver todas as peças andarem
+    adb("push", str(Path(__file__).with_name("painel.jpg")), "/sdcard/Pictures/painel.jpg"); sh("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(3)
+    preparar("claro", tipo="porto", moto="street"); abrir(6); aba()
+    if tocar("Escolher da galeria", 5, exato=True, rolar=1):
+        foto("p01_galeria")
+        for alvo in ("Photo taken", "painel.jpg", "painel"):
+            if achar(alvo): tocar(alvo, 3); break
+        if achar("Add") and not achar("Foto do painel"): tocar("Add", 3)
+        for _ in range(10):
+            if not achar("Lendo o painel"): break
+            time.sleep(2)
+        foto("p02_lida"); descer(); foto("p03_lida2"); caiu("ler o painel")
+        if not achar("7.544 km"): falhas.append("a foto do painel não deu 7.544 km")
+        if tocar("Está certo", 3, exato=True): foto("p04_todas_andaram"); caiu("confirmar o km")
+        voltar(2); topo(); foto("p05_pecas_depois")
+        # Abrir a câmera e desistir não pode derrubar o app
+        if tocar("Foto do painel", 6, exato=True): foto("p06_camera"); voltar(3); voltar(1) if not achar("Garagem") else None; caiu("abrir a câmera")
     # Registrar de verdade: a corrente vencida passa a em dia, e a revisão geral anda para a próxima
     preparar("claro", tipo="porto", moto="street"); abrir(6); aba(); tocar("Lubrifiquei", 2, exato=True); tocar("Registrar", 2, exato=True); foto("u01_registrada"); caiu("registrar")
     tocar("Estrada", 3, exato=True); foto("u02_estrada_depois")

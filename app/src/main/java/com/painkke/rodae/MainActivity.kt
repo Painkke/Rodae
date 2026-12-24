@@ -350,6 +350,7 @@ fun RodaeApp() {
                     )
                     Aba.REVISAO -> TelaRevisao(
                         moto, cor, itens, manutencoes, lista, proxima, ::registrarManutencao, ::salvarItens,
+                        mudarKm = { km -> salvarMoto(moto.copy(kmAtual = km)) },
                         abrirPlano = { abrirPlano(it, daGaragem = false) }, mudarMoto = { abrirSub(Sub.MOTO) },
                     )
                     Aba.MAIS -> Folha(aba) { TelaMais(::abrirSub) }
