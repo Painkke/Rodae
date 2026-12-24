@@ -1,6 +1,6 @@
 """Abre o app num celular virtual, passa pelas telas e fotografa cada uma.
 
-Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando, planejar ou revisao.
+Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando, planejar, revisao ou cadastro.
 """
 import json, re, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
@@ -182,13 +182,33 @@ def planejar():
     preparar("claro", com_plano=False); abrir(7); tocar("Planejar", 6, exato=True, rolar=1); foto("n01_form")
     if tocar("Indo para", 2): sh("input text 'Porto%sGrande,%sAP'"); time.sleep(2); foto("n02_digitado"); voltar()
     for _ in range(3): descer()
-    if not tocar("Montar o plano", 5): return
-    foto("n03_montando"); inicio = time.time()
-    while time.time() - inicio < 240 and not achar("Começar a viagem"): time.sleep(5)
+    # A motinho: cancelar volta para o formulário preenchido, e montar de novo vai até o fim
+    if not tocar("Montar o plano", 3): return
+    foto("n03_montando_a"); caiu("tela da motinho")
+    if tocar("Cancelar", 3, exato=True):
+        foto("n03_montando_b_cancelou")
+        if not achar("Porto Grande"): falhas.append("cancelar perdeu o que estava escrito")
+        time.sleep(15); foto("n03_montando_c_depois_de_cancelar")
+        if achar("Começar a viagem"): falhas.append("o plano cancelado apareceu")
+    for _ in range(3): descer()
+    if not tocar("Montar o plano", 2): return
+    inicio = time.time()
+    for i in range(80):
+        foto(f"n03_montando_d{i:02d}") if i < 12 or i % 5 == 0 else time.sleep(2)
+        if time.time() - inicio > 240 or achar("Começar a viagem"): break
+        time.sleep(1.5)
     print("levou", int(time.time() - inicio), "s"); foto("n04_plano"); caiu("montar o plano"); descer(); foto("n05_plano2"); descer(); foto("n06_plano3")
     for _ in range(3): sh("input swipe 540 700 540 2000 150")
     time.sleep(1)
     if tocar("Clima, gasolina", 3, rolar=2): foto("n07_detalhes"); descer(); foto("n08_detalhes2"); descer(); foto("n09_detalhes3")
+    for _ in range(3): sh("input swipe 540 700 540 2000 150")
+    time.sleep(1); tocar("Paradas", 2, exato=True)
+    if tocar("Enviar à família", 8, exato=True, rolar=3):
+        foto("n09_familia"); caiu("imagem da família"); sh("input swipe 540 1200 540 700 300"); time.sleep(1); foto("n09_familia2")
+        arq = adb("exec-out", f"run-as {PKG} cat cache/cards/plano-para-a-familia.png", binario=True)
+        if len(arq) > 1000: (SAIDA / "n09_familia_imagem.png").write_bytes(arq)
+        else: falhas.append("a imagem da família não foi guardada")
+        if tocar("Outro app", 4, exato=True): foto("n09_familia_enviar"); caiu("mandar para a família"); voltar(2)
     voltar(3); foto("n10_garagem"); caiu("voltar do plano"); tocar("Mapa", 5, exato=True); foto("n11_mapa")
     # Apagar a viagem pelo próprio plano: cancelar mantém, confirmar tira do mapa
     if tocar("Próxima viagem", 5):
@@ -296,5 +316,31 @@ def revisao():
     print(sh(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 60 -s 11 2500", t=500)[-600:]); time.sleep(2); foto("z_monkey_revisao"); caiu("toques ao acaso na revisão")
 
 
-{"revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+def cadastro():
+    """Quem abre o app pela primeira vez: escreve a moto, o app preenche. Depois, uma moto que não está na lista."""
+    def escrever(t): tocar("Marca ou modelo", 1, exato=True); sh(f"input text '{t}'"); time.sleep(2)
+
+    sh(f"pm clear {PKG}"); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"); abrir(8); foto("k01_primeira_vez"); caiu("primeira vez")
+    escrever("pop"); foto("k02_escreveu"); time.sleep(12); foto("k03_com_internet"); voltar(1); caiu("procurar a moto")
+    if not tocar("Honda Pop 110i ES", 3, exato=True): falhas.append("a Pop não apareceu"); return
+    foto("k04_ficha"); caiu("ficha da Pop"); descer(); foto("k05_ficha2")
+    if tocar("Salvar", 2, exato=True): foto("k06_falta_km")
+    if not achar("Falta dizer"): falhas.append("salvou sem o km")
+    if tocar("Km que está no painel", 1, rolar=1): sh("input text '7302'"); time.sleep(1); voltar(1); descer(); foto("k07_pronta")
+    tocar("Salvar", 5, exato=True); foto("k08_garagem"); caiu("salvar a moto")
+    if not achar("Garagem"): falhas.append("não foi para a garagem depois de salvar")
+    tocar("Revisão", 4, exato=True); foto("k09_revisao"); caiu("revisão depois do cadastro")
+    # Quem já tem moto: a ficha dela, corrigir uma linha e trocar por uma que só existe na internet
+    tocar("Mais", 2, exato=True); tocar("Minha moto", 3, rolar=2); foto("k10_minha_moto")
+    if tocar("Freios", 2, exato=True): foto("k11_freios"); tocar("Cancelar", 1.5, exato=True)
+    if tocar("Sua moto", 2, exato=True): foto("k12_tipos"); tocar("Cancelar", 1.5, exato=True)
+    if tocar("Trocar", 2, exato=True):
+        escrever("shadow"); time.sleep(25); foto("k13_shadow"); voltar(1); caiu("procurar na internet")
+        if tocar("Honda Shadow", 8, rolar=1): foto("k14_anos"); tocar("20", 4); foto("k15_sem_chave"); caiu("moto da internet"); descer(); foto("k16_sem_chave2")
+        else: falhas.append("a internet não achou a Shadow")
+    preparar("escuro", tipo="porto", moto="trail"); abrir(6); tocar("Mais", 2, exato=True); tocar("Minha moto", 3, rolar=2); foto("k17_noite"); tocar("Trocar", 2, exato=True); escrever("yamaha"); time.sleep(4); foto("k18_noite_lista"); caiu("cadastro, noite")
+    preparar("claro", grande=True, tipo="porto", moto="scooter"); abrir(6); tocar("Mais", 2, exato=True); tocar("Minha moto", 3, rolar=2); foto("k19_letras_grandes"); descer(); foto("k20_letras_grandes2"); caiu("cadastro, letras grandes")
+
+
+{"cadastro": cadastro, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
 (SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")

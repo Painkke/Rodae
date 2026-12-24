@@ -62,6 +62,7 @@ fun TelaSuaMoto(d: DadosDaRevisao) {
         rodape = {
             PixelButton(if (Oficina.montando) "Continuar" else "Pronto", {
                 d.store.savePerfil(p)
+                d.store.salvarTexto("perfilDoCadastro", "")
                 d.salvarItens(d.store.loadItens(d.moto))
                 d.mudou()
                 if (Oficina.montando) Oficina.ir(TelaRev.QUEM) else Oficina.voltar()

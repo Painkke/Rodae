@@ -28,6 +28,19 @@ fun Store.savePerfil(p: PerfilMoto) = salvarTexto(
         .put("radiador", p.radiador).put("manete", p.manete).toString(),
 )
 
+/**
+ * O cadastro da moto preencheu o perfil sozinho, mas a pessoa ainda não montou a revisão (quem cuida, quando
+ * foi a última vez de cada cuidado). Enquanto isso, a aba Revisão continua oferecendo as perguntas.
+ */
+fun Store.revisaoMontada(): Boolean = loadPerfil() != null && prefsTexto("perfilDoCadastro") != "1"
+
+/** Guarda como é a moto, vindo do cadastro. */
+fun Store.guardarCadastro(p: PerfilMoto, tipo: TipoMoto) {
+    if (loadPerfil() == null) salvarTexto("perfilDoCadastro", "1")
+    savePerfil(p)
+    salvarTexto("tipoMoto", tipo.id)
+}
+
 /** O perfil respondido ou, sem ele, o mais comum no tipo de moto escolhido. */
 fun Store.perfilAtual(): PerfilMoto = loadPerfil() ?: perfilPadrao(prefsTexto("tipoMoto") ?: "street")
 

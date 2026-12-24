@@ -73,7 +73,7 @@ fun TelaRevisao(
     var versao by remember { mutableIntStateOf(0) }
     val hoje = LocalDate.now().toEpochDay()
     val tipo = EstiloMoto.tipo
-    val respondeu = remember(versao) { store.loadPerfil() != null }
+    val respondeu = remember(versao) { store.revisaoMontada() }
     val perfil = remember(versao, tipo) { store.perfilAtual() }
     val cuidador = remember(versao) { store.loadCuidador() ?: Cuidador() }
     val geral = remember(versao, moto.kmAtual) { store.loadRevisaoGeral(moto.kmAtual) }

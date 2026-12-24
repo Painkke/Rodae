@@ -41,6 +41,60 @@ object Gemini {
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
+    /** O único modelo com pesquisa no Google sem custo, e só em chave que já usava ele. Nos outros, vai sem pesquisa. */
+    private const val MODELO_COM_BUSCA = "gemini-2.5-flash-lite"
+
+    class Resposta(val texto: String, val pesquisou: Boolean, val fontes: List<Pair<String, String>>)
+    class Recusou(motivo: String) : Exception(motivo)
+
+    private fun pedir(modelo: String, chave: String, corpo: JSONObject): Pair<Int, String> {
+        val con = (URL("https://generativelanguage.googleapis.com/v1beta/models/$modelo:generateContent").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 60000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("x-goog-api-key", chave.trim())
+        }
+        con.outputStream.use { it.write(corpo.toString().toByteArray()) }
+        val codigo = con.responseCode
+        return codigo to ((if (codigo in 200..299) con.inputStream else con.errorStream)?.bufferedReader()?.use { it.readText() } ?: "")
+    }
+
+    /**
+     * Faz uma pergunta só de texto. Tenta primeiro pesquisando no Google; se a chave não tiver esse direito,
+     * pergunta sem pesquisa, e a resposta diz isso. Roda fora da tela.
+     */
+    fun perguntar(chave: String, pergunta: String): Resposta {
+        fun corpo(busca: Boolean) = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", pergunta)))))
+            .put("generationConfig", JSONObject().put("temperature", 0).also { if (!busca) it.put("responseMimeType", "application/json") })
+            .also { if (busca) it.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject()))) }
+        var motivo = "A IA não respondeu agora."
+        for ((modelo, busca) in listOf(MODELO_COM_BUSCA to true) + MODELOS.map { it to false }) {
+            val (codigo, texto) = pedir(modelo, chave, corpo(busca))
+            if (codigo in 200..299) {
+                val r = try { lerResposta(texto) } catch (e: Exception) { null }
+                if (r != null) return Resposta(r.first, busca && r.second.isNotEmpty(), r.second)
+            } else if (codigo == 401 || (codigo == 400 && texto.contains("API key", ignoreCase = true))) {
+                throw Recusou("A chave da IA parece inválida. Confira em Ajustes.")
+            } else if (codigo == 429) motivo = "O limite gratuito da IA acabou por agora."
+        }
+        throw Recusou(motivo)
+    }
+
+    /** O texto da resposta e as páginas que ela usou. */
+    private fun lerResposta(texto: String): Pair<String, List<Pair<String, String>>> {
+        val c = JSONObject(texto).getJSONArray("candidates").getJSONObject(0)
+        val partes = c.getJSONObject("content").getJSONArray("parts")
+        val t = (0 until partes.length()).joinToString("") { partes.getJSONObject(it).optString("text") }
+        val paginas = c.optJSONObject("groundingMetadata")?.optJSONArray("groundingChunks")
+        val fontes = if (paginas == null) emptyList() else (0 until paginas.length()).mapNotNull { i ->
+            paginas.getJSONObject(i).optJSONObject("web")?.let { it.optString("title", "página") to it.optString("uri") }
+        }.filter { it.second.startsWith("https://") }.distinctBy { it.first }
+        return t to fontes
+    }
+
     /**
      * Manda a foto com o pedido e devolve o JSON que a IA respondeu.
      * As respostas chegam na thread principal (pode mexer na tela direto).
@@ -87,9 +141,9 @@ object Gemini {
                         }
                         codigo == 404 -> { ultimaFalha = "Modelo da IA indisponível."; continue }
                         codigo == 400 && texto.contains("API key", ignoreCase = true) ->
-                            { main.post { erro("A chave da IA parece inválida. Confira na tela Moto.") }; return@thread }
+                            { main.post { erro("A chave da IA parece inválida. Confira em Ajustes.") }; return@thread }
                         codigo == 401 || codigo == 403 ->
-                            { main.post { erro("A chave da IA foi recusada. Confira na tela Moto.") }; return@thread }
+                            { main.post { erro("A chave da IA foi recusada. Confira em Ajustes.") }; return@thread }
                         codigo == 429 ->
                             { main.post { erro("Limite gratuito da IA atingido. Tente daqui a pouco ou digite.") }; return@thread }
                         else -> { ultimaFalha = "A IA respondeu com erro ($codigo)."; continue }

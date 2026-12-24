@@ -65,7 +65,7 @@ class FamiliaTest {
 
     @Test
     fun `mapa de papel cobre qualquer lugar do pais`() {
-        val d = DadosMapa.ler(java.io.File("src/main/res/raw/mapa_ap.json").let { if (it.exists()) it else java.io.File("app/src/main/res/raw/mapa_ap.json") }.takeIf { it.exists() }?.readText() ?: return)
+        val d = DadosMapa.ler(java.io.File("src/main/res/raw/mapa_ap.txt").readText())
         val pontos = listOf(Ponto(-1.45, -48.5), Ponto(-30.0, -51.2))
         val v = Vista.enquadrar(pontos, 198, 160, 24, 20, 24, 18, escMin = 0.5)
         assertTrue(pontos.all { v.dentro(it) })

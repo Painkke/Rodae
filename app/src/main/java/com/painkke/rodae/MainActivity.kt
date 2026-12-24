@@ -278,8 +278,14 @@ fun RodaeApp() {
                 Sub.CONQUISTAS -> Folha(sub) {
                     TelaConquistas(dados(), conquistas, fechar)
                 }
-                Sub.MOTO -> Folha(sub) {
-                    TelaMoto(moto, cor, voltar = if (moto.kmAtual > 0) fechar else null, mudarCor = { cor = it; store.saveCorMoto(it.id) }) { salvarMoto(it); sub = null; aba = Aba.GARAGEM }
+                Sub.MOTO -> TelaMoto(moto, cor, voltar = if (moto.kmAtual > 0) fechar else null) { m, perfil, tipo, novaCor ->
+                    EstiloMoto.tipo = tipo
+                    store.guardarCadastro(perfil, tipo)
+                    cor = novaCor
+                    store.saveCorMoto(novaCor.id)
+                    salvarMoto(m)
+                    sub = null
+                    aba = Aba.GARAGEM
                 }
                 Sub.AJUSTES -> Folha(sub) {
                     Titulo("Ajustes", voltar = fechar)
@@ -425,38 +431,6 @@ fun Campo(label: String, valor: String, onChange: (String) -> Unit, tipo: Keyboa
         keyboardOptions = KeyboardOptions(keyboardType = tipo),
         modifier = modifier.fillMaxWidth(),
     )
-}
-
-@Composable
-fun TelaMoto(moto: Moto, cor: CorMoto, voltar: (() -> Unit)?, mudarCor: (CorMoto) -> Unit, salvar: (Moto) -> Unit) {
-    var modelo by remember { mutableStateOf(moto.modelo) }
-    var tanque by remember { mutableStateOf(fmt(moto.tanque, 1)) }
-    var consumo by remember { mutableStateOf(fmt(moto.consumoPadrao, 0)) }
-    var km by remember { mutableStateOf(if (moto.kmAtual > 0) moto.kmAtual.toString() else "") }
-
-    Titulo("Minha moto", if (moto.kmAtual == 0) "Conte qual é a sua moto para montar a garagem." else "Esses dados calculam autonomia e alertas.", voltar)
-    CartaoCorMoto(cor, mudarCor)
-    PixelCard {
-        Campo("Modelo", modelo, { modelo = it }, KeyboardType.Text)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Campo("Tanque", tanque, { tanque = it }, KeyboardType.Decimal, "L", Modifier.weight(1f))
-            Campo("Consumo", consumo, { consumo = it }, KeyboardType.Decimal, "km/L", Modifier.weight(1f))
-        }
-        Campo("Km atual", km, { km = it }, KeyboardType.Number, "km")
-        Text("Os intervalos do óleo e dos outros serviços ficam na aba Revisão.", style = body(13, Slate))
-    }
-    PixelButton("Salvar", {
-        salvar(
-            moto.copy(
-                modelo = modelo.ifBlank { "Minha moto" },
-                tanque = parseNum(tanque) ?: moto.tanque,
-                consumoPadrao = parseNum(consumo) ?: moto.consumoPadrao,
-                kmAtual = parseInt(km) ?: moto.kmAtual,
-            )
-        )
-    })
-    // Na primeira vez, quem já usava o app em outro celular restaura tudo daqui.
-    if (moto.kmAtual == 0) CartaoBackup()
 }
 
 /** Configuração da leitura das fotos por IA (chave gratuita do Google AI Studio). */

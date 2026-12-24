@@ -61,60 +61,6 @@ fun MotoSprite(cor: CorMoto, largura: Dp) {
     MotoImagem(cor, largura)
 }
 
-/** Cartão da tela Moto: escolher a cor da moto do desenho. */
-@Composable
-fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
-    PixelCard {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.background(Areia, FormaPixel).padding(vertical = 14.dp, horizontal = 24.dp)) {
-                MotoSprite(cor, 190.dp)
-            }
-        }
-        val ctxTipo = LocalContext.current
-        Text("Tipo: ${EstiloMoto.tipo.nome}", style = pixel(16))
-        Text(EstiloMoto.tipo.exemplos, style = body(12, Slate))
-        TipoMoto.values().toList().chunked(3).forEach { linha ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                linha.forEach { t ->
-                    val on = t == EstiloMoto.tipo
-                    androidx.compose.foundation.layout.Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(FormaPixel)
-                            .background(if (on) Orange else Areia)
-                            .clickable(role = Role.RadioButton, onClickLabel = t.nome) {
-                                EstiloMoto.tipo = t
-                                Store(ctxTipo).salvarTexto("tipoMoto", t.id)
-                            }
-                            .padding(6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        MotoImagem(cor, 80.dp, t)
-                        Text(t.nome, style = body(14, if (on) Navy else Tinta, FontWeight.SemiBold))
-                    }
-                }
-            }
-        }
-        Text("Cor da sua moto: ${cor.nome}", style = pixel(16))
-        CORES_MOTO.chunked(5).forEach { linha ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                linha.forEach { c ->
-                    val on = c.id == cor.id
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clickable(role = Role.RadioButton, onClickLabel = c.nome) { mudar(c) }
-                            .border(if (on) 4.dp else 2.dp, if (on) DarkOrange else Borda)
-                            .padding(if (on) 6.dp else 4.dp)
-                            .background(Color(c.principal))
-                            .semantics { contentDescription = c.nome + if (on) ", escolhida" else "" },
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** Cartão de backup: salvar tudo num arquivo e restaurar depois. */
 @Composable
 fun CartaoBackup() {
