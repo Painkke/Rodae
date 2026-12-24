@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Rodae" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#1B2238</item>
-        <item name="android:navigationBarColor">#1B2238</item>
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">#121A29</item>
+        <item name="android:navigationBarColor">#121A29</item>
+        <item name="android:windowBackground">@color/fundo_abertura</item>
+        <!-- Calendário e relógio de escolher a data, na cor do app -->
+        <item name="android:colorAccent">#A63F0E</item>
+        <item name="android:colorPrimary">#15202E</item>
     </style>
 </resources>

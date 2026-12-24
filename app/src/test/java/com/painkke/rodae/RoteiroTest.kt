@@ -98,6 +98,37 @@ class RoteiroTest {
         assertEquals(r.chegada - 3_600_000, umaHoraAntes.chegada)
     }
 
+    @Test fun pedacinhoDeTerraNaoViraParada() {
+        val terra = listOf(TrechoKm(17.0, 18.2), TrechoKm(57.0, 57.4))
+        val r = montarRoteiro(113.0, terra, emptyList(), emptyList(), emptyList(), cfg(), "Macapá", "Porto Grande") { null }
+        assertFalse(r.paradas.any { it.tipo == TipoParada.TERRA })
+        assertFalse(r.alertas.any { it.titulo.contains("terra") })
+        assertEquals(1.6, r.kmTerra, 1e-9) // mas entra na conta do tempo
+    }
+
+    @Test fun dicaDeChuvaNuncaMandaSairDeMadrugada() {
+        val r = montarRoteiro(113.0, emptyList(), emptyList(), emptyList(), emptyList(), cfg(), "Macapá", "Porto Grande") { null }
+        // Chove forte a partir das 5h; de madrugada, nada. Saindo às 5h30, só dá para adiantar meia hora
+        val inicio = saida / 1000 - 5 * 3600 - 1800 // meia-noite
+        val clima = r.paradas.map { SerieClima(LongArray(24) { inicio + it * 3600L }, IntArray(24) { h -> if (h < 5) 0 else 90 }, DoubleArray(24)) }
+        assertEquals(null, sugerirSaida(r, clima, zona))
+        assertTrue(mudancaDeDia(r, -30, zona))
+        assertFalse(mudancaDeDia(r, -60, zona))
+        assertTrue(mudancaDeDia(r, 90, zona))
+        // Quem sai às 16h não recebe dica de sair mais tarde e chegar de noite
+        assertFalse(mudancaDeDia(r.comSaida(saida + 11 * 3_600_000L), 90, zona))
+    }
+
+    @Test fun dicaDeChuvaApareceQuandoEDeDia() {
+        val r = montarRoteiro(113.0, emptyList(), emptyList(), emptyList(), emptyList(), cfg(), "Macapá", "Porto Grande") { null }.comSaida(saida + 3 * 3_600_000L)
+        val inicio = saida / 1000 - 5 * 3600 - 1800
+        // Saída às 8h30 com chuva a partir das 9h: saindo 2h antes, chega seco
+        val clima = r.paradas.map { SerieClima(LongArray(24) { inicio + it * 3600L }, IntArray(24) { h -> if (h < 9) 10 else 80 }, DoubleArray(24)) }
+        val (delta, chance) = sugerirSaida(r, clima, zona)!!
+        assertEquals(10, chance)
+        assertTrue(delta < 0)
+    }
+
     @Test fun maiorTrechoSemBorracharia() {
         val t = maiorTrechoSem(500.0, listOf(posto(100.0), posto(150.0)))
         assertEquals(150.0, t.de, 1e-9)

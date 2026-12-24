@@ -4,11 +4,11 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -57,8 +58,7 @@ fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit
         return
     }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
-    Titulo("Desafios", "Selfie com a moto em frente à prefeitura de cada cidade.")
+    Titulo("Desafios", "Selfie com a moto em frente à prefeitura de cada cidade.", voltar)
     Text(
         "O app guarda cada foto com data, hora e GPS gravados nela e monta um dossiê em PDF para você mandar a quem homologa o desafio.",
         style = body(13, Slate),
@@ -74,7 +74,7 @@ fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit
             Text("Toque para abrir", style = body(12, Slate))
         }
     }
-    PixelButton(if (baixando) "Baixando cidades…" else "Novo: todas as cidades de um estado", { escolherUf = true }, bg = Yellow, enabled = !baixando)
+    PixelButton(if (baixando) "Baixando cidades…" else "Novo: todas as cidades de um estado", { escolherUf = true }, bg = Areia, enabled = !baixando)
     status?.let { Text(it, style = body(13, DarkOrange)) }
 
     if (escolherUf) {
@@ -87,7 +87,7 @@ fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             linha.forEach { uf ->
                                 Box(
-                                    Modifier.size(46.dp).border(2.dp, Borda).background(CartaoFundo)
+                                    Modifier.size(46.dp).clip(FormaPixel).background(Areia)
                                         .clickable(role = Role.Button) {
                                             escolherUf = false
                                             baixando = true
@@ -167,19 +167,19 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
         val u = fotoUri; val c = cidadeAlvo
         if (ok && u != null && c != null) processar(u, c)
     }
-    fun tirarSelfie(cidade: String) {
-        if (!temLocalizacao(context)) { status = "Libere a localização no Mapa primeiro: a prova precisa do GPS."; return }
+    val comLocal = lembrarComLocalizacao { status = "A prova precisa do GPS: libere a localização para tirar a selfie." }
+    fun tirarSelfie(cidade: String) = comLocal {
         cidadeAlvo = cidade
         val u = novaFoto(context)
         fotoUri = u
         camera.launch(u)
     }
 
-    TextButton(onClick = voltar) { Text("‹ Desafios", style = body(14, DarkOrange)) }
+    BackHandler(onBack = voltar)
     val feitas = d.cidades.count { it in provas }
-    Titulo(d.nome, "$feitas de ${d.cidades.size} cidades com prova")
+    Titulo(d.nome, "$feitas de ${d.cidades.size} cidades com prova", voltar)
     PixelBar(feitas.toFloat() / d.cidades.size.coerceAtLeast(1), Green)
-    PixelButton("Gerar dossiê (PDF)", { pedirPiloto = true }, bg = CartaoFundo, enabled = provas.isNotEmpty() && !trabalhando)
+    PixelButton("Gerar dossiê (PDF)", { pedirPiloto = true }, bg = Areia, enabled = provas.isNotEmpty() && !trabalhando)
     status?.let { Text(it, style = body(14, if (it.contains("confere")) Green else DarkOrange)) }
     if (trabalhando) Text("Processando a prova…", style = body(13, Slate))
 
@@ -191,7 +191,7 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
         .forEach { cid ->
             val p = provas[cid]
             Column(
-                Modifier.fillMaxWidth().border(2.dp, if (p != null) Green else Navy).background(CartaoFundo).padding(10.dp),
+                Modifier.fillMaxWidth().background(CartaoFundo, FormaPixel).padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

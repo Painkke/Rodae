@@ -91,10 +91,10 @@ fun dividirEtapas(distanciaTotal: Double, kmPorDia: Double): List<Double> {
     return (1..dias).map { distanciaTotal * it / dias }
 }
 
-/** Formata a duração em horas como "5h40". */
+/** Formata a duração em horas como "5h40" ou "45 min". */
 fun duracaoTexto(horas: Double): String {
     val total = (horas * 60).toInt()
-    return if (total < 60) "${total}min" else "${total / 60}h" + (total % 60).let { if (it == 0) "" else String.format("%02d", it) }
+    return if (total < 60) "$total min" else "${total / 60}h" + (total % 60).let { if (it == 0) "" else String.format("%02d", it) }
 }
 
 /** Suaviza o começo e o fim de uma animação (0 → 1). */
@@ -128,4 +128,19 @@ fun pontoInterpolado(linha: List<Ponto>, acumulado: DoubleArray, km: Double): Po
     val f = if (trecho > 0) ((km - acumulado[i]) / trecho).coerceIn(0.0, 1.0) else 0.0
     val a = linha[i]; val b = linha[i + 1]
     return Ponto(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f)
+}
+
+/**
+ * Em que km da viagem a pessoa está, pela posição dela na estrada. Se a rota passa mais de uma vez pelo
+ * mesmo lugar (ida e volta), fica com a passagem mais perto do km [esperado]. Nulo se ela está a mais de
+ * [longe] km da rota.
+ */
+fun kmNaViagem(p: Ponto, rota: List<Ponto>, kms: DoubleArray, esperado: Double, longe: Double = 3.0): Double? {
+    if (rota.isEmpty()) return null
+    val d = DoubleArray(rota.size) { distanciaKm(p, rota[it]) }
+    val menor = d.min()
+    if (menor > longe) return null
+    val passagem = rota.indices.filter { d[it] <= menor + 0.7 }.minBy { kotlin.math.abs(kms[it] - esperado) }
+    // Dentro dessa passagem, o ponto mais perto de verdade
+    return kms[rota.indices.filter { kotlin.math.abs(kms[it] - kms[passagem]) <= 2.0 }.minBy { d[it] }]
 }

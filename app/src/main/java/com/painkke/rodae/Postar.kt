@@ -102,9 +102,9 @@ fun JanelaPostar() {
                         val ok = salvarNaGaleria(context, p)
                         Toast.makeText(context, if (ok) "Salvo na galeria, pasta Rodae" else "Não deu para salvar", Toast.LENGTH_SHORT).show()
                         fechar()
-                    }, Modifier.fillMaxWidth(), bg = Yellow)
+                    }, Modifier.fillMaxWidth(), bg = Areia)
                 }
-                PixelButton("Outros apps", { enviarPara(context, p, null); fechar() }, Modifier.fillMaxWidth(), bg = CartaoFundo)
+                PixelButton("Outros apps", { enviarPara(context, p, null); fechar() }, Modifier.fillMaxWidth(), bg = Areia)
                 if (redes.isEmpty()) Text("Instagram, WhatsApp e Facebook aparecem aqui quando estão instalados.", style = body(12, Slate))
             }
         },

@@ -24,11 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
@@ -64,8 +66,8 @@ fun MotoSprite(cor: CorMoto, largura: Dp) {
 fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
     PixelCard {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(Modifier.background(Cream).border(2.dp, Borda).padding(vertical = 16.dp, horizontal = 24.dp)) {
-                MotoSprite(cor, 150.dp)
+            Box(Modifier.background(Areia, FormaPixel).padding(vertical = 14.dp, horizontal = 24.dp)) {
+                MotoSprite(cor, 190.dp)
             }
         }
         val ctxTipo = LocalContext.current
@@ -78,8 +80,8 @@ fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
                     androidx.compose.foundation.layout.Column(
                         Modifier
                             .weight(1f)
-                            .border(if (on) 3.dp else 1.dp, if (on) DarkOrange else Borda)
-                            .background(if (on) Cream else CartaoFundo)
+                            .clip(FormaPixel)
+                            .background(if (on) Orange else Areia)
                             .clickable(role = Role.RadioButton, onClickLabel = t.nome) {
                                 EstiloMoto.tipo = t
                                 Store(ctxTipo).salvarTexto("tipoMoto", t.id)
@@ -88,7 +90,7 @@ fun CartaoCorMoto(cor: CorMoto, mudar: (CorMoto) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         MotoImagem(cor, 80.dp, t)
-                        Text(t.nome, style = body(12, if (on) Navy else Tinta))
+                        Text(t.nome, style = body(14, if (on) Navy else Tinta, FontWeight.SemiBold))
                     }
                 }
             }
@@ -143,7 +145,7 @@ fun CartaoBackup() {
         PixelButton("Salvar backup", {
             val dia = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             salvar.launch("rodae-backup-$dia.json")
-        }, bg = CartaoFundo)
+        }, bg = Areia)
         TextButton(onClick = { abrir.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }) {
             Text("Restaurar de um backup", style = body(14, DarkOrange))
         }

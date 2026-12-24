@@ -1,14 +1,10 @@
 package com.painkke.rodae
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,11 +13,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -35,6 +30,8 @@ data class Retrospectiva(
     val maiorViagemKm: Double,
     val velMax: Double,
     val litros: Double,
+    /** Média em km/L, só entre tanques cheios (0 = ainda não dá para saber). */
+    val consumo: Double,
     val gastoCombustivel: Double,
     val abastecimentos: Int,
     val manutencoes: Int,
@@ -82,6 +79,7 @@ fun resumoDoAno(
         maiorViagemKm = vs.maxOfOrNull { it.km } ?: 0.0,
         velMax = vs.maxOfOrNull { it.velMaxKmh } ?: 0.0,
         litros = ab.sumOf { it.litros },
+        consumo = trechos(ab).let { t -> if (t.isEmpty()) 0.0 else t.sumOf { it.km } / t.sumOf { it.litros } },
         gastoCombustivel = ab.sumOf { it.total },
         abastecimentos = ab.size,
         manutencoes = mn.size,
@@ -111,7 +109,7 @@ fun fraseDoAno(km: Double): String = when {
 @Composable
 private fun Destaque(titulo: String, valor: String, detalhe: String? = null, bg: Color = CartaoFundo, cor: Color = Tinta) {
     PixelCard(bg = bg) {
-        Text(titulo.uppercase(), style = body(12, if (bg == CartaoFundo) Slate else cor))
+        Text(titulo, style = body(15, if (bg == CartaoFundo) Slate else cor, FontWeight.SemiBold))
         Text(valor, style = pixel(34, cor))
         if (detalhe != null) Text(detalhe, style = body(14, cor))
     }
@@ -136,17 +134,12 @@ fun TelaRetrospectiva(
         resumoDoAno(ano, viagens, abastecimentos, manutencoes, conquistas, carimbos, notas)
     }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
-    Titulo("Retrospectiva $ano", "O seu ano em cima da moto.")
+    Titulo("Retrospectiva $ano", "O seu ano em cima da moto.", voltar)
     if (anos.size > 1) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             anos.take(4).forEach { a ->
                 val on = a == ano
-                Box(
-                    Modifier.weight(1f).heightIn(min = 40.dp).background(if (on) Orange else CartaoFundo).border(2.dp, Borda)
-                        .clickable(role = Role.RadioButton) { ano = a },
-                    contentAlignment = Alignment.Center,
-                ) { Text("$a", style = pixel(16, if (on) Navy else Tinta)) }
+                Opcao("$a", on, Modifier.weight(1f)) { ano = a }
             }
         }
     }
@@ -156,8 +149,8 @@ fun TelaRetrospectiva(
         return
     }
 
-    PixelCard(bg = Navy) {
-        Text("VOCÊ RODOU", style = body(13, Yellow))
+    PixelCard(bg = CartaoEscuro) {
+        Text("Você rodou", style = body(16, Yellow, FontWeight.SemiBold))
         Text("${fmt(r.km, 0)} km", style = pixel(48, Cream))
         Text(fraseDoAno(r.km), style = body(15, Cream))
     }
@@ -178,20 +171,19 @@ fun TelaRetrospectiva(
         )
     }
     if (r.abastecimentos > 0) {
-        val media = if (r.km > 0 && r.litros > 0) r.km / r.litros else 0.0
         Destaque(
             "Combustível", reais(r.gastoCombustivel),
-            "${fmt(r.litros, 1)} L em ${r.abastecimentos} abastecimento(s)" + if (media > 0) " · ~${fmt(media, 1)} km/L" else "",
+            "${fmt(r.litros, 1)} L em ${plural(r.abastecimentos.toLong(), "abastecimento", "abastecimentos")}" + if (r.consumo > 0) ", média de ${fmt(r.consumo, 1)} km/L" else "",
         )
     }
     if (r.manutencoes > 0) {
-        Destaque("Cuidados com a moto", "${r.manutencoes} manutenção(ões)", if (r.gastoManutencao > 0) "${reais(r.gastoManutencao)} investidos" else null)
+        Destaque("Cuidados com a moto", plural(r.manutencoes.toLong(), "manutenção", "manutenções"), if (r.gastoManutencao > 0) "${reais(r.gastoManutencao)} investidos" else null)
     }
     if (r.conquistas > 0 || r.notas > 0) {
         Destaque(
-            "E mais", "${r.conquistas} conquista(s)",
-            if (r.notas > 0) "${r.notas} nota(s) no diário de viagem" else null,
-            bg = Green, cor = Cream,
+            "E mais", plural(r.conquistas.toLong(), "medalha", "medalhas"),
+            if (r.notas > 0) plural(r.notas.toLong(), "nota", "notas") + " no diário de viagem" else null,
+            bg = Color(0xFF1A6F48), cor = Cream,
         )
     }
     if (r.velMax > 0) Text("Velocidade máxima registrada: ${fmt(r.velMax, 0)} km/h. Juízo, hein!", style = body(13, Slate))
@@ -199,6 +191,6 @@ fun TelaRetrospectiva(
     PixelButton("Compartilhar retrospectiva", {
         val f = Card.retrospectiva(context, r, cor)
         Card.compartilhar(context, f, "Minha retrospectiva $ano de moto: ${fmt(r.km, 0)} km! (Rodaê)")
-    }, bg = Orange, icon = ICON_TROPHY)
+    }, bg = Orange, icon = IC_TROFEU)
     Box(Modifier.padding(bottom = 8.dp))
 }

@@ -14,33 +14,79 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-enum class ModoMapa(val titulo: String) { PERTO("Perto"), PLANEJAR("Planejar"), GRAVAR("Gravar") }
+/** O que a aba Mapa está mostrando. A entrada é o mapa do estado; o resto se abre a partir dela. */
+enum class ModoMapa { INICIO, PERTO, PLANEJAR, GRAVAR }
+
+/**
+ * A última busca de pontos de apoio. Fica guardada enquanto o app está aberto: voltar ao mapa ou trocar
+ * de "Postos" para "Oficinas" não pergunta tudo de novo ao serviço do mapa.
+ */
+object Perto {
+    var categorias by mutableStateOf(Categoria.values().toSet())
+    var raio by mutableIntStateOf(5)
+    var lugares by mutableStateOf<List<Lugar>>(emptyList())
+    var status by mutableStateOf<String?>(null)
+    var buscando by mutableStateOf(false)
+    var minhaPos by mutableStateOf<Ponto?>(null)
+    /** Onde foi a última busca (nulo = ainda não buscou). */
+    var buscouEm by mutableStateOf<Ponto?>(null)
+    private var pendente: Ponto? = null
+
+    fun buscar(p: Ponto) {
+        // Se já tem uma busca rodando, guarda o pedido e faz logo depois (ex.: trocou o raio no meio).
+        if (buscando) { pendente = p; return }
+        buscando = true
+        val r = raio
+        status = "Buscando pontos de apoio em $r km… (pode levar alguns segundos)"
+        fun seguir() { buscando = false; pendente?.let { prox -> pendente = null; buscar(prox) } }
+        Rede.fundo(
+            { buscarPerto(p, r) },
+            ok = { l ->
+                lugares = l
+                buscouEm = p
+                val aqui = minhaPos
+                val onde = if (aqui != null && distanciaKm(p, aqui) > 1) "do centro do mapa" else "de você"
+                status = if (l.isEmpty()) "Nada encontrado em $r km. Aumente o raio." else "${l.size} lugares em até $r km $onde."
+                seguir()
+            },
+            erro = { msg ->
+                // Se já tem lugares na tela, deixa claro que eles continuam valendo.
+                status = if (lugares.isNotEmpty())
+                    "Mostrando a busca anterior (${lugares.size} lugares). O serviço do mapa está ocupado para atualizar; tente de novo em 1 minuto."
+                else msg
+                seguir()
+            },
+        )
+    }
+}
 
 @Composable
 fun TelaMapa(
@@ -48,392 +94,207 @@ fun TelaMapa(
     mudarModo: (ModoMapa) -> Unit,
     moto: Moto,
     abastecimentos: List<Abastecimento>,
+    cor: CorMoto,
+    visitados: Set<String>,
+    carimbos: Map<String, Long>,
+    proxima: ResumoPlano?,
+    irGaragem: () -> Unit,
+    planejar: (String) -> Unit,
+    abrirPlano: (String) -> Unit,
     abrirEmergencia: () -> Unit,
     abrirViagens: () -> Unit,
+    abrirChecklist: () -> Unit,
     somarKm: (Double) -> Unit,
-    abrirChecklist: () -> Unit = {},
+    voltar: () -> Unit,
 ) {
     val context = LocalContext.current
     var permitido by remember { mutableStateOf(temLocalizacao(context)) }
-    var minhaPos by remember { mutableStateOf<Ponto?>(null) }
-    var centro by remember { mutableStateOf<Ponto?>(null) }
-    var enquadrar by remember { mutableStateOf<Any?>(null) }
-    var centroDoMapa by remember { mutableStateOf<Ponto?>(null) }
-    var pedidoCentro by remember { mutableStateOf(0) }
     var localizando by remember { mutableStateOf(false) }
-
-    // Perto
-    var categorias by remember { mutableStateOf(Categoria.values().toSet()) }
-    var raio by remember { mutableStateOf(5) }
-    var lugares by remember { mutableStateOf<List<Lugar>>(emptyList()) }
-    var tocado by remember { mutableStateOf<Lugar?>(null) }
-    var statusPerto by remember { mutableStateOf<String?>(null) }
-    var buscando by remember { mutableStateOf(false) }
-
-    // Planejar (o estado fica em Planejador, para não sumir ao trocar de aba)
-    var paradaTocada by remember { mutableStateOf<Parada?>(null) }
+    /** Muda quando é para o mapa de ruas ir até onde a pessoa está. */
+    var pedidoCentro by remember { mutableIntStateOf(0) }
 
     val pedirLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         permitido = temLocalizacao(context)
     }
-    fun permissoes() = buildList {
-        add(Manifest.permission.ACCESS_FINE_LOCATION)
-        add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-    }.toTypedArray()
+    fun permitir() = pedirLocal.launch(
+        buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.toTypedArray(),
+    )
 
-    var pendente by remember { mutableStateOf<Ponto?>(null) }
-    fun buscar(p: Ponto) {
-        // Se já tem uma busca rodando, guarda o pedido e faz logo depois (ex.: trocou o raio no meio).
-        if (buscando) { pendente = p; return }
-        buscando = true
-        val r = raio
-        statusPerto = "Buscando pontos de apoio em $r km… (pode levar alguns segundos)"
-        Rede.fundo(
-            { buscarPerto(p, r) },
-            ok = { l ->
-                buscando = false
-                lugares = l
-                val onde = if (minhaPos != null && distanciaKm(p, minhaPos!!) > 1) "do centro do mapa" else "de você"
-                statusPerto = if (l.isEmpty()) "Nada encontrado em $r km. Aumente o raio." else "${l.size} lugares em até $r km $onde."
-                pendente?.let { prox -> pendente = null; buscar(prox) }
-            },
-            erro = { msg ->
-                buscando = false
-                // Se já tem lugares na tela, deixa claro que eles continuam valendo.
-                statusPerto = if (lugares.isNotEmpty())
-                    "Mostrando a busca anterior (${lugares.size} lugares). O serviço do mapa está ocupado para atualizar; tente de novo em 1 minuto."
-                else msg
-                pendente?.let { prox -> pendente = null; buscar(prox) }
-            },
-        )
-    }
-
-    fun atualizarPosicao(depois: (Ponto) -> Unit = {}) {
+    fun localizar(depois: (Ponto) -> Unit = {}) {
         localizando = true
         localizacaoAtual(context) { l ->
             localizando = false
             if (l != null) {
-                minhaPos = l.ponto()
-                centro = l.ponto()
+                Perto.minhaPos = l.ponto()
                 pedidoCentro++
                 depois(l.ponto())
-            } else {
-                statusPerto = "Não consegui sua localização. Ligue o GPS."
+            } else if (modo == ModoMapa.PERTO) {
+                Perto.status = "Não consegui sua localização. Ligue o GPS."
             }
         }
     }
 
-    LaunchedEffect(permitido) {
-        if (permitido) atualizarPosicao { p -> if (lugares.isEmpty()) buscar(p) }
+    // A entrada do mapa não usa a localização: ela só é pedida quando faz falta.
+    LaunchedEffect(permitido, modo) {
+        if (!permitido || modo == ModoMapa.INICIO) return@LaunchedEffect
+        localizar { p ->
+            val ja = Perto.buscouEm
+            if (modo == ModoMapa.PERTO && (ja == null || distanciaKm(ja, p) > 2)) Perto.buscar(p)
+        }
     }
 
-    // O que aparece no mapa depende do modo
-    val marcadores: List<Marcador>
-    val linhas: List<Linha>
     when (modo) {
-        ModoMapa.PERTO -> {
-            marcadores = lugares.filter { it.categoria in categorias }.map {
-                Marcador(it.ponto, it.nome, "${it.categoria.nome} · ${fmt(it.distanciaKm, 1)} km", it.categoria.cor)
-            }
-            linhas = emptyList()
-        }
+        ModoMapa.INICIO -> MapaInicio(
+            visitados, carimbos, proxima, irGaragem, planejar,
+            perto = { c -> Perto.categorias = setOf(c); mudarModo(ModoMapa.PERTO) },
+            abrirPlano = abrirPlano,
+            verPlanos = { planejar("") },
+            gravar = { mudarModo(ModoMapa.GRAVAR) },
+            sos = abrirEmergencia,
+        )
+        ModoMapa.PERTO -> TelaPerto(permitido, ::permitir, localizando, pedidoCentro, { localizar() }, { localizar { Perto.buscar(it) } }, voltar, abrirEmergencia)
         ModoMapa.PLANEJAR -> {
-            val d = Planejador.plano?.let { desenhoDoPlano(it) }
-            marcadores = d?.first ?: emptyList()
-            linhas = d?.second ?: emptyList()
-        }
-        ModoMapa.GRAVAR -> {
-            marcadores = emptyList()
-            linhas = if (TrajetoAtual.pontos.size >= 2) listOf(Linha(TrajetoAtual.pontos.toList(), 0xFFC9521A.toInt(), 6f)) else emptyList()
-        }
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().background(Navy).padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ModoMapa.values().forEach { m ->
-                val on = m == modo
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 44.dp)
-                        .background(if (on) Orange else Navy)
-                        .border(2.dp, if (on) Orange else Color(0xFF4A5468))
-                        .clickable(role = Role.Tab) { mudarModo(m) },
-                    contentAlignment = Alignment.Center,
-                ) { Text(m.titulo, style = pixel(15, if (on) Navy else Cream)) }
-            }
-            Box(
-                Modifier.size(width = 56.dp, height = 44.dp).background(Vermelho).clickable(role = Role.Button, onClick = abrirEmergencia),
-                contentAlignment = Alignment.Center,
-            ) { Text("SOS", style = pixel(16, Color.White)) }
-        }
-
-        val alturaMapa = if (modo == ModoMapa.PLANEJAR) Modifier.height(if (Planejador.plano != null && !Planejador.editando) 230.dp else 150.dp) else Modifier.weight(1f)
-        Box(alturaMapa.fillMaxWidth()) {
-            MapaOsm(
-                Modifier.fillMaxSize(), centro, marcadores, linhas, minhaPos, enquadrar,
-                aoMover = { centroDoMapa = it }, pedidoCentro = pedidoCentro,
-                aoTocar = when (modo) {
-                    ModoMapa.PERTO -> { mk -> tocado = lugares.firstOrNull { it.ponto == mk.ponto } }
-                    ModoMapa.PLANEJAR -> { mk -> paradaTocada = Planejador.plano?.roteiro?.paradas?.firstOrNull { it.ponto == mk.ponto } }
-                    else -> null
-                },
-            )
-            tocado?.let { l -> JanelaRota(l) { tocado = null } }
-            paradaTocada?.let { x -> x.ponto?.let { pt -> JanelaRotaPonto(tituloDaParada(x), "${fmtHora(x.hora)} · ${detalheDaParada(x)}", pt) { paradaTocada = null } } }
-            if (permitido) {
-                Box(
-                    Modifier.align(Alignment.BottomEnd).padding(10.dp).size(48.dp).background(CartaoFundo).border(3.dp, Borda)
-                        .clickable(role = Role.Button, onClickLabel = "Voltar para onde estou") { atualizarPosicao() }
-                        .semantics { contentDescription = "Voltar para onde estou" },
-                    contentAlignment = Alignment.Center,
-                ) { PixelSprite(ICON_PIN, 3.dp, if (localizando) Orange else Navy) }
-            }
-        }
-
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .then(if (modo == ModoMapa.PLANEJAR) Modifier.weight(1f) else Modifier.heightIn(max = 330.dp))
-                .background(Fundo)
-                .verticalScroll(rememberScrollState())
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (!permitido) {
-                Text("Para mostrar o que tem perto e gravar o trajeto, o app precisa da sua localização.", style = body(14))
-                PixelButton("Permitir localização", { pedirLocal.launch(permissoes()) }, icon = ICON_PIN)
-            }
-            when (modo) {
-                ModoMapa.PERTO -> PainelPerto(
-                    categorias, { c -> categorias = if (c in categorias) categorias - c else categorias + c },
-                    raio, { raio = it },
-                    lugares.filter { it.categoria in categorias }, statusPerto, buscando,
-                    buscarDeNovo = { (centroDoMapa ?: minhaPos)?.let { buscar(it) } ?: atualizarPosicao { buscar(it) } },
-                    focar = { centro = it.ponto },
-                )
-                ModoMapa.PLANEJAR -> PainelPlanejar(
-                    moto, abastecimentos, minhaPos,
-                    aoCalcular = {
-                        if (Planejador.destino.isBlank()) {
-                            Planejador.status = "Não dá ainda: escreva para onde vai."
-                        } else {
-                            Planejador.calculando = true
-                            Planejador.status = "Buscando rota, postos, cidades, estrada de terra e clima… pode levar 1 a 2 minutos em viagens longas."
-                            val consumo = consumoMedio(moto, abastecimentos)
-                            val cfg = ConfigViagem(
-                                saida = Planejador.saida,
-                                velAsfalto = Planejador.ritmo.toDouble(),
-                                pausaCadaMin = Planejador.pausaCada,
-                                maxHorasDia = Planejador.maxHoras.toDouble(),
-                                autonomiaKm = consumo * moto.tanque,
-                                consumoKmL = consumo,
-                                precoLitro = abastecimentos.lastOrNull { it.preco > 0 }?.preco,
-                            )
-                            val pos = minhaPos
-                            val o = Planejador.origem
-                            val d = Planejador.destino
-                            val meio = Planejador.paradas.toList()
-                            val id = Planejador.idEditando ?: "p${System.currentTimeMillis()}"
-                            val form = Planejador.form()
-                            Rede.fundo(
-                                { calcularPlanoCompleto(o, pos, d, meio, cfg, id) },
-                                ok = { r ->
-                                    try { salvarPlano(context, r, form) } catch (e: Exception) { }
-                                    Planejador.idEditando = r.id
-                                    Planejador.versaoLista++
-                                    Planejador.calculando = false
-                                    Planejador.plano = r
-                                    Planejador.editando = false
-                                    Planejador.aba = 0
-                                    Planejador.status = null
-                                    enquadrar = System.nanoTime()
-                                },
-                                erro = { Planejador.calculando = false; Planejador.status = "Não deu: $it" },
-                            )
-                        }
-                    },
+            val plano = Planejador.plano
+            if (plano != null && !Planejador.editando) {
+                TelaPlano(
+                    plano, moto,
                     comecar = { p ->
                         Store(context).salvarPlanoAtivo(p, kmInicialDeHoje(p.roteiro))
-                        if (!permitido) pedirLocal.launch(permissoes()) else if (!TrajetoAtual.gravando) TrajetoService.iniciar(context)
+                        if (!permitido) permitir() else if (!TrajetoAtual.gravando) TrajetoService.iniciar(context)
                         mudarModo(ModoMapa.GRAVAR)
                     },
-                    abrirChecklist = abrirChecklist,
+                    abrirChecklist = abrirChecklist, voltar = voltar,
                 )
-                ModoMapa.GRAVAR -> PainelGravar(
-                    permitido,
-                    iniciar = {
-                        if (!permitido) pedirLocal.launch(permissoes()) else TrajetoService.iniciar(context)
-                    },
-                    parar = { TrajetoService.parar(context) },
-                    somarKm = somarKm,
-                    abrirViagens = abrirViagens,
-                    seguir = { p -> centro = p },
-                    compartilharUltima = {
-                        TrajetoAtual.ultimaSalva?.let { v ->
-                            val st = Store(context)
-                            val f = Card.viagem(context, v, lerPercurso(context, v.id), corMoto(st.loadCorMoto()), st.cidadesDaViagem(v.id))
-                            Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
-                        }
-                    },
-                )
+            } else {
+                TelaFormViagem(moto, abastecimentos, permitido, ::permitir, voltar, abrirEmergencia)
             }
         }
+        ModoMapa.GRAVAR -> TelaGravar(permitido, ::permitir, cor, visitados, pedidoCentro, somarKm, abrirViagens, voltar, abrirEmergencia)
     }
 }
 
+/** Pontos de apoio em volta: o mapa de ruas em cima e a lista embaixo. */
 @Composable
-private fun PainelPerto(
-    categorias: Set<Categoria>,
-    alternar: (Categoria) -> Unit,
-    raio: Int,
-    mudarRaio: (Int) -> Unit,
-    lugares: List<Lugar>,
-    status: String?,
-    buscando: Boolean,
-    buscarDeNovo: () -> Unit,
-    focar: (Lugar) -> Unit,
+private fun TelaPerto(
+    permitido: Boolean,
+    permitir: () -> Unit,
+    localizando: Boolean,
+    pedidoCentro: Int,
+    localizar: () -> Unit,
+    localizarEBuscar: () -> Unit,
+    voltar: () -> Unit,
+    sos: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val lugares = Perto.lugares.filter { it.categoria in Perto.categorias }
+    var tocado by remember { mutableStateOf<Lugar?>(null) }
+    var foco by remember { mutableStateOf<Ponto?>(null) }
+    var centroDoMapa by remember { mutableStateOf<Ponto?>(null) }
+    var pedidos by remember { mutableIntStateOf(0) }
+    // "Voltar para onde estou" desfaz o foco num lugar da lista
+    LaunchedEffect(pedidoCentro) { foco = null; pedidos++ }
+
+    Column(Modifier.fillMaxSize().background(Fundo)) {
+        CabecalhoEscuro(Perto.categorias.singleOrNull()?.let { "${it.nome} perto" } ?: "Perto de você", voltar, sos)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            MapaOsm(
+                Modifier.fillMaxSize(), foco ?: Perto.minhaPos,
+                lugares.map { Marcador(it.ponto, it.nome, "${it.categoria.nome} · ${fmt(it.distanciaKm, 1)} km", it.categoria.cor) },
+                emptyList(), Perto.minhaPos,
+                aoMover = { centroDoMapa = it }, pedidoCentro = pedidos,
+                aoTocar = { mk -> tocado = lugares.firstOrNull { it.ponto == mk.ponto } },
+            )
+            if (permitido) BotaoOndeEstou(localizando, localizar, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 18.dp))
+        }
+        Column(
+            Modifier.fillMaxWidth().offset(y = (-8).dp).heightIn(max = 350.dp).background(Fundo, FormaFolha)
+                .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!permitido) PedirLocalizacao("Para mostrar o que tem perto, o app precisa da sua localização.", permitir)
+            ListaPerto(
+                lugares,
+                buscar = { (centroDoMapa ?: Perto.minhaPos)?.let { Perto.buscar(it) } ?: localizarEBuscar() },
+                focar = { foco = it.ponto; pedidos++ },
+                escolher = { tocado = it },
+            )
+        }
+    }
+    tocado?.let { l -> JanelaRota(l) { tocado = null } }
+}
+
+@Composable
+fun PedirLocalizacao(motivo: String, permitir: () -> Unit) {
+    Text(motivo, style = body(15))
+    PixelButton("Permitir localização", permitir, icon = IC_MAPA)
+}
+
+/** Leva o mapa de ruas de volta para onde a pessoa está. */
+@Composable
+fun BotaoOndeEstou(localizando: Boolean, tocar: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(50.dp).clip(FormaPixel).background(CartaoFundo)
+            .clickable(role = Role.Button, onClickLabel = "Voltar para onde estou", onClick = tocar)
+            .semantics { contentDescription = "Voltar para onde estou" },
+        contentAlignment = Alignment.Center,
+    ) { Icone(IC_MAPA, if (localizando) Orange else Tinta) }
+}
+
+@Composable
+private fun ListaPerto(lugares: List<Lugar>, buscar: () -> Unit, focar: (Lugar) -> Unit, escolher: (Lugar) -> Unit) {
+    val buscando = Perto.buscando
     Categoria.values().toList().chunked(3).forEach { linha ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             linha.forEach { c ->
-                val on = c in categorias
+                val on = c in Perto.categorias
                 Row(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 40.dp)
-                        .border(2.dp, if (on) Navy else Color(0xFFC3CADB))
-                        .background(if (on) CartaoFundo else Apagado)
-                        .clickable(role = Role.Checkbox) { alternar(c) }
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Modifier.weight(1f).clip(FormaPixel).background(if (on) Areia else Apagado)
+                        .clickable(role = Role.Checkbox) { Perto.categorias = if (on) Perto.categorias - c else Perto.categorias + c }
+                        .semantics { selected = on }.heightIn(min = 44.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Box(Modifier.size(12.dp).background(if (on) Color(c.cor) else Color(0xFFC3CADB)).border(1.dp, Tinta))
-                    Text(c.nome, style = body(12, if (on) Tinta else Slate), maxLines = 1)
+                    // Cheio = aparece no mapa; vazio = escondido
+                    Box(Modifier.size(12.dp).background(if (on) Color(c.cor) else Color.Transparent).border(2.dp, if (on) Tinta else Slate))
+                    Text(c.nome, style = body(13, if (on) Tinta else Slate, if (on) FontWeight.SemiBold else FontWeight.Normal), maxLines = 1)
                 }
             }
-            repeat(3 - linha.size) { Box(Modifier.weight(1f)) }
         }
     }
     // Raio: só escolhe. Quem busca é o botão grande (assim cada toque faz uma coisa só).
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Raio", style = body(13))
-        listOf(5, 20, 50).forEach { r ->
-            val on = r == raio
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .background(if (on) Orange else CartaoFundo)
-                    .border(2.dp, if (buscando) Color(0xFFC3CADB) else Navy)
-                    .clickable(enabled = !buscando, role = Role.RadioButton) { mudarRaio(r) },
-                contentAlignment = Alignment.Center,
-            ) { Text("$r km", style = pixel(15, if (on) Navy else if (buscando) Slate else Tinta)) }
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Raio", style = body(14, Slate, FontWeight.SemiBold))
+        listOf(5, 20, 50).forEach { r -> Opcao("$r km", r == Perto.raio, Modifier.weight(1f), ativa = !buscando) { Perto.raio = r } }
     }
-    var escolhido by remember { mutableStateOf<Lugar?>(null) }
-    var segundos by remember { mutableStateOf(0) }
+    var segundos by remember { mutableIntStateOf(0) }
     LaunchedEffect(buscando) {
         segundos = 0
         while (buscando) { delay(1000); segundos++ }
     }
-    PixelButton(
-        if (buscando) "Buscando… ${segundos}s" else "Buscar em $raio km aqui",
-        buscarDeNovo,
-        bg = Yellow,
-        icon = ICON_PIN,
-        enabled = !buscando,
-    )
-    status?.let { Text(it, style = body(12, Slate)) }
-    var mostrar by remember(lugares) { mutableStateOf(25) }
+    PixelButton(if (buscando) "Buscando… ${segundos}s" else "Buscar em ${Perto.raio} km aqui", buscar, enabled = !buscando)
+    Perto.status?.let { Text(it, style = body(13, Slate)) }
+    var mostrar by remember(lugares) { mutableIntStateOf(25) }
     lugares.take(mostrar).forEach { l ->
         Row(
-            Modifier.fillMaxWidth().background(CartaoFundo).border(2.dp, Borda).clickable { focar(l) }.padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().clip(FormaPixel).background(CartaoFundo).clickable(role = Role.Button, onClickLabel = "Ver no mapa") { focar(l) }
+                .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.size(12.dp).background(Color(l.categoria.cor)).border(1.dp, Tinta))
             Column(Modifier.weight(1f)) {
-                Text(l.nome, style = body(14), maxLines = 1)
-                Text("${l.categoria.nome} · ${fmt(l.distanciaKm, 1)} km", style = body(12, Slate))
+                Text(l.nome, style = body(15, Tinta, FontWeight.SemiBold), maxLines = 1)
+                Text("${l.categoria.nome} · ${fmt(l.distanciaKm, 1)} km", style = body(13, Slate))
             }
-            TextButton(onClick = { escolhido = l }) { Text("Ir", style = pixel(15, DarkOrange)) }
+            BotaoCurto("Ir", { escolher(l) }, fundo = Areia)
         }
     }
     if (lugares.size > mostrar) {
-        TextButton(onClick = { mostrar += 25 }) {
-            Text("Mostrar mais (${lugares.size - mostrar} mais longe)", style = body(14, DarkOrange))
-        }
+        TextButton(onClick = { mostrar += 25 }) { Text("Mostrar mais (${lugares.size - mostrar} mais longe)", style = body(15, DarkOrange, FontWeight.SemiBold)) }
     }
-    Text("Dica: toque numa bolinha do mapa para traçar a rota até ela.", style = body(12, Slate))
-    escolhido?.let { l -> JanelaRota(l) { escolhido = null } }
-    Text("Dados do OpenStreetMap, um mapa colaborativo: pode faltar lugar.", style = body(11, Slate))
-}
-
-@Composable
-private fun PainelGravar(
-    permitido: Boolean,
-    iniciar: () -> Unit,
-    parar: () -> Unit,
-    somarKm: (Double) -> Unit,
-    abrirViagens: () -> Unit,
-    seguir: (Ponto) -> Unit,
-    compartilharUltima: () -> Unit,
-) {
-    var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val gravando = TrajetoAtual.gravando
-    LaunchedEffect(gravando) {
-        while (gravando) {
-            agora = System.currentTimeMillis()
-            TrajetoAtual.pontos.lastOrNull()?.let(seguir)
-            delay(3000)
-        }
-    }
-    if (gravando) {
-        val horas = (agora - TrajetoAtual.inicio) / 3_600_000.0
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column { Text("Distância", style = body(12, Slate)); Text("${fmt(TrajetoAtual.km, 1)} km", style = pixel(26)) }
-            Column { Text("Tempo", style = body(12, Slate)); Text(duracaoTexto(horas), style = pixel(26)) }
-            Column { Text("Vel. máx.", style = body(12, Slate)); Text("${fmt(TrajetoAtual.velMax, 0)}", style = pixel(26)) }
-        }
-        if (TrajetoAtual.semSinal) Text("Esperando sinal do GPS… fique em lugar aberto.", style = body(13, DarkOrange))
-        val ctx = LocalContext.current
-        val st = remember { Store(ctx) }
-        ProximaParada(st, TrajetoAtual.km)
-        Text("Pode desligar a tela e guardar o celular: a gravação continua (aparece uma notificação).", style = body(12, Slate))
-        var anotadas by remember { mutableStateOf(0) }
-        BotaoAnotar(st) { anotadas++ }
-        if (anotadas > 0) Text("$anotadas nota(s) nesta viagem.", style = body(12, Green))
-        PixelButton("Parar e salvar", parar, bg = Vermelho)
-    } else {
-        TrajetoAtual.ultimaSalva?.let { v ->
-            PixelCard {
-                Text("Viagem salva: ${fmt(v.km, 1)} km em ${duracaoTexto(v.horas)}", style = pixel(17))
-                if (TrajetoAtual.carimbosNovos.isNotEmpty()) {
-                    Text("Novos carimbos no passaporte: ${TrajetoAtual.carimbosNovos.joinToString(", ")}", style = body(14, Vermelho))
-                }
-                TextButton(onClick = compartilharUltima) { Text("Postar imagem da viagem", style = body(14, Green)) }
-                val ctxV = LocalContext.current
-                val stV = remember { Store(ctxV) }
-                BotaoVideo(v, corMoto(stV.loadCorMoto()), stV)
-                TextButton(onClick = { somarKm(v.km); TrajetoAtual.ultimaSalva = null }) {
-                    Text("Somar ${fmt(v.km, 0)} km ao hodômetro do app", style = body(14, DarkOrange))
-                }
-                TextButton(onClick = abrirViagens) { Text("Ver minhas viagens", style = body(14, Slate)) }
-            }
-        }
-        Text("Grave o percurso: o app soma os km, mostra o caminho no mapa e conta para as conquistas.", style = body(13))
-        PixelButton("Começar a gravar", iniciar, bg = Green, icon = ICON_MOTO)
-        if (!permitido) Text("Vai pedir a permissão de localização.", style = body(12, Slate))
-        TextButton(onClick = abrirViagens) { Text("Minhas viagens gravadas", style = body(14, DarkOrange)) }
-    }
+    Text("Toque numa bolinha do mapa para traçar a rota até ela.", style = body(13, Slate))
+    Text("Dados do OpenStreetMap, um mapa colaborativo: pode faltar lugar.", style = body(12, Slate))
 }
 
 /** Janela com o lugar escolhido e os botões de rota (Google Maps ou Waze). */
@@ -447,44 +308,15 @@ fun JanelaRotaPonto(nome: String, detalhe: String, ponto: Ponto, fechar: () -> U
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = fechar,
-        title = { Text(nome, style = pixel(20)) },
+        title = { Text(nome, style = pixel(22)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(detalhe, style = body(14, Slate))
-                PixelButton("Rota no Google Maps", { rotaNoGoogleMaps(context, ponto); fechar() }, Modifier.fillMaxWidth(), bg = Yellow, icon = ICON_PIN)
-                PixelButton("Rota no Waze", { rotaNoWaze(context, ponto); fechar() }, Modifier.fillMaxWidth(), bg = CartaoFundo, icon = ICON_PIN)
+                Text(detalhe, style = body(15, Slate))
+                PixelButton("Rota no Waze", { rotaNoWaze(context, ponto); fechar() }, Modifier.fillMaxWidth(), bg = Areia, icon = IC_SETA)
+                PixelButton("Rota no Google Maps", { rotaNoGoogleMaps(context, ponto); fechar() }, Modifier.fillMaxWidth(), bg = Areia, icon = IC_MAPA)
             }
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = fechar) { Text("Fechar") } },
     )
-}
-
-/** Durante a gravação de uma viagem planejada: qual é a próxima parada e quanto falta. */
-@Composable
-private fun ProximaParada(st: Store, kmGravado: Double) {
-    var ativo by remember { mutableStateOf(st.lerPlanoAtivo()) }
-    var rota by remember { mutableStateOf(false) }
-    val (paradas, kmInicial) = ativo ?: return
-    val kmViagem = kmInicial + kmGravado
-    val prox = paradas.firstOrNull { it.km > kmViagem + 0.3 && it.tipo != "INICIO_DIA" } ?: return
-    val nomes = mapOf(
-        "ABASTECER" to "Abastecer", "GALAO" to "Completar com o galão", "PAUSA" to "Pausa", "TERRA" to "Começa a terra",
-        "FIM_DIA" to "Fim do dia", "CHEGADA" to "Chegada",
-    )
-    Column(
-        Modifier.fillMaxWidth().background(Navy).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text("PRÓXIMA PARADA", style = body(12, Yellow, androidx.compose.ui.text.font.FontWeight.SemiBold))
-        Text("${nomes[prox.tipo] ?: prox.tipo} · ${prox.nome}", style = pixel(22, Cream))
-        Text("faltam ${fmt(prox.km - kmViagem, 0)} km · previsto ${fmtHora(prox.hora)}", style = body(15, Cream))
-        Row {
-            if (prox.lat != null && prox.lon != null) TextButton(onClick = { rota = true }) { Text("Traçar rota", style = body(14, Yellow)) }
-            TextButton(onClick = { st.salvarTexto("planoAtivo", ""); ativo = null }) { Text("Encerrar o plano", style = body(14, Cream)) }
-        }
-    }
-    if (rota && prox.lat != null && prox.lon != null) {
-        JanelaRotaPonto(prox.nome, "faltam ${fmt(prox.km - kmViagem, 0)} km", Ponto(prox.lat, prox.lon)) { rota = false }
-    }
 }

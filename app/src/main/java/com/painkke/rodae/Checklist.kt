@@ -1,8 +1,6 @@
 package com.painkke.rodae
 
 import android.app.DatePickerDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,9 +52,9 @@ fun documentosPertoDeVencer(d: Documentos): List<Pair<String, Long>> {
 }
 
 fun textoPrazo(nome: String, dias: Long): String = when {
-    dias < 0 -> "$nome vencido há ${-dias} dia(s)"
+    dias < 0 -> "$nome vencido há ${plural(-dias, "dia", "dias")}"
     dias == 0L -> "$nome vence hoje"
-    else -> "$nome vence em $dias dia(s)"
+    else -> "$nome vence em ${plural(dias, "dia", "dias")}"
 }
 
 @Composable
@@ -85,8 +83,7 @@ fun TelaChecklist(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
         mudou()
     }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar ao painel", style = body(14, DarkOrange)) }
-    Titulo("Antes de sair", "${marcados.size} de ${CHECKLIST.size} itens conferidos")
+    Titulo("Antes de sair", "${marcados.size} de ${CHECKLIST.size} itens conferidos", voltar)
     PixelBar(marcados.size.toFloat() / CHECKLIST.size, Green)
 
     PixelCard {
@@ -128,7 +125,7 @@ private fun LinhaDoc(nome: String, dia: Long?, escolher: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(nome, style = body(14))
         }
-        Text(dia?.let { dataBr(it) } ?: "definir data", style = pixel(16, if (dia == null) DarkOrange else Navy))
+        Text(dia?.let { dataBr(it) } ?: "definir data", style = pixel(16, if (dia == null) DarkOrange else Tinta))
     }
 }
 
@@ -159,15 +156,7 @@ private fun CartaoBagagem(store: Store) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 linha.forEach { t ->
                     val on = t in tipos
-                    androidx.compose.foundation.layout.Box(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 40.dp)
-                            .background(if (on) Orange else CartaoFundo)
-                            .border(2.dp, Borda)
-                            .clickable(role = Role.Checkbox) { tipos = if (on) tipos - t else tipos + t; salvar() },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(t, style = body(12, if (on) Navy else Tinta)) }
+                    Opcao(t, on, Modifier.weight(1f), papel = Role.Checkbox) { tipos = if (on) tipos - t else tipos + t; salvar() }
                 }
                 repeat(3 - linha.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }

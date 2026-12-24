@@ -183,6 +183,29 @@ fun localizacaoAtual(context: Context, resposta: (Location?) -> Unit) {
     main.postDelayed({ fim(ultima) }, 20_000)
 }
 
+/**
+ * Para botões que precisam da localização: roda a ação na hora ou, se ainda não tem permissão, pede e roda
+ * depois do "permitir". Se a pessoa disser não, chama [negada].
+ */
+@androidx.compose.runtime.Composable
+fun lembrarComLocalizacao(negada: () -> Unit): (() -> Unit) -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pendente = androidx.compose.runtime.remember { arrayOfNulls<() -> Unit>(1) }
+    val pedir = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        val acao = pendente[0]
+        pendente[0] = null
+        if (temLocalizacao(context)) acao?.invoke() else negada()
+    }
+    return { acao ->
+        if (temLocalizacao(context)) acao() else {
+            pendente[0] = acao
+            pedir.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+}
+
 fun Location.ponto() = Ponto(latitude, longitude)
 
 /**

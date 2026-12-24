@@ -113,6 +113,22 @@ fun carregarPlano(context: Context, id: String): Pair<PlanoCompleto, FormPlano>?
     null
 }
 
+/** Só o que o mapa em pixel precisa de um plano salvo: a linha da rota e onde é terra. */
+class RotaPlano(val origem: String, val destino: String, val km: Double, val pontos: List<Ponto>, val kms: DoubleArray, val terra: List<TrechoKm>)
+
+fun rotaDoPlano(context: Context, id: String): RotaPlano? = try {
+    val o = JSONObject(File(pasta(context), "$id.json").readText())
+    val tj = o.getJSONObject("trajeto")
+    val t = Trajeto(lerPontos(tj.getJSONArray("pontos")), tj.getDouble("kmTotal"))
+    val terra = o.getJSONArray("terra")
+    RotaPlano(
+        o.getString("origemNome"), o.getString("destinoNome"), t.kmTotal, t.pontos, t.kms(),
+        (0 until terra.length()).map { terra.getJSONArray(it).let { x -> TrechoKm(x.getDouble(0), x.getDouble(1)) } },
+    )
+} catch (e: Exception) {
+    null
+}
+
 /** O roteiro a partir dos dados da rota (usado ao calcular e ao abrir um plano salvo). */
 fun montarRoteiroDe(dados: DadosRota, cfg: ConfigViagem, origemNome: String, destinoNome: String): Roteiro {
     val borracharias = dados.apoio.filter { it.first.categoria == Categoria.BORRACHARIA }.map { (l, km) -> NaRota(km, l.nome, l.ponto) }

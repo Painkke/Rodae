@@ -28,21 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/** Os 16 municípios do Amapá, para o desafio. */
-val MUNICIPIOS_AP = listOf(
-    "Macapá", "Santana", "Mazagão", "Porto Grande", "Ferreira Gomes", "Tartarugalzinho",
-    "Amapá", "Calçoene", "Oiapoque", "Pedra Branca do Amapari", "Serra do Navio",
-    "Laranjal do Jari", "Vitória do Jari", "Itaubal", "Cutias", "Pracuúba",
-)
-
-/** "Pracuúba" -> "pracuuba": para comparar nomes sem acento e maiúscula. */
-fun semAcento(s: String): String =
-    Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().trim()
 
 /** Carimbos do passaporte: "Cidade/UF" -> quando carimbou (o primeiro). */
 fun Store.loadCarimbos(): Map<String, Long> {
@@ -81,12 +69,6 @@ fun Store.salvarCidadesDaViagem(id: String, cidades: List<String>) {
     salvarTexto("cidadesViagens", o.toString())
 }
 
-/** Quais dos 16 municípios do Amapá já foram carimbados. */
-fun municipiosApVisitados(carimbos: Map<String, Long>): Set<String> {
-    val doAp = carimbos.keys.filter { it.endsWith("/AP") }.map { semAcento(it.substringBefore("/")) }.toSet()
-    return MUNICIPIOS_AP.filter { semAcento(it) in doAp }.toSet()
-}
-
 /**
  * Descobre por quais cidades a viagem passou: pega um ponto a cada ~3 km do percurso
  * (no máximo 30) e pergunta o nome da cidade de cada um. Roda fora da tela; leva ~1 s por ponto.
@@ -114,7 +96,7 @@ fun cidadesDoPercurso(pontos: List<Ponto>): Set<String> {
 
 /** Carimba a cidade onde a pessoa está agora. */
 fun carimbarAqui(context: Context, store: Store, resposta: (String) -> Unit) {
-    if (!temLocalizacao(context)) { resposta("Libere a localização no Mapa primeiro."); return }
+    if (!temLocalizacao(context)) { resposta("O app precisa da sua localização para carimbar."); return }
     localizacaoAtual(context) { l ->
         if (l == null) { resposta("Não consegui sua localização. Ligue o GPS."); return@localizacaoAtual }
         Rede.fundo(
@@ -139,21 +121,23 @@ fun TelaPassaporte(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
     val visitadosAp = municipiosApVisitados(carimbos)
     val datasAp = carimbos.filterKeys { it.endsWith("/AP") }.mapKeys { semAcento(it.key.substringBefore("/")) }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
-    Titulo("Passaporte", "${carimbos.size} cidade(s) carimbada(s)")
+    Titulo("Passaporte", plural(carimbos.size.toLong(), "cidade carimbada", "cidades carimbadas"), voltar)
     Text(
         "Cada cidade por onde uma viagem gravada passa vira um carimbo. Também dá para carimbar onde você está agora.",
         style = body(13, Slate),
     )
+    val comLocal = lembrarComLocalizacao { status = "Sem a localização não dá para saber em que cidade você está." }
     PixelButton(if (carimbando) "Procurando a cidade…" else "Carimbar onde estou", {
-        carimbando = true
-        carimbarAqui(context, store) { msg ->
-            carimbando = false
-            status = msg
-            carimbos = store.loadCarimbos()
-            mudou()
+        comLocal {
+            carimbando = true
+            carimbarAqui(context, store) { msg ->
+                carimbando = false
+                status = msg
+                carimbos = store.loadCarimbos()
+                mudou()
+            }
         }
-    }, bg = Yellow, icon = ICON_PIN, enabled = !carimbando)
+    }, icon = IC_CARIMBO, enabled = !carimbando)
     status?.let { Text(it, style = body(14, DarkOrange)) }
 
     Text("Desafio Amapá: ${visitadosAp.size} de 16", style = pixel(20))
@@ -184,10 +168,10 @@ fun TelaPassaporte(store: Store, mudou: () -> Unit, voltar: () -> Unit) {
 /** Um carimbo: colorido quando visitado, apagado quando não. Levemente torto, como carimbo de verdade. */
 @Composable
 private fun Selo(nome: String, ok: Boolean, data: String?, giro: Float, modifier: Modifier) {
-    val cor = if (ok) Color(0xFFB23A1E) else Color(0xFFC3CADB)
+    val cor = if (ok) Color(0xFFB23A1E) else Borda
     Box(
         modifier
-            .heightIn(min = 76.dp)
+            .heightIn(min = 66.dp)
             .semantics(mergeDescendants = true) { contentDescription = if (ok) "$nome, visitado em $data" else "$nome, ainda não visitado" },
         contentAlignment = Alignment.Center,
     ) {
@@ -202,8 +186,8 @@ private fun Selo(nome: String, ok: Boolean, data: String?, giro: Float, modifier
                 .padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(nome.uppercase(), style = marca(13, if (ok) cor else Slate), textAlign = TextAlign.Center)
-            Text(if (ok) "★ $data ★" else "a visitar", style = body(11, if (ok) cor else Slate))
+            Text(nome.uppercase(), style = marca(14, if (ok) cor else Slate), textAlign = TextAlign.Center)
+            Text(if (ok) "★ $data ★" else "a visitar", style = body(13, if (ok) cor else Slate))
         }
     }
 }

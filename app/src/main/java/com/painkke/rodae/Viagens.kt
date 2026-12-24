@@ -1,9 +1,14 @@
 package com.painkke.rodae
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -12,8 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,34 +36,33 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
     val df = remember { SimpleDateFormat("dd/MM/yy 'às' HH:mm", Locale("pt", "BR")) }
     val notas = remember { store.loadNotas() }
 
-    TextButton(onClick = voltar) { Text("‹ Voltar", style = body(14, DarkOrange)) }
-    Titulo("Minhas viagens", "${viagens.size} gravada(s) · ${fmt(viagens.sumOf { it.km }, 0)} km no total")
+    Titulo("Minhas viagens", if (viagens.isEmpty()) null else "${plural(viagens.size.toLong(), "gravada", "gravadas")}, ${fmt(viagens.sumOf { it.km }, 0)} km no total", voltar)
     if (viagens.isEmpty()) {
-        Text("Nenhuma viagem ainda. Vá em Mapa → Gravar e comece a primeira!", style = body(14))
+        Text("Nenhuma viagem ainda. Na garagem, toque em \"Gravar viagem\" e comece a primeira!", style = body(15))
     }
     viagens.sortedByDescending { it.inicio }.forEach { v ->
         PixelCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(df.format(Date(v.inicio)), style = body(13, Slate))
-                Text("${fmt(v.km, 1)} km", style = pixel(18))
+                Text(df.format(Date(v.inicio)), style = body(15, Slate))
+                Text("${fmt(v.km, 1)} km", style = pixel(21))
             }
             val media = if (v.horas > 0) v.km / v.horas else 0.0
             val qtdNotas = notasDaViagem(v, notas).size
-            if (qtdNotas > 0) Text("$qtdNotas nota(s) no diário", style = body(12, DarkOrange))
-            Text("${duracaoTexto(v.horas)} · média ${fmt(media, 0)} km/h · máx. ${fmt(v.velMaxKmh, 0)} km/h", style = body(13))
-            if (v.velMaxKmh > 130) Text("Velocidade bem alta para moto: talvez parte foi de carro ou ônibus.", style = body(12, DarkOrange))
+            if (qtdNotas > 0) Text(plural(qtdNotas.toLong(), "nota", "notas") + " no diário", style = body(14, DarkOrange, FontWeight.SemiBold))
+            Text("${duracaoTexto(v.horas)}, média ${fmt(media, 0)} km/h, máx. ${fmt(v.velMaxKmh, 0)} km/h", style = body(15))
+            if (v.velMaxKmh > 130) Text("Velocidade bem alta para moto: talvez parte foi de carro ou ônibus.", style = body(14, DarkOrange))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { aberta = if (aberta == v.id) null else v.id }) {
-                    Text(if (aberta == v.id) "Fechar mapa" else "Ver no mapa", style = body(14, DarkOrange))
-                }
-                TextButton(onClick = { confirmar = v }) { Text("Apagar", style = body(14, Slate)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = {
+                BotaoCurto("Postar imagem", {
                     val f = Card.viagem(context, v, lerPercurso(context, v.id), cor, store.cidadesDaViagem(v.id))
                     Card.compartilhar(context, f, "Rodei ${fmt(v.km, 0)} km de moto! (Rodaê)")
-                }) { Text("Postar imagem", style = body(14, Green)) }
-                BotaoVideo(v, cor, store)
+                }, Modifier.weight(1f), fundo = Areia)
+                BotaoVideo(v, cor, store, Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { aberta = if (aberta == v.id) null else v.id }) {
+                    Text(if (aberta == v.id) "Fechar mapa" else "Ver no mapa", style = body(15, DarkOrange, FontWeight.SemiBold))
+                }
+                TextButton(onClick = { confirmar = v }) { Text("Apagar", style = body(15, Slate)) }
             }
             if (aberta == v.id) {
                 val pontos = remember(v.id) { lerPercurso(context, v.id) }
@@ -87,18 +95,54 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
     }
 }
 
-enum class Sub { CONQUISTAS, MOTO, CHECKLIST, VIAGENS, EMERGENCIA, PASSAPORTE, DESAFIOS, DIARIO, RETROSPECTIVA }
+enum class Sub { CONQUISTAS, MOTO, AJUSTES, CHECKLIST, VIAGENS, EMERGENCIA, PASSAPORTE, DESAFIOS, DIARIO, RETROSPECTIVA }
 
 @Composable
 fun TelaMais(abrir: (Sub) -> Unit) {
     Titulo("Mais")
-    PixelButton("Conquistas", { abrir(Sub.CONQUISTAS) }, bg = Yellow, icon = ICON_TROPHY)
-    PixelButton("Minhas viagens", { abrir(Sub.VIAGENS) }, icon = ICON_PIN)
-    PixelButton("Desafios (selfie na prefeitura)", { abrir(Sub.DESAFIOS) }, bg = Orange, icon = ICON_TROPHY)
-    PixelButton("Passaporte de cidades", { abrir(Sub.PASSAPORTE) }, bg = AvisoFundo, icon = ICON_CHECK)
-    PixelButton("Diário de viagem", { abrir(Sub.DIARIO) }, bg = Yellow, icon = ICON_PIN)
-    PixelButton("Retrospectiva do ano", { abrir(Sub.RETROSPECTIVA) }, bg = Orange, icon = ICON_TROPHY)
-    PixelButton("Checklist, bagagem e documentos", { abrir(Sub.CHECKLIST) }, bg = CartaoFundo, icon = ICON_CHECK)
-    PixelButton("Minha moto e configurações", { abrir(Sub.MOTO) }, bg = CartaoFundo, icon = ICON_MOTO)
-    PixelButton("Emergência", { abrir(Sub.EMERGENCIA) }, bg = Vermelho)
+    Grupo("Suas viagens") {
+        ItemMais(IC_MAPA, "Minhas viagens", "Percursos gravados, imagem e vídeo para postar") { abrir(Sub.VIAGENS) }
+        ItemMais(IC_DIARIO, "Diário de viagem", "Notas e fotos presas no mapa") { abrir(Sub.DIARIO) }
+        ItemMais(IC_GRAFICO, "Retrospectiva do ano", "O seu ano em cima da moto") { abrir(Sub.RETROSPECTIVA) }
+    }
+    Grupo("Conquistas") {
+        ItemMais(IC_TROFEU, "Medalhas", "O que você já desbloqueou") { abrir(Sub.CONQUISTAS) }
+        ItemMais(IC_CARIMBO, "Passaporte de cidades", "Um carimbo por cidade visitada") { abrir(Sub.PASSAPORTE) }
+        ItemMais(IC_CAMERA, "Desafios", "Selfie com a moto na frente da prefeitura") { abrir(Sub.DESAFIOS) }
+    }
+    Grupo("Moto e segurança") {
+        ItemMais(IC_MOTO, "Minha moto", "Modelo, cor, tanque e consumo") { abrir(Sub.MOTO) }
+        ItemMais(IC_LISTA, "Checklist", "Antes de sair, bagagem e documentos") { abrir(Sub.CHECKLIST) }
+        ItemMais(IC_CRUZ, "Emergência", "Telefones, localização e apoio perto") { abrir(Sub.EMERGENCIA) }
+    }
+    Grupo("Aplicativo") {
+        ItemMais(IC_AJUSTES, "Ajustes", "Modo noturno, leitura das fotos e backup") { abrir(Sub.AJUSTES) }
+    }
+    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("Rodaê ${BuildConfig.VERSION_NAME} beta", style = body(14, Slate, FontWeight.SemiBold))
+        Text("Mapas: IBGE, Natural Earth e OpenStreetMap. Previsão do tempo: Open-Meteo.", style = body(13, Slate))
+    }
+}
+
+@Composable
+private fun Grupo(nome: String, itens: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(nome, style = pixel(20))
+        Column(Modifier.fillMaxWidth().clip(FormaPixel).background(CartaoFundo)) { itens() }
+    }
+}
+
+@Composable
+private fun ItemMais(icone: List<String>, nome: String, detalhe: String, tocar: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = tocar).heightIn(min = 62.dp).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icone(icone, DarkOrange)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(nome, style = body(17, Tinta, FontWeight.SemiBold))
+            Text(detalhe, style = body(14, Slate))
+        }
+        Icone(SETA_IR, Slate, 20.dp)
+    }
 }

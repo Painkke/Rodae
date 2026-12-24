@@ -1,0 +1,197 @@
+"""Abre o app num celular virtual, passa pelas telas e fotografa cada uma.
+
+Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando ou planejar.
+"""
+import json, re, subprocess, sys, threading, time, unicodedata
+from pathlib import Path
+import dados
+
+APK, SAIDA, PARTE = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
+SAIDA.mkdir(parents=True, exist_ok=True)
+PKG = "com.painkke.rodae"
+falhas = []
+
+
+def adb(*a, entrada=None, binario=False, t=60):
+    r = subprocess.run(["adb", *a], input=entrada, capture_output=True, timeout=t)
+    return r.stdout if binario else r.stdout.decode("utf-8", "replace")
+
+
+def sh(c, t=60): return adb("shell", c, t=t)
+
+
+def guardar(caminho, texto):
+    """Escreve um arquivo dentro da pasta privada do app (a versão de teste deixa)."""
+    pasta = caminho.rsplit("/", 1)[0]
+    subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p {pasta} && cat > {caminho}'"], input=texto.encode(), check=True, timeout=60)
+
+
+def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None):
+    sh(f"am force-stop {PKG}")
+    agora = int(time.time() * 1000)
+    guardar("shared_prefs/rodae.xml", dados.xml(dados.prefs(agora, tema, grande, muitas)))
+    sh(f"run-as {PKG} rm -rf files/planos")
+    if com_plano:
+        pl = dados.plano_curto(agora, tipo) if tipo else dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
+
+
+def abrir(espera=5):
+    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(espera)
+
+
+def foto(nome):
+    nome = unicodedata.normalize("NFD", nome).encode("ascii", "ignore").decode()
+    (SAIDA / f"{nome}.png").write_bytes(adb("exec-out", "screencap", "-p", binario=True)); print("foto", nome, flush=True)
+
+
+def tela():
+    for _ in range(5):
+        sh("rm -f /sdcard/ui.xml"); sh("uiautomator dump /sdcard/ui.xml"); x = sh("cat /sdcard/ui.xml")
+        # O celular virtual às vezes reclama de um app dele mesmo, por estar lento: manda esperar
+        m = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+        if m and "responding" in x:
+            a = list(map(int, m.groups())); sh(f"input tap {(a[0] + a[2]) // 2} {(a[1] + a[3]) // 2}"); time.sleep(2); continue
+        if "<node" in x: return x
+        time.sleep(1.5)
+    return ""
+
+
+def achar(texto, exato=False):
+    for m in re.finditer(r"<node [^>]*>", tela()):
+        n = m.group(0)
+        t = [re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc")]
+        if any((x == texto) if exato else (texto in x) for x in t if x):
+            b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+            if b[2] > b[0] and b[3] > b[1]: return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+
+
+def tocar(texto, espera=2.5, exato=False, rolar=0):
+    for i in range(rolar + 1):
+        p = achar(texto, exato)
+        if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(espera); return True
+        if i < rolar: sh("input swipe 540 1700 540 900 300"); time.sleep(1)
+    falhas.append(f"não achei '{texto}'"); print("!! não achei", texto, flush=True); foto(f"falha_{len(falhas):02d}"); return False
+
+
+def voltar(espera=1.5): sh("input keyevent 4"); time.sleep(espera)
+
+
+def descer(): sh("input swipe 540 1700 540 600 300"); time.sleep(1.2)
+
+
+def caiu(onde):
+    log = adb("logcat", "-d", "-s", "AndroidRuntime:E")
+    if "FATAL EXCEPTION" in log and PKG in log:
+        falhas.append(f"o app fechou em: {onde}"); print("!! CAIU em", onde, flush=True)
+        (SAIDA / f"queda_{len(falhas):02d}.txt").write_text(log)
+        adb("logcat", "-c")
+
+
+time.sleep(20)  # deixa o celular virtual terminar de ligar
+adb("install", "-r", "-g", APK, t=180)
+sh(f"pm revoke {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm revoke {PKG} android.permission.ACCESS_COARSE_LOCATION")
+sh("settings put global hide_error_dialogs 1"); sh("settings put secure location_mode 3"); sh("settings put global sysui_demo_allowed 1"); adb("logcat", "-c")
+
+
+def janelas(k):
+    """As janelas da garagem: hodômetro e troca de óleo."""
+    if tocar("Pop 110i", 2): foto(f"{k}33_hodometro"); voltar(); voltar() if achar("Cancelar") else None
+    if tocar("Óleo", 2, exato=True): foto(f"{k}34_oleo"); voltar()
+    # A luminária apaga e acende; o mapa da parede e a prateleira abrem as telas deles e o voltar traz de volta
+    if tocar("Luz", 3, exato=True): foto(f"{k}35_luz"); tocar("Luz", 2, exato=True)
+    sh("input tap 540 620"); time.sleep(3); foto(f"{k}36_mapa_pela_parede"); voltar()
+    if tocar("Medalhas", 3, exato=True): foto(f"{k}37_medalhas_pela_prateleira"); voltar(); foto(f"{k}38_de_volta")
+
+
+def telas(tema):
+    """Cada tela do app, com a viagem de Macapá a Oiapoque marcada."""
+    k = tema[0]
+    preparar(tema); abrir(6); foto(f"{k}01_garagem"); caiu("garagem")
+    janelas(k); descer(); foto(f"{k}01b_garagem_rolada")
+    if tocar("Ver plano", 4): foto(f"{k}02_plano"); tocar("sem posto", 1); foto(f"{k}02b_plano_alerta"); descer(); foto(f"{k}03_plano_rolado"); descer(); foto(f"{k}04_plano_fim"); caiu("plano")
+    for _ in range(3): sh("input swipe 540 700 540 2000 150")
+    time.sleep(1)
+    if tocar("Clima, gasolina", 3, rolar=2): foto(f"{k}05_plano_detalhes"); descer(); foto(f"{k}06_plano_detalhes2"); descer(); foto(f"{k}07_plano_detalhes3"); caiu("detalhes do plano")
+    voltar(3); foto(f"{k}08_voltou_garagem")
+    tocar("Mapa", 5, exato=True); foto(f"{k}09_mapa"); caiu("mapa")
+    sh("input tap 420 1000"); time.sleep(1.5); foto(f"{k}10_mapa_municipio"); tocar("Fechar", 1)
+    if tema == "claro":
+        if tocar("Para onde vamos", 2): sh("input text 'Itaubal'"); time.sleep(1.5); foto(f"{k}11_mapa_teclado"); tocar("Planejar", 3, exato=True); foto(f"{k}12_form"); descer(); foto(f"{k}13_form2"); descer(); foto(f"{k}14_form3"); voltar()
+        tocar("Mapa", 3, exato=True); tocar("Postos", 4, exato=True); foto(f"{k}15_perto_sem_permissao"); voltar()
+    tocar("Revisão", 4, exato=True); foto(f"{k}16_revisao"); caiu("revisão")
+    if tocar("Histórico", 2): foto(f"{k}17_historico")
+    if tocar("Registrar manuten", 2): foto(f"{k}18_registrar"); voltar()
+    tocar("Abastecer", 3, exato=True); foto(f"{k}19_abastecer"); descer(); foto(f"{k}20_abastecer2")
+    tocar("Mais", 3, exato=True); foto(f"{k}21_mais"); caiu("mais"); descer(); foto(f"{k}22_mais2")
+    for i, n in enumerate(("Medalhas", "Passaporte de cidades", "Desafios", "Minha moto", "Checklist", "Diário de viagem", "Retrospectiva", "Minhas viagens", "Ajustes", "Emergência")):
+        tocar("Mais", 1.5, exato=True)
+        if tocar(n, 3, rolar=2): foto(f"{k}{23 + i}_{n.split()[0].lower()}"); caiu(n)
+        voltar()
+
+
+def tamanhos():
+    """Primeira vez, garagem cheia, letras grandes, letra grande do celular e tela pequena."""
+    abrir(8); foto("a00_primeira_vez"); caiu("primeira vez")
+    preparar("claro", muitas=True); abrir(6); foto("d01_garagem_cheia"); caiu("garagem cheia"); tocar("Mapa", 5, exato=True); foto("d02_mapa_cheio")
+    preparar("claro", grande=True); abrir(6); foto("g01_garagem"); caiu("letras grandes")
+    if tocar("Ver plano", 4): foto("g02_plano"); descer(); foto("g02b_plano"); voltar()
+    for a, n in (("Mapa", "g03_mapa"), ("Revisão", "g04_revisao"), ("Mais", "g05_mais"), ("Abastecer", "g06_abastecer")): tocar(a, 4, exato=True); foto(n)
+    caiu("letras grandes, resto"); sh("settings put system font_scale 1.3"); time.sleep(2); preparar("claro"); abrir(6); foto("h01_garagem"); caiu("letra grande do celular")
+    if tocar("Ver plano", 4): foto("h02_plano"); voltar()
+    for a, n in (("Mapa", "h03_mapa"), ("Revisão", "h04_revisao"), ("Mais", "h05_mais")): tocar(a, 4, exato=True); foto(n)
+    sh("settings put system font_scale 1.0"); sh("wm size 720x1600"); sh("wm density 320"); time.sleep(3); preparar("claro", com_plano=False); abrir(7); foto("p01_garagem")
+    for a, n in (("Mapa", "p02_mapa"), ("Revisão", "p03_revisao"), ("Mais", "p04_mais"), ("Abastecer", "p05_abastecer")): tocar(a, 4, exato=True); foto(n)
+    caiu("tela pequena"); sh("wm size reset"); sh("wm density reset"); time.sleep(3)
+    # Outros formatos de viagem: rota deitada e rota fora do estado desenhado
+    for tipo in ("jari", "fora"):
+        preparar("claro", tipo=tipo); abrir(6); foto(f"v_{tipo}1_garagem"); caiu(f"garagem, viagem {tipo}"); tocar("Ver plano", 7, rolar=1); foto(f"v_{tipo}2_plano"); caiu(f"plano {tipo}"); descer(); foto(f"v_{tipo}3_plano"); voltar()
+        tocar("Mapa", 4, exato=True); foto(f"v_{tipo}4_mapa"); caiu(f"mapa, viagem {tipo}")
+    preparar("claro", muitas=True); abrir(5)
+    print(sh(f"monkey -p {PKG} --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 60 -s 7 3000", t=500)[-600:]); time.sleep(2); foto("z_monkey"); caiu("toques ao acaso")
+
+
+def gravando():
+    """A moto andando na BR-156, perto de Porto Grande, com a viagem começada."""
+    sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
+    r, _ = dados.rota_oiapoque(); ac = dados.acumulado(r)
+    i0 = next(i for i, x in enumerate(ac) if x >= 94)
+    andando = [True]
+
+    def andar():
+        k = 0
+        while andando[0]:
+            ant, alvo, f = r[i0 + k // 8], r[i0 + 1 + k // 8], (k % 8) / 8
+            la, lo = ant[0] + (alvo[0] - ant[0]) * f, ant[1] + (alvo[1] - ant[1]) * f
+            subprocess.run(["adb", "emu", "geo", "fix", f"{lo:.6f}", f"{la:.6f}"], capture_output=True); k += 1; time.sleep(2)
+
+    threading.Thread(target=andar, daemon=True).start(); time.sleep(6)
+    for tema in ("claro", "escuro"):
+        k = tema[0]; preparar(tema); abrir(6)
+        tocar("Ver plano", 4); tocar("Começar a viagem", 30); foto(f"{k}40_gravando"); caiu("gravando"); descer(); foto(f"{k}40b_gravando_rolado")
+        sh("input swipe 540 1500 540 2000 200"); time.sleep(1)
+        if tocar("Ver as ruas", 12): foto(f"{k}41_gravando_ruas")
+        tocar("Garagem", 5, exato=True); foto(f"{k}42_garagem_gravando"); tocar("Gravando", 5, rolar=2); foto(f"{k}43_voltou")
+        if tocar("Parar e salvar", 6, rolar=2): foto(f"{k}44_salva"); caiu("salvar")
+    preparar("claro", com_plano=False); abrir(6); tocar("Gravar viagem", 6, rolar=2); foto("c46_gravar"); tocar("Começar a gravar", 15, rolar=1); foto("c47_gravando_sem_plano"); caiu("gravando sem plano"); tocar("Parar e salvar", 5, rolar=2)
+    tocar("Mapa", 3, exato=True); tocar("Postos", 30, exato=True); foto("c45_perto"); caiu("perto"); andando[0] = False
+
+
+def planejar():
+    """Monta um plano de verdade, pela internet: da posição atual (Macapá) até Porto Grande."""
+    sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
+    for _ in range(3): adb("emu", "geo", "fix", "-51.0694", "0.0349"); time.sleep(1)
+    preparar("claro", com_plano=False); abrir(7); tocar("Planejar", 6, exato=True, rolar=1); foto("n01_form")
+    if tocar("Indo para", 2): sh("input text 'Porto%sGrande,%sAP'"); time.sleep(2); foto("n02_digitado"); voltar()
+    for _ in range(3): descer()
+    if not tocar("Montar o plano", 5): return
+    foto("n03_montando"); inicio = time.time()
+    while time.time() - inicio < 240 and not achar("Começar a viagem"): time.sleep(5)
+    print("levou", int(time.time() - inicio), "s"); foto("n04_plano"); caiu("montar o plano"); descer(); foto("n05_plano2"); descer(); foto("n06_plano3")
+    for _ in range(3): sh("input swipe 540 700 540 2000 150")
+    time.sleep(1)
+    if tocar("Clima, gasolina", 3, rolar=2): foto("n07_detalhes"); descer(); foto("n08_detalhes2"); descer(); foto("n09_detalhes3")
+    voltar(3); foto("n10_garagem"); caiu("voltar do plano"); tocar("Mapa", 5, exato=True); foto("n11_mapa")
+
+
+{"planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+(SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")

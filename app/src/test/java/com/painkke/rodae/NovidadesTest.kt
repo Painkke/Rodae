@@ -79,6 +79,8 @@ class NovidadesTest {
         assertEquals(300.0, r.maiorViagemKm, 0.01)
         assertEquals(100.0, r.velMax, 0.01)
         assertEquals(9.0, r.litros, 0.01)
+        // Consumo só entre tanques cheios: 600 km com os 5 L do segundo abastecimento
+        assertEquals(120.0, r.consumo, 0.01)
         assertEquals(26.0 + 30.0, r.gastoCombustivel, 0.01)
         assertEquals(1, r.manutencoes)
         assertEquals(1, r.conquistas)

@@ -22,6 +22,9 @@ data class TrechoKm(val de: Double, val ate: Double) {
     val km: Double get() = ate - de
 }
 
+/** Trecho de terra (km) que merece parada na lista e aviso. Menos que isso costuma ser desvio de obra ou acerto do mapa. */
+const val TERRA_QUE_CONTA = 3.0
+
 data class ConfigViagem(
     /** Hora da saída (epoch ms). Nos outros dias, sai no mesmo horário. */
     val saida: Long,
@@ -194,7 +197,7 @@ fun montarRoteiro(
     data class Ev(val km: Double, val ordem: Int, val tipo: TipoParada, val posto: NaRota? = null, val cidade: NaRota? = null, val terra: TrechoKm? = null)
     val eventos = mutableListOf<Ev>()
     tanque.paradas.forEach { eventos += Ev(it.km, 0, TipoParada.ABASTECER, posto = it) }
-    terra.forEach { eventos += Ev(it.de, 1, TipoParada.TERRA, terra = it) }
+    terra.filter { it.km >= TERRA_QUE_CONTA }.forEach { eventos += Ev(it.de, 1, TipoParada.TERRA, terra = it) }
     fins.forEach { (k, c) -> eventos += Ev(k, 2, TipoParada.FIM_DIA, cidade = c) }
     // No trecho em que precisa de galão: completar quando o tanque chega na reserva.
     tanque.galao.forEach { g ->
@@ -257,9 +260,10 @@ fun montarRoteiro(
                 val antesDeLongo = tanque.semPosto.firstOrNull { abs(it.de - p.km) < 0.5 }
                 val detalhe = buildString {
                     append(p.nome)
-                    if (comPausa) append(" · + pausa de ${cfg.pausaMin} min")
-                    if (antesDeLongo != null) append(" · último posto antes de ${antesDeLongo.km.toInt()} km sem posto: encha")
-                    if (antesDeGalao) append(" o tanque e o galão")
+                    if (comPausa) append(", com pausa de ${cfg.pausaMin} min")
+                    // Segunda linha: o que não dá para esquecer nesta parada
+                    if (antesDeLongo != null) append("\nÚltimo posto antes de ${antesDeLongo.km.toInt()} km sem posto: encha o tanque${if (antesDeGalao) " e o galão" else ""}")
+                    else if (antesDeGalao) append("\nEncha o tanque e o galão")
                 }
                 paradas += Parada(
                     TipoParada.ABASTECER, p.km, t, c?.nome ?: p.nome, p.ponto, dia, detalhe,
@@ -274,7 +278,7 @@ fun montarRoteiro(
                 val c = perto(cidades, ev.km, 10.0)
                 paradas += Parada(
                     TipoParada.GALAO, ev.km, t, c?.nome ?: "km ${ev.km.toInt()}", pontoNoKm(ev.km), dia,
-                    "complete o tanque com o galão · + pausa de ${cfg.pausaMin} min",
+                    "complete o tanque com o galão, com pausa de ${cfg.pausaMin} min",
                     tanqueAoChegar = sobra, minutosParado = cfg.pausaMin,
                 )
                 t += cfg.pausaMin * 60_000L
@@ -285,7 +289,7 @@ fun montarRoteiro(
                 val tr = ev.terra!!
                 paradas += Parada(
                     TipoParada.TERRA, tr.de, t, "Começa a estrada de terra", pontoNoKm(tr.de), dia,
-                    "cerca de ${tr.km.toInt()} km · o app conta ${cfg.velTerra.toInt()} km/h · com chuva pode ter lama",
+                    "uns ${tr.km.toInt()} km a ${cfg.velTerra.toInt()} km/h, com chuva pode ter lama",
                 )
             }
             TipoParada.FIM_DIA -> {
@@ -317,7 +321,7 @@ fun montarRoteiro(
         alertas.add(
             0,
             Alerta(
-                "Trecho sem posto maior que sua autonomia",
+                "${g.km.toInt()} km sem posto: leve galão",
                 "Do km ${g.de.toInt()} ao km ${g.ate.toInt()} o mapa não mostra posto por ${g.km.toInt()} km. " +
                     "Sua moto faz uns ${cfg.autonomiaKm.toInt()} km com um tanque. Leve um galão ou confirme postos no caminho.",
                 true,
@@ -326,24 +330,24 @@ fun montarRoteiro(
     }
     tanque.semPosto.filter { s -> tanque.galao.none { abs(it.de - s.de) < 0.5 } }.forEach { s ->
         alertas += Alerta(
-            "Posto longe",
+            "${s.km.toInt()} km entre um posto e outro",
             "Do km ${s.de.toInt()} ao km ${s.ate.toInt()} não há posto dentro da sua reserva de segurança. Dá para ir, mas chegando na reserva.",
             false,
         )
     }
-    if (terra.isNotEmpty()) {
+    if (terra.sumOf { it.km } >= TERRA_QUE_CONTA) {
         val maior = terra.maxBy { it.km }
         alertas += Alerta(
-            "Estrada de terra",
-            "Cerca de ${terra.sumOf { it.km }.toInt()} km de terra no caminho (o maior trecho do km ${maior.de.toInt()} ao ${maior.ate.toInt()}). " +
+            "${terra.sumOf { it.km }.toInt()} km de estrada de terra",
+            "O maior trecho vai do km ${maior.de.toInt()} ao ${maior.ate.toInt()}. " +
                 "Com chuva pode ter lama e atoleiro: o app calcula ${cfg.velTerra.toInt()} km/h nesses trechos.",
             terra.sumOf { it.km } >= 30,
         )
     }
     val semBorracharia = maiorTrechoSem(kmTotal, borracharias)
     if (semBorracharia.km >= 120) alertas += Alerta(
-        "Pouca borracharia",
-        "Do km ${semBorracharia.de.toInt()} ao ${semBorracharia.ate.toInt()} (${semBorracharia.km.toInt()} km) o mapa não mostra borracharia. Leve câmara reserva e bomba.",
+        "${semBorracharia.km.toInt()} km sem borracharia",
+        "Do km ${semBorracharia.de.toInt()} ao ${semBorracharia.ate.toInt()} o mapa não mostra nenhuma. Leve câmara reserva e bomba.",
         false,
     )
 

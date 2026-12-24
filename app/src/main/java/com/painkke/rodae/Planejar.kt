@@ -6,20 +6,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -133,6 +132,9 @@ private val PT = Locale("pt", "BR")
 fun fmtHora(ms: Long): String = SimpleDateFormat("HH:mm", PT).format(Date(ms))
 fun fmtDia(ms: Long): String = SimpleDateFormat("EEE dd/MM", PT).format(Date(ms)).replace(".", "").replaceFirstChar { it.uppercase() }
 
+/** Origem de um plano feito sem escrever de onde sai e sem achar o nome da cidade. */
+const val AQUI = "Onde você está"
+
 private fun curto(nome: String) = nome.split(",").first().trim()
 
 /**
@@ -148,7 +150,9 @@ fun calcularPlanoCompleto(
     id: String,
 ): PlanoCompleto {
     val (origem, origemNome) = if (origemTexto.isBlank()) {
-        (minhaPosicao ?: throw IllegalStateException("ative a localização ou escreva de onde sai")) to "Onde você está"
+        val aqui = minhaPosicao ?: throw IllegalStateException("ative a localização ou escreva de onde sai")
+        // O nome da cidade deixa o plano (e a mensagem para a família) mais claro do que "onde você está"
+        aqui to (try { Rede.nomeDaCidade(aqui)?.substringBefore("/") } catch (e: Exception) { null } ?: AQUI)
     } else {
         Rede.buscarLugar(origemTexto)?.let { it.first to curto(it.second) }
             ?: throw IllegalStateException("não encontrei \"$origemTexto\"")
@@ -182,29 +186,39 @@ fun abrirRotaNoMaps(context: Context, de: Ponto, ate: Ponto, meio: List<Ponto> =
 
 // ---------- Plano ativo (para a gravação mostrar a próxima parada) ----------
 
-data class ParadaAtiva(val tipo: String, val km: Double, val hora: Long, val nome: String, val lat: Double?, val lon: Double?, val dia: Int)
+data class ParadaAtiva(
+    val tipo: String, val km: Double, val hora: Long, val nome: String, val lat: Double?, val lon: Double?, val dia: Int,
+    /** Quanto sobra no tanque ao chegar (0 a 1), quando dá para saber. */
+    val tanque: Double? = null,
+)
+
+/** A viagem planejada que a pessoa começou. [id] é o plano salvo (nulo nas versões antigas do app). */
+data class PlanoAtivo(val id: String?, val titulo: String, val kmInicial: Double, val paradas: List<ParadaAtiva>)
 
 fun Store.salvarPlanoAtivo(p: PlanoCompleto, kmInicial: Double) {
     val arr = JSONArray()
     p.roteiro.paradas.forEach { x ->
         val o = JSONObject().put("tipo", x.tipo.name).put("km", x.km).put("hora", x.hora).put("nome", x.nome).put("dia", x.dia)
         x.ponto?.let { o.put("lat", it.lat).put("lon", it.lon) }
+        x.tanqueAoChegar?.let { o.put("tanque", it) }
         arr.put(o)
     }
-    salvarTexto("planoAtivo", JSONObject().put("paradas", arr).put("kmInicial", kmInicial).put("titulo", "${p.origemNome} → ${p.destinoNome}").toString())
+    salvarTexto("planoAtivo", JSONObject().put("id", p.id).put("paradas", arr).put("kmInicial", kmInicial).put("titulo", "${p.origemNome} → ${p.destinoNome}").toString())
 }
 
-fun Store.lerPlanoAtivo(): Pair<List<ParadaAtiva>, Double>? = try {
+fun Store.lerPlanoAtivo(): PlanoAtivo? = try {
     prefsTexto("planoAtivo")?.takeIf { it.isNotBlank() }?.let { raw ->
         val o = JSONObject(raw)
         val a = o.getJSONArray("paradas")
-        (0 until a.length()).map { i ->
+        val paradas = (0 until a.length()).map { i ->
             val x = a.getJSONObject(i)
             ParadaAtiva(
                 x.getString("tipo"), x.getDouble("km"), x.getLong("hora"), x.getString("nome"),
                 if (x.has("lat")) x.getDouble("lat") else null, if (x.has("lon")) x.getDouble("lon") else null, x.getInt("dia"),
+                if (x.has("tanque")) x.getDouble("tanque") else null,
             )
-        } to o.optDouble("kmInicial", 0.0)
+        }
+        PlanoAtivo(o.optString("id").ifBlank { null }, o.optString("titulo"), o.optDouble("kmInicial", 0.0), paradas)
     }
 } catch (e: Exception) {
     null
@@ -245,31 +259,13 @@ fun detalheDaParada(p: Parada): String = buildString {
     append("km ${p.km.toInt()}")
     if (p.litros > 0) append(" · uns ${fmt(p.litros, 1)} L")
     p.custo?.let { if (p.litros > 0) append(" · ${reais(it)}") }
-    if (p.detalhe.isNotBlank()) append(" · ${p.detalhe}")
+    if (p.detalhe.isNotBlank()) append(" · ${p.detalhe.replace("\n", " · ")}")
 }
 
 // ---------- Tela ----------
 
-/** Painel do modo Planejar (embaixo do mapa). */
 @Composable
-fun PainelPlanejar(
-    moto: Moto,
-    abastecimentos: List<Abastecimento>,
-    minhaPos: Ponto?,
-    aoCalcular: () -> Unit,
-    comecar: (PlanoCompleto) -> Unit,
-    abrirChecklist: () -> Unit,
-) {
-    val plano = Planejador.plano
-    if (plano == null || Planejador.editando) {
-        FormViagem(moto, abastecimentos, minhaPos, aoCalcular)
-    } else {
-        ResultadoViagem(plano, moto, comecar, abrirChecklist)
-    }
-}
-
-@Composable
-private fun Titulo2(t: String) = Text(t.uppercase(), style = pixel(19))
+private fun Subtitulo(t: String) = Text(t, style = pixel(21))
 
 @Composable
 private fun Cartao(conteudo: @Composable () -> Unit) = PixelCard { conteudo() }
@@ -277,91 +273,127 @@ private fun Cartao(conteudo: @Composable () -> Unit) = PixelCard { conteudo() }
 @Composable
 private fun Opcoes(opcoes: List<Pair<Int, String>>, valor: Int, rotulo: (Int) -> String, mudar: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        opcoes.forEach { (v, nome) ->
-            val on = v == valor
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 52.dp)
-                    .background(if (on) Orange else CartaoFundo)
-                    .border(2.dp, Borda)
-                    .clickable(role = Role.RadioButton) { mudar(v) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(nome, style = body(15, if (on) Navy else Tinta, FontWeight.SemiBold))
-                Text(rotulo(v), style = body(12, if (on) Navy else Slate))
-            }
-        }
+        opcoes.forEach { (v, nome) -> Opcao(nome, v == valor, Modifier.weight(1f), rotulo(v)) { mudar(v) } }
     }
 }
 
+/** Monta o plano com o que está no formulário e salva no celular. */
+private fun calcular(context: Context, moto: Moto, abastecimentos: List<Abastecimento>) {
+    if (Planejador.destino.isBlank()) {
+        Planejador.status = "Não dá ainda: escreva para onde vai."
+        return
+    }
+    Planejador.calculando = true
+    Planejador.status = "Buscando rota, postos, cidades, estrada de terra e clima… pode levar 1 a 2 minutos em viagens longas."
+    val consumo = consumoMedio(moto, abastecimentos)
+    val cfg = ConfigViagem(
+        saida = Planejador.saida,
+        velAsfalto = Planejador.ritmo.toDouble(),
+        pausaCadaMin = Planejador.pausaCada,
+        maxHorasDia = Planejador.maxHoras.toDouble(),
+        autonomiaKm = consumo * moto.tanque,
+        consumoKmL = consumo,
+        precoLitro = abastecimentos.lastOrNull { it.preco > 0 }?.preco,
+    )
+    val pos = Perto.minhaPos
+    val origem = Planejador.origem
+    val destino = Planejador.destino
+    val meio = Planejador.paradas.toList()
+    val id = Planejador.idEditando ?: "p${System.currentTimeMillis()}"
+    val form = Planejador.form()
+    Rede.fundo(
+        { calcularPlanoCompleto(origem, pos, destino, meio, cfg, id) },
+        ok = { r ->
+            try { salvarPlano(context, r, form) } catch (e: Exception) { }
+            Planejador.idEditando = r.id
+            Planejador.versaoLista++
+            Planejador.calculando = false
+            Planejador.plano = r
+            Planejador.editando = false
+            Planejador.aba = 0
+            Planejador.status = null
+        },
+        erro = { Planejador.calculando = false; Planejador.status = "Não deu: $it" },
+    )
+}
+
+/** O formulário da viagem, com os planos já salvos em cima. */
 @Composable
-private fun FormViagem(moto: Moto, abastecimentos: List<Abastecimento>, minhaPos: Ponto?, aoCalcular: () -> Unit) {
+fun TelaFormViagem(moto: Moto, abastecimentos: List<Abastecimento>, permitido: Boolean, permitir: () -> Unit, voltar: () -> Unit, sos: () -> Unit) {
     val context = LocalContext.current
     val consumo = consumoMedio(moto, abastecimentos)
     val autonomia = consumo * moto.tanque
     val preco = abastecimentos.lastOrNull { it.preco > 0 }?.preco
 
-    ListaPlanos()
-    Cartao {
-        Titulo2(if (Planejador.idEditando != null) "Editando a viagem" else "Nova viagem: para onde?")
-        Campo("Saindo de (vazio = onde estou)", Planejador.origem, { Planejador.origem = it }, KeyboardType.Text)
-        Planejador.paradas.forEachIndexed { i, p ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Campo("Parada ${i + 1} no caminho", p, { Planejador.paradas[i] = it }, KeyboardType.Text, modifier = Modifier.weight(1f))
-                TextButton(onClick = { Planejador.paradas.removeAt(i) }) { Text("Tirar", style = body(13, Slate)) }
+    Column(Modifier.fillMaxSize().background(Fundo)) {
+        CabecalhoEscuro(if (Planejador.idEditando != null) "Editar a viagem" else "Planejar viagem", voltar, sos)
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ListaPlanos()
+            Cartao {
+                Subtitulo(if (Planejador.idEditando != null) "Para onde?" else "Viagem nova: para onde?")
+                Campo("Saindo de (vazio = onde estou)", Planejador.origem, { Planejador.origem = it }, KeyboardType.Text)
+                Planejador.paradas.forEachIndexed { i, p ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Campo("Parada ${i + 1} no caminho", p, { Planejador.paradas[i] = it }, KeyboardType.Text, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { Planejador.paradas.removeAt(i) }) { Text("Tirar", style = body(15, Slate)) }
+                    }
+                }
+                Campo("Indo para (cidade, estado)", Planejador.destino, { Planejador.destino = it }, KeyboardType.Text)
+                if (Planejador.paradas.size < 5) {
+                    TextButton(onClick = { Planejador.paradas.add("") }) { Text("Adicionar parada no caminho", style = body(15, DarkOrange, FontWeight.SemiBold)) }
+                }
+                if (!permitido && Planejador.origem.isBlank()) {
+                    Text("Para sair de onde você está, o app precisa da sua localização. Se preferir, escreva a cidade.", style = body(14, Slate))
+                    PixelButton("Permitir localização", permitir, bg = Areia, icon = IC_MAPA)
+                }
             }
-        }
-        Campo("Indo para (cidade, estado)", Planejador.destino, { Planejador.destino = it }, KeyboardType.Text)
-        if (Planejador.paradas.size < 5) {
-            TextButton(onClick = { Planejador.paradas.add("") }) { Text("+ Adicionar parada no caminho", style = body(15, DarkOrange, FontWeight.SemiBold)) }
+            Cartao {
+                Subtitulo("Quando?")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CaixaToque("Dia da saída", fmtDia(Planejador.saida), Modifier.weight(1f)) {
+                        val c = Calendar.getInstance().apply { timeInMillis = Planejador.saida }
+                        DatePickerDialog(context, { _, a, m, d ->
+                            c.set(a, m, d); Planejador.saida = c.timeInMillis
+                        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+                    }
+                    CaixaToque("Hora", fmtHora(Planejador.saida), Modifier.width(110.dp)) {
+                        val c = Calendar.getInstance().apply { timeInMillis = Planejador.saida }
+                        TimePickerDialog(context, { _, h, m ->
+                            c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, m); Planejador.saida = c.timeInMillis
+                        }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
+                    }
+                }
+            }
+            Cartao {
+                Subtitulo("Seu ritmo")
+                Opcoes(listOf(60 to "Tranquilo", 70 to "Normal", 80 to "Estradeiro"), Planejador.ritmo, { "$it km/h" }) { Planejador.ritmo = it }
+                Text("Em estrada de terra o app calcula 35 km/h, em qualquer ritmo.", style = body(14, Slate))
+                Text("Pausa a cada", style = body(15, Tinta, FontWeight.SemiBold))
+                Opcoes(listOf(60 to "1h", 90 to "1h30", 120 to "2h"), Planejador.pausaCada, { "pilotando" }) { Planejador.pausaCada = it }
+                Text("Máximo por dia", style = body(15, Tinta, FontWeight.SemiBold))
+                Opcoes(listOf(6 to "6 h", 8 to "8 h", 10 to "10 h"), Planejador.maxHoras, { "pilotando" }) { Planejador.maxHoras = it }
+            }
+            Cartao {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MotoSprite(corMoto(remember { Store(context).loadCorMoto() }), 84.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(moto.modelo, style = body(17, Tinta, FontWeight.Bold))
+                        Text(
+                            "Tanque de ${fmt(moto.tanque, 1)} L, ${fmt(consumo, 1)} km/L: roda ${autonomia.toInt()} km. O plano conta só ${(autonomia * 0.8).toInt()} km, por segurança." +
+                                (preco?.let { " Gasolina a ${reais(it)}." } ?: ""),
+                            style = body(14, Slate),
+                        )
+                    }
+                }
+            }
+            PixelButton(if (Planejador.calculando) "Montando o plano…" else "Montar o plano", { if (!Planejador.calculando) calcular(context, moto, abastecimentos) }, Modifier.fillMaxWidth(), enabled = !Planejador.calculando)
+            Planejador.status?.let { Text(it, style = body(15, if (it.startsWith("Não")) DarkOrange else Slate)) }
+            if (Planejador.idEditando != null) TextButton(onClick = { Planejador.novaViagem() }) { Text("Começar uma viagem nova (em branco)", style = body(15, Slate)) }
         }
     }
-    Cartao {
-        Titulo2("Quando?")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CaixaToque("Dia da saída", fmtDia(Planejador.saida), Modifier.weight(1f)) {
-                val c = Calendar.getInstance().apply { timeInMillis = Planejador.saida }
-                DatePickerDialog(context, { _, a, m, d ->
-                    c.set(a, m, d); Planejador.saida = c.timeInMillis
-                }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-            }
-            CaixaToque("Hora", fmtHora(Planejador.saida), Modifier.width(110.dp)) {
-                val c = Calendar.getInstance().apply { timeInMillis = Planejador.saida }
-                TimePickerDialog(context, { _, h, m ->
-                    c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, m); Planejador.saida = c.timeInMillis
-                }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true).show()
-            }
-        }
-    }
-    Cartao {
-        Titulo2("Seu ritmo")
-        Opcoes(listOf(60 to "Tranquilo", 70 to "Normal", 80 to "Estradeiro"), Planejador.ritmo, { "$it km/h" }) { Planejador.ritmo = it }
-        Text("Em estrada de terra o app calcula 35 km/h, em qualquer ritmo.", style = body(13, Slate))
-        Text("Pausa a cada", style = body(13, Slate, FontWeight.SemiBold))
-        Opcoes(listOf(60 to "1h", 90 to "1h30", 120 to "2h"), Planejador.pausaCada, { "pilotando" }) { Planejador.pausaCada = it }
-        Text("Máximo por dia", style = body(13, Slate, FontWeight.SemiBold))
-        Opcoes(listOf(6 to "6 h", 8 to "8 h", 10 to "10 h"), Planejador.maxHoras, { "pilotando" }) { Planejador.maxHoras = it }
-    }
-    Cartao {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.background(Cream).border(2.dp, Borda).padding(4.dp)) { MotoSprite(corMoto(Store(context).loadCorMoto()), 64.dp) }
-            Column(Modifier.weight(1f)) {
-                Text("${EstiloMoto.tipo.nome} · ${moto.modelo}", style = body(16, Tinta, FontWeight.Bold))
-                Text(
-                    "Tanque ${fmt(moto.tanque, 1)} L · ${fmt(consumo, 1)} km/L · autonomia ${autonomia.toInt()} km (segura: ${(autonomia * 0.8).toInt()} km)" +
-                        (preco?.let { " · gasolina a ${reais(it)}" } ?: ""),
-                    style = body(13, Slate),
-                )
-            }
-        }
-    }
-    PixelButton(if (Planejador.calculando) "Montando o plano…" else "Montar o plano", { if (!Planejador.calculando) aoCalcular() }, Modifier.fillMaxWidth(), bg = Orange, icon = ICON_PIN, enabled = !Planejador.calculando)
-    Planejador.status?.let { Text(it, style = body(14, if (it.startsWith("Não")) DarkOrange else Slate)) }
-    if (Planejador.plano != null) TextButton(onClick = { Planejador.editando = false }) { Text("Voltar ao plano aberto", style = body(14, DarkOrange)) }
-    if (Planejador.idEditando != null) TextButton(onClick = { Planejador.novaViagem() }) { Text("Começar uma viagem nova (em branco)", style = body(14, Slate)) }
 }
 
 /** As viagens planejadas e salvas no celular. */
@@ -373,7 +405,7 @@ private fun ListaPlanos() {
     if (planos.isEmpty()) return
     val agora = System.currentTimeMillis()
     Cartao {
-        Titulo2("Suas viagens planejadas")
+        Subtitulo("Suas viagens planejadas")
         planos.forEach { r ->
             val passou = r.saida < agora - 86_400_000L
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -384,7 +416,7 @@ private fun ListaPlanos() {
                 ) {
                     Text(r.titulo, style = body(16, if (passou) Slate else Tinta, FontWeight.Bold), maxLines = 1)
                     Text(
-                        "${fmtDia(r.saida)} às ${fmtHora(r.saida)} · ${r.km.toInt()} km · ${r.dias} dia(s)" + if (passou) " · já passou" else "",
+                        "${fmtDia(r.saida)} às ${fmtHora(r.saida)} · ${fmtInt(r.km.toInt())} km · ${plural(r.dias.toLong(), "dia", "dias")}" + if (passou) " · já passou" else "",
                         style = body(13, Slate),
                     )
                 }
@@ -428,256 +460,153 @@ fun escolherSaida(context: Context, atual: Long, pronto: (Long) -> Unit) {
 @Composable
 private fun CaixaToque(rotulo: String, valor: String, modifier: Modifier, tocar: () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(rotulo, style = body(13, Slate, FontWeight.SemiBold))
+        Text(rotulo, style = body(14, Slate, FontWeight.SemiBold))
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).border(2.dp, Borda).background(CartaoFundo)
-                .clickable(role = Role.Button, onClickLabel = "Mudar $rotulo", onClick = tocar).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().clip(FormaPixel).background(Areia)
+                .clickable(role = Role.Button, onClickLabel = "Mudar $rotulo", onClick = tocar).heightIn(min = 50.dp).padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterStart,
-        ) { Text(valor, style = body(16, Tinta, FontWeight.Medium)) }
+        ) { Text(valor, style = body(17, Tinta, FontWeight.SemiBold)) }
     }
 }
 
+/** Parte do papel da prancheta, com título. */
 @Composable
-private fun ResultadoViagem(p: PlanoCompleto, moto: Moto, comecar: (PlanoCompleto) -> Unit, abrirChecklist: () -> Unit) {
-    val r = p.roteiro
-    Column(Modifier.fillMaxWidth().background(Navy).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("${p.origemNome} → ${p.destinoNome}", style = pixel(24, Cream))
-        Text(
-            "${fmtDia(r.paradas.first().hora)}, saída ${fmtHora(r.paradas.first().hora)} · ${r.dias.size} dia(s)",
-            style = body(14, Yellow),
-        )
-        val ctx = LocalContext.current
-        Row {
-            TextButton(onClick = { escolherSaida(ctx, r.paradas.first().hora) { Planejador.mudarSaida(ctx, it) } }) {
-                Text("Mudar dia/hora", style = body(14, Yellow, FontWeight.SemiBold))
-            }
-            TextButton(onClick = { Planejador.editando = true }) { Text("Editar", style = body(14, Yellow, FontWeight.SemiBold)) }
-            TextButton(onClick = { Planejador.editando = true; Planejador.versaoLista++ }) { Text("Outras viagens", style = body(14, Cream)) }
-        }
-        Text("Plano salvo no celular.", style = body(12, Cream))
-    }
-    Row(Modifier.fillMaxWidth()) {
-        listOf("Plano", "Clima, gasolina e apoio").forEachIndexed { i, nome ->
-            val on = Planejador.aba == i
-            Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).background(if (on) Orange else CartaoFundo).border(2.dp, Borda)
-                    .clickable(role = Role.Tab) { Planejador.aba = i },
-                contentAlignment = Alignment.Center,
-            ) { Text(nome, style = body(14, if (on) Navy else Tinta, FontWeight.SemiBold)) }
-        }
-    }
-    if (Planejador.aba == 0) AbaPlano(p, comecar) else AbaDetalhes(p, moto, abrirChecklist)
-    p.avisos.forEach { Text(it, style = body(12, DarkOrange)) }
-    Text("Dados do OpenStreetMap e Open-Meteo. O mapa é colaborativo: pode faltar posto ou trecho de terra, principalmente no interior.", style = body(11, Slate))
-}
-
-@Composable
-private fun Bloco(n: String, rotulo: String, modifier: Modifier, destaque: Boolean = false) {
-    Column(
-        modifier.background(if (destaque) AvisoFundo else CartaoFundo).border(2.dp, Borda).padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Text(n, style = pixel(24, if (destaque) DarkOrange else Tinta), maxLines = 1)
-        Text(rotulo.uppercase(), style = body(11, Slate, FontWeight.SemiBold), maxLines = 2)
+private fun Parte(titulo: String, conteudo: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().pontilhado(Borda).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(titulo, style = pixel(21))
+        conteudo()
     }
 }
 
-@Composable
-private fun AbaPlano(p: PlanoCompleto, comecar: (PlanoCompleto) -> Unit) {
-    val context = LocalContext.current
-    val r = p.roteiro
-    val blocos = listOf(
-        Triple("${r.kmTotal.toInt()} km", "distância", false),
-        Triple(duracaoTexto(r.horasPilotando), "pilotando", false),
-        Triple(r.custo?.let { "R$ ${it.toInt()}" } ?: "${fmt(r.litros, 1)} L", "gasolina", false),
-        Triple("${r.dias.size} dia${if (r.dias.size > 1) "s" else ""}", if (r.dias.size > 1) "dorme em ${r.dias.first().termina}" else "chegada ${fmtHora(r.chegada)}", false),
-        Triple("${r.abastecidas}", "abastecidas", false),
-        Triple("${r.kmTerra.toInt()} km", "de terra", r.kmTerra > 0),
-    )
-    blocos.chunked(3).forEach { linha ->
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            linha.forEach { (n, l, d) -> Bloco(n, l, Modifier.weight(1f).fillMaxHeight(), d) }
-        }
-    }
-    r.alertas.sortedByDescending { it.grave }.forEach { a ->
-        Column(
-            Modifier.fillMaxWidth().background(if (a.grave) AvisoFundo else CartaoFundo).border(2.dp, if (a.grave) DarkOrange else Borda).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text((if (a.grave) "⚠ " else "") + a.titulo, style = body(16, if (a.grave) DarkOrange else Tinta, FontWeight.Bold))
-            Text(a.texto, style = body(14, Tinta))
-        }
-    }
-    r.dias.forEach { d ->
-        val ps = r.paradas.filter { it.dia == d.dia }
-        Text(
-            "Dia ${d.dia} · ${fmtDia(ps.first().hora)} · ${(d.kmAte - d.kmDe).toInt()} km · ${duracaoTexto(d.horasPilotando)} pilotando".uppercase(),
-            style = pixel(17, Yellow),
-            modifier = Modifier.fillMaxWidth().background(Navy).padding(horizontal = 12.dp, vertical = 8.dp),
-        )
-        ps.forEachIndexed { i, x -> LinhaDoTempo(x, ultima = i == ps.lastIndex) }
-    }
-    PixelButton("Começar a viagem", { comecar(p) }, Modifier.fillMaxWidth(), bg = Orange, icon = ICON_PIN)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelButton("Enviar à família", { enviarPlano(context, p) }, Modifier.weight(1f), bg = CartaoFundo)
-        PixelButton("Rota no Maps", { abrirRotaNoMaps(context, p.origem, p.destino, p.meio) }, Modifier.weight(1f), bg = CartaoFundo)
-    }
-}
+private val vermelhoTexto: Color get() = if (Tema.escuro) Color(0xFFFF8A7A) else Color(0xFFB3261E)
 
+/** Segunda aba da prancheta: chuva, tanque, apoio e o que conferir antes de sair. */
 @Composable
-private fun LinhaDoTempo(x: Parada, ultima: Boolean) {
-    var rota by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Text(fmtHora(x.hora), style = pixel(17), modifier = Modifier.width(50.dp).padding(top = 1.dp))
-        Column(Modifier.width(22.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(top = 4.dp).size(14.dp).background(Color(corDaParada(x.tipo))).border(3.dp, Borda))
-            if (!ultima) Box(Modifier.width(3.dp).weight(1f).background(if (x.tipo == TipoParada.TERRA) DarkOrange else Borda))
-        }
-        Column(Modifier.weight(1f).padding(start = 8.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(tituloDaParada(x), style = body(16, if (x.tipo == TipoParada.TERRA) DarkOrange else Tinta, FontWeight.Bold))
-            Text(detalheDaParada(x), style = body(13, Slate))
-            if (x.ponto != null && x.tipo !in setOf(TipoParada.SAIDA, TipoParada.TERRA, TipoParada.INICIO_DIA)) {
-                TextButton(onClick = { rota = true }, modifier = Modifier.heightIn(min = 40.dp)) { Text("Traçar rota até aqui", style = body(14, DarkOrange, FontWeight.SemiBold)) }
-            }
-        }
-    }
-    if (rota && x.ponto != null) JanelaRotaPonto(tituloDaParada(x), detalheDaParada(x), x.ponto) { rota = false }
-}
-
-@Composable
-private fun AbaDetalhes(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
+fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit) {
     val context = LocalContext.current
     val r = p.roteiro
 
-    // Chuva na hora em que passa
-    Cartao {
-        Titulo2("Chuva na hora em que você passa")
-        Text("Não é a previsão do dia inteiro: é a da hora em que você vai estar em cada lugar.", style = body(13, Slate))
+    Parte("Chuva na hora em que você passa") {
+        Text("Não é a previsão do dia inteiro: é a da hora em que você vai estar em cada lugar.", style = body(14, Slate))
         var algum = false
         r.paradas.forEachIndexed { i, x ->
             if (x.tipo == TipoParada.TERRA || x.tipo == TipoParada.INICIO_DIA) return@forEachIndexed
             val c = p.clima.getOrNull(i)?.em(x.hora) ?: return@forEachIndexed
             algum = true
-            val cor = when { c.first >= 70 -> DarkOrange; c.first >= 50 -> Orange; else -> Tinta }
-            Row(Modifier.fillMaxWidth().background(if (c.first >= 70) AvisoFundo else Color.Transparent).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(fmtHora(x.hora), style = pixel(16), modifier = Modifier.width(50.dp))
-                Text(x.nome, style = body(14), modifier = Modifier.weight(1f), maxLines = 1)
-                Text("${c.second}°", style = body(14, Slate), modifier = Modifier.width(40.dp))
-                Text("${c.first}%", style = pixel(16, cor), modifier = Modifier.width(48.dp))
+            val cor = if (c.first >= 50) DarkOrange else Slate
+            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(fmtHora(x.hora), style = pixel(18), modifier = Modifier.width(larguraDeTexto(46)), maxLines = 1)
+                Text(x.nome, style = body(15), modifier = Modifier.weight(1f), maxLines = 1)
+                Text("${c.second}°", style = body(15, Slate))
+                Icone(if (c.first >= 50) IC_CHUVA else IC_SOL, cor, 22.dp)
+                Text("${c.first}%", style = pixel(18, if (c.first >= 50) DarkOrange else Tinta), modifier = Modifier.width(larguraDeTexto(44)), maxLines = 1)
             }
         }
-        if (!algum) Text("Sem previsão para essas datas (o serviço prevê até 16 dias à frente).", style = body(13, Slate))
+        if (!algum) Text("Sem previsão para essas datas (o serviço prevê até 16 dias à frente).", style = body(14, Slate))
         p.sugestao?.let { (delta, nova) ->
             val novaSaida = r.paradas.first().hora + delta * 60_000L
-            Column(Modifier.fillMaxWidth().background(Navy).padding(10.dp)) {
-                Text(
-                    "Dica: saindo às ${fmtHora(novaSaida)} a maior chance de chuva no caminho cai para $nova%.",
-                    style = body(14, Cream),
-                )
-                TextButton(onClick = { Planejador.mudarSaida(context, novaSaida) }) { Text("Usar ${fmtHora(novaSaida)}", style = body(15, Yellow, FontWeight.Bold)) }
+            Row(Modifier.fillMaxWidth().background(CartaoEscuro, FormaPixel).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Saindo às ${fmtHora(novaSaida)}, a maior chance de chuva no caminho cai para $nova%.", style = body(15, Cream), modifier = Modifier.weight(1f))
+                TextButton(onClick = { Planejador.mudarSaida(context, novaSaida) }) { Text("Usar ${fmtHora(novaSaida)}", style = body(16, Yellow, FontWeight.Bold)) }
             }
         }
     }
 
-    // Tanque
-    Cartao {
-        Titulo2("Seu tanque pelo caminho")
-        Text("Quanto sobra no tanque ao chegar em cada posto, com o consumo dos seus abastecimentos.", style = body(13, Slate))
+    Parte("Seu tanque pelo caminho") {
+        Text("Quanto sobra ao chegar em cada lugar, com o consumo dos seus abastecimentos.", style = body(14, Slate))
         r.paradas.filter { it.tanqueAoChegar != null }.forEach { x ->
             val f = x.tanqueAoChegar!!.toFloat()
-            val cor = when { f < 0.15f -> Vermelho; f < 0.25f -> DarkOrange; else -> Green }
+            val baixo = f <= 0.25f
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    (if (x.tipo == TipoParada.GALAO) "Galão · " else if (x.tipo == TipoParada.CHEGADA) "Chegada · " else "") + x.nome,
-                    style = body(14), modifier = Modifier.width(130.dp), maxLines = 1,
+                    (if (x.tipo == TipoParada.GALAO) "Galão, " else if (x.tipo == TipoParada.CHEGADA) "Chegada, " else "") + x.nome,
+                    style = body(15), modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                Box(Modifier.weight(1f).height(14.dp).border(2.dp, Borda).background(Cream)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(f.coerceIn(0.02f, 1f)).background(cor))
-                }
-                Text("${(f * 100).toInt()}%", style = body(14, Tinta, FontWeight.Bold), modifier = Modifier.width(40.dp))
+                PixelBar(f, if (baixo) vermelhoTexto else Green, Modifier.width(98.dp))
+                Text("${(f * 100).toInt()}%", style = body(15, if (baixo) vermelhoTexto else Tinta, FontWeight.Bold), modifier = Modifier.width(larguraDeTexto(42)), maxLines = 1)
             }
         }
-        Text("Laranja e vermelho: chega perto da reserva.", style = body(12, Slate))
+        Text("Em vermelho: chega com um quarto do tanque ou menos.", style = body(13, Slate))
     }
 
-    // Apoio
-    Cartao {
-        Titulo2("Apoio perto da rota")
-        Text("Até 3 km da estrada. Toque para ver a lista e traçar a rota.", style = body(13, Slate))
+    Parte("Apoio perto da rota") {
+        Text("Até 3 km da estrada. Toque para ver a lista e traçar a rota.", style = body(14, Slate))
         var aberta by remember { mutableStateOf<Categoria?>(null) }
         var escolhido by remember { mutableStateOf<Pair<Lugar, Double>?>(null) }
         val porTipo = p.dados.apoio.groupBy { it.first.categoria }
-        listOf(Categoria.POSTO, Categoria.BORRACHARIA, Categoria.OFICINA, Categoria.SAUDE, Categoria.POUSADA, Categoria.POLICIA).chunked(2).forEach { linha ->
+        listOf(Categoria.POSTO, Categoria.BORRACHARIA, Categoria.OFICINA, Categoria.SAUDE, Categoria.POUSADA, Categoria.POLICIA).chunked(3).forEach { linha ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                linha.forEach { c ->
-                    val n = porTipo[c]?.size ?: 0
-                    Column(
-                        Modifier.weight(1f).heightIn(min = 56.dp).background(if (aberta == c) Yellow else Cream).border(2.dp, Borda)
-                            .clickable(role = Role.Button) { aberta = if (aberta == c) null else c }.padding(8.dp),
-                    ) {
-                        Text("$n", style = pixel(22, Navy))
-                        Text(c.nome.lowercase(), style = body(13, Navy))
-                    }
-                }
+                linha.forEach { c -> Opcao("${porTipo[c]?.size ?: 0}", aberta == c, Modifier.weight(1f), c.nome.lowercase().replace("polícia/prf", "polícia, PRF"), Role.Button) { aberta = if (aberta == c) null else c } }
             }
         }
         aberta?.let { c ->
-            (porTipo[c] ?: emptyList()).forEach { (l, km) ->
+            val l = porTipo[c] ?: emptyList()
+            if (l.isEmpty()) Text("O mapa não mostra nenhum perto dessa rota.", style = body(14, Slate))
+            l.forEach { (lugar, km) ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { escolhido = l to km }.padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Traçar rota") { escolhido = lugar to km }.heightIn(min = 46.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("km ${km.toInt()}", style = pixel(15, DarkOrange), modifier = Modifier.width(64.dp))
-                    Text(l.nome, style = body(14), modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("Ir", style = pixel(16, DarkOrange))
+                    Text("km ${km.toInt()}", style = pixel(18, DarkOrange), modifier = Modifier.width(larguraDeTexto(62)), maxLines = 1)
+                    Text(lugar.nome, style = body(15), modifier = Modifier.weight(1f), maxLines = 1)
+                    Icone(SETA_IR, DarkOrange, 20.dp)
                 }
             }
         }
         val semBorr = maiorTrechoSem(r.kmTotal, (porTipo[Categoria.BORRACHARIA] ?: emptyList()).map { NaRota(it.second, "", it.first.ponto) })
-        if (semBorr.km >= 80) Text("Maior trecho sem borracharia: ${semBorr.km.toInt()} km (do km ${semBorr.de.toInt()} ao ${semBorr.ate.toInt()}).", style = body(13, Slate))
+        if (semBorr.km >= 80) Text("Maior trecho sem borracharia: ${semBorr.km.toInt()} km (do km ${semBorr.de.toInt()} ao ${semBorr.ate.toInt()}).", style = body(14, Slate))
         escolhido?.let { (l, km) -> JanelaRotaPonto(l.nome, "${l.categoria.nome} · km ${km.toInt()} da viagem", l.ponto) { escolhido = null } }
     }
 
-    // Antes de sair
     val store = remember { Store(context) }
     val itens = remember { store.loadItens(moto) }
     val docs = remember { store.loadDocumentos() }
-    Cartao {
-        Titulo2("Antes de sair")
+    Parte("Antes de sair") {
         itens.forEach { item ->
             val resta = item.restante(moto.kmAtual)
-            if (resta <= 0) Aviso("!", DarkOrange, "${item.nome} já está vencido. Faça antes de viajar.")
-            else if (resta < r.kmTotal) Aviso("!", DarkOrange, "${item.nome} vence no km $resta da viagem. Faça antes de sair.")
+            if (resta <= 0) Conferir(IC_ALERTA, DarkOrange, "${item.nome} já está vencido. Faça antes de viajar.")
+            else if (resta < r.kmTotal) Conferir(IC_ALERTA, DarkOrange, "${item.nome} vence no km $resta da viagem. Faça antes de sair.")
         }
-        if (itens.none { it.restante(moto.kmAtual) < r.kmTotal }) Aviso("✓", Green, "Revisões em dia para essa distância.")
+        if (itens.none { it.restante(moto.kmAtual) < r.kmTotal }) Conferir(IC_CHAVE, Green, "Revisões em dia para essa distância.")
         val ultimoDia = java.time.Instant.ofEpochMilli(r.chegada).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
         val vencidos = listOf("IPVA" to docs.ipva, "Licenciamento" to docs.licenciamento, "CNH" to docs.cnh).filter { (_, d) -> d != null && d < ultimoDia }
         when {
-            docs.ipva == null && docs.licenciamento == null && docs.cnh == null -> Aviso("?", Slate, "Cadastre as datas da CNH, IPVA e licenciamento no Checklist para o app conferir.")
-            vencidos.isNotEmpty() -> Aviso("!", DarkOrange, "${vencidos.joinToString(", ") { it.first }} vence(m) antes do fim da viagem.")
-            else -> Aviso("✓", Green, "Documentos em dia até o fim da viagem.")
+            docs.ipva == null && docs.licenciamento == null && docs.cnh == null -> Conferir(IC_DOC, Slate, "Cadastre as datas da CNH, IPVA e licenciamento no Checklist para o app conferir.")
+            vencidos.isNotEmpty() -> Conferir(IC_ALERTA, DarkOrange, "${vencidos.joinToString(", ") { it.first }} ${if (vencidos.size == 1) "vence" else "vencem"} antes do fim da viagem.")
+            else -> Conferir(IC_DOC, Green, "Documentos em dia até o fim da viagem.")
         }
-        val choveMuito = r.paradas.indices.any { i -> (p.clima.getOrNull(i)?.em(r.paradas[i].hora)?.first ?: 0) >= 50 }
-        val tipos = buildList {
-            add(if (r.dias.size > 1) "Vários dias" else "Bate-volta")
-            if (choveMuito) add("Com chuva")
-            if (r.kmTerra > 0) add("Estrada de terra")
-        }
+        val tipos = tiposDeBagagem(p)
         val n = BAGAGEM.filter { it.first in tipos }.flatMap { it.second }.distinct().size
-        Aviso("□", Tinta, "Bagagem para esta viagem: ${tipos.joinToString(" + ").lowercase()} ($n itens).")
-        PixelButton("Montar a bagagem e o checklist", {
-            store.salvarTexto("bagagemTipos", tipos.joinToString("|"))
-            store.salvarTexto("bagagemFeitos", "")
-            abrirChecklist()
-        }, Modifier.fillMaxWidth(), bg = Yellow, icon = ICON_CHECK)
+        Conferir(IC_LISTA, Slate, "Bagagem para esta viagem: ${tipos.joinToString(", ").lowercase()} ($n itens).")
+        PixelButton("Montar a bagagem e o checklist", { prepararBagagem(context, p); abrirChecklist() }, Modifier.fillMaxWidth(), bg = Areia)
     }
 }
 
+/** Uma linha da conferência: ícone colorido e o que ele quer dizer. */
 @Composable
-private fun Aviso(simbolo: String, cor: Color, texto: String) {
+private fun Conferir(icone: List<String>, cor: Color, texto: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(24.dp).background(cor), contentAlignment = Alignment.Center) { Text(simbolo, style = body(14, Color.White, FontWeight.Bold)) }
+        Icone(icone, cor, 26.dp)
         Text(texto, style = body(15), modifier = Modifier.weight(1f))
     }
+}
+
+/** Os tipos de bagagem que combinam com a viagem (dias, chuva e terra). */
+fun tiposDeBagagem(p: PlanoCompleto): List<String> {
+    val r = p.roteiro
+    val chove = r.paradas.indices.any { i -> (p.clima.getOrNull(i)?.em(r.paradas[i].hora)?.first ?: 0) >= 50 }
+    return buildList {
+        add(if (r.dias.size > 1) "Vários dias" else "Bate-volta")
+        if (chove) add("Com chuva")
+        if (r.kmTerra >= TERRA_QUE_CONTA) add("Estrada de terra")
+    }
+}
+
+/** Deixa o checklist com a bagagem certa para esta viagem, tudo desmarcado. */
+fun prepararBagagem(context: Context, p: PlanoCompleto) {
+    val store = Store(context)
+    store.salvarTexto("bagagemTipos", tiposDeBagagem(p).joinToString("|"))
+    store.salvarTexto("bagagemFeitos", "")
 }
 
 /** Texto do plano para mandar à família. */
@@ -692,7 +621,7 @@ fun textoDoPlano(p: PlanoCompleto): String = buildString {
     append("Plano feito no Rodaê.")
 }
 
-private fun enviarPlano(context: Context, p: PlanoCompleto) {
+fun enviarPlano(context: Context, p: PlanoCompleto) {
     val st = Store(context)
     val fone = st.prefsTexto("contatoFone")
     val txt = textoDoPlano(p)
