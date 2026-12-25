@@ -277,7 +277,7 @@ def revisao():
             if tocar("Calibragem", 2, exato=True, rolar=1): foto(f"{k}20_calibragem"); voltar(1)
             if tocar("Escolher outras", 2): foto(f"{k}21_outras_pecas"); voltar(1)
             voltar(2); caiu("prazos")
-        if tocar("Histórico", 3, exato=True, rolar=2): foto(f"{k}22_historico"); caiu("histórico"); voltar(2)
+        if tocar("Histórico", 3, exato=True, rolar=4): foto(f"{k}22_historico"); caiu("histórico"); voltar(2)
         topo()
         if tocar("Conferir a moto", 4, rolar=2):
             for i in range(9):
@@ -390,7 +390,7 @@ def pesquisa():
         r = []
         for n in nos():
             t = f"{n.get('text')} {n.get('content-desc')}"; b = list(map(int, re.findall(r"\d+", n.get("bounds")))); y = (b[1] + b[3]) // 2
-            if "shadow" in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and n.get('clickable') == 'true' and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
+            if "shadow" in t.lower() and "abril" not in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and n.get('clickable') == 'true' and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
         return r
 
     preparar("claro", tipo="porto", moto="street"); _minha_moto()
@@ -400,13 +400,15 @@ def pesquisa():
     foto("f01_jeito"); caiu("escolher o jeito")
     if tocar("Pesquisar na internet", 15, exato=True):
         foto("f02_busca"); caiu("abrir a pesquisa"); melhor = 0
-        for i in range(5):
+        for i in range(6):
             r = resultados(); print("resultados:", r, flush=True)
             if i >= 2: sh("input swipe 540 1500 540 900 300"); time.sleep(2); r = resultados()
             if len(r) <= i % 2: foto(f"f03_sem_resultado{i}"); continue
             x, y, t = r[i % 2]; sh(f"input tap {x} {y}"); time.sleep(16); foto(f"f03_pagina{i}"); caiu(f"página {t}")
             m = re.search(r"Achei (\d) dos 6", tela()); achou = int(m.group(1)) if m else 0; print("página", i, t, "->", achou, flush=True); melhor = max(melhor, achou)
-            if achou >= 4 or (i == 4 and achou): break
+            if achou:
+                for v in range(3): tocar("Ver onde", 2, exato=True); foto(f"f03_onde{i}{v}")
+            if achou >= 4 or (i == 5 and achou): break
             voltar(6)
         (SAIDA / "ficha_lida.txt").write_text(f"melhor página: {melhor} dos 6")
         if tocar("Usar esta página", 3, exato=True): foto("f04_lida"); caiu("usar a página"); descer(); foto("f05_lida2")
@@ -415,7 +417,7 @@ def pesquisa():
     # Sem internet, à noite e com letras grandes
     sh("cmd connectivity airplane-mode enable"); time.sleep(4)
     preparar("escuro", tipo="porto", moto="custom"); _minha_moto(); _a_mao("shadow 600"); foto("f18_noite_jeito")
-    if tocar("Pesquisar na internet", 8, exato=True): foto("f19_noite_sem_internet"); caiu("pesquisa sem internet"); voltar(3); foto("f20_noite_voltou")
+    if tocar("Pesquisar na internet", 8, exato=True): foto("f19_noite_sem_internet"); tocar("Tentar de novo", 5, exato=True); foto("f19b_tentou_de_novo"); caiu("pesquisa sem internet"); voltar(3); foto("f20_noite_voltou")
     sh("cmd connectivity airplane-mode disable"); time.sleep(10)
     preparar("claro", grande=True, tipo="porto", moto="custom"); _minha_moto(); _a_mao("shadow 750"); foto("f21_grande_jeito")
     if tocar("Pesquisar na internet", 15, exato=True): foto("f22_grande_busca"); voltar(3); caiu("pesquisa, letras grandes")

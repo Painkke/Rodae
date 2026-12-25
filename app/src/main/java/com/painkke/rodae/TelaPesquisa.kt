@@ -12,6 +12,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,8 +72,14 @@ var f=function(s){return s.replace(/\s+/g,'').toLowerCase()};var q=new Set(ls.ma
 var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
 while(n=w.nextNode()){if(!n.data.trim()||n.data.length>300)continue;var e=n.parentElement;
 for(var k=0;k<7&&e&&e!==document.body;k++,e=e.parentElement){var s=e.textContent;if(s.length>600)break;
-if(q.has(f(s))){e.style.backgroundColor='rgba(244,115,43,0.18)';e.style.boxShadow='inset 4px 0 0 #F4732B';break}}}
+if(q.has(f(s))){e.style.backgroundColor='rgba(244,115,43,0.18)';e.style.boxShadow='inset 4px 0 0 #F4732B';e.setAttribute('data-rodae','1');break}}}
 }catch(e){}})"""
+
+/** Leva até a próxima linha marcada que ainda não está na tela; depois da última, volta para a primeira. */
+private const val MOSTRAR = """(function(){try{var m=Array.from(document.querySelectorAll('[data-rodae]'));if(!m.length)return;
+var i=window.rodaeVez===undefined?0:window.rodaeVez,h=window.innerHeight;if(i>=m.length)i=0;
+m[i].scrollIntoView({block:'start'});window.scrollBy(0,-h/4);
+var k=i+1;while(k<m.length&&m[k].getBoundingClientRect().bottom<h)k++;window.rodaeVez=k}catch(e){}})()"""
 
 private const val SEM_PAGINA = "A página não abriu. Veja a internet e tente de novo."
 
@@ -148,7 +156,13 @@ fun TelaPesquisa(nome: String, ano: Int?, voltar: () -> Unit, usar: (PaginaLida)
                 p.dados.achados.isEmpty() -> Guia("Não achei a ficha nesta página. Volte e tente outra.")
                 else -> {
                     val n = p.dados.achados.size
-                    Text(if (n == 1) "Achei 1 dos 6 dados aqui" else "Achei $n dos 6 dados aqui", style = pixel(22, Cream))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (n == 1) "Achei 1 dos 6 dados aqui" else "Achei $n dos 6 dados aqui", style = pixel(22, Cream), modifier = Modifier.weight(1f))
+                        Text(
+                            "Ver onde", style = body(15, Yellow, FontWeight.Bold),
+                            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Mostrar na página o que foi lido") { tela?.evaluateJavascript(MOSTRAR, null) }.padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                        )
+                    }
                     EtiquetasDoQueAchei(p.dados.achados)
                     if (!p.daMoto) Text("Esta página não parece ser da ${nomeParaPesquisar(nome)}. Veja antes de usar.", style = body(15, Yellow, FontWeight.SemiBold))
                     PixelButton("Usar esta página", { usar(p) })
@@ -236,8 +250,8 @@ private fun navegador(context: Context, abriu: (url: String, pronta: Boolean) ->
 
         override fun onPageFinished(v: WebView, url: String) = abriu(url, true)
 
-        // Páginas que trocam de endereço sem recarregar
-        override fun doUpdateVisitedHistory(v: WebView, url: String, recarregou: Boolean) = abriu(url, v.progress == 100)
+        // Páginas que trocam de endereço sem recarregar. Vem também depois de um erro, e aí não pode apagar o aviso
+        override fun doUpdateVisitedHistory(v: WebView, url: String, recarregou: Boolean) = abriu(url, true)
 
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
             if (r.isForMainFrame && !(ehBuscador(r.url.host.orEmpty()) && trocar(v))) falhou(SEM_PAGINA)
