@@ -81,7 +81,7 @@ var de=0,ms=[],rs=[];ls.map(f).forEach(function(q){if(!q)return;var r=achar(q,de
 var g=document.createRange();g.setStart(ns[r[0]],0);g.setEnd(ns[r[1]],ns[r[1]].data.length);if(!g.getClientRects().length)return;
 var e=g.commonAncestorContainer;if(e.nodeType===3)e=e.parentElement;
 if(e!==document.body&&f(e.textContent)===q){e.style.backgroundColor='rgba(244,115,43,0.18)';e.style.boxShadow='inset 4px 0 0 #F4732B'}else rs.push(g);ms.push(g)});
-window.rodaeMarcas=ms;window.rodaeVez=0;
+window.rodaeMarcas=ms;window.rodaeVez=window.rodaeVez||0;
 if(rs.length&&window.CSS&&CSS.highlights){if(!document.getElementById('rodae-cor')){var c=document.createElement('style');c.id='rodae-cor';c.textContent='::highlight(rodae){background-color:#FFD2B0;color:#222}';document.head.appendChild(c)}
 CSS.highlights.set('rodae',new Highlight(...rs))}}catch(e){}})"""
 
