@@ -63,8 +63,8 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          # Sem Vulkan: com ele, o celular virtual cai ao mostrar página da internet dentro do app
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
+          # A pesquisa mostra páginas da internet, e com o modo de vídeo comum o celular virtual cai nelas
+          emulator-options: -no-window -gpu ${{ matrix.parte == 'pesquisa' && 'swangle_indirect' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 .github/telas/fotografar.py app-debug.apk telas ${{ matrix.parte }}
       - uses: actions/upload-artifact@v4

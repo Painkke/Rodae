@@ -60,7 +60,7 @@ def tela():
 
 
 def achar(texto, exato=False):
-    for m in re.finditer(r"<node [^>]*>", tela()):
+    for m in re.finditer(r'<node (?:[^>"]|"[^"]*")*>', tela()):
         n = m.group(0)
         t = [re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc")]
         if any((x == texto) if exato else (texto in x) for x in t if x):
@@ -382,7 +382,7 @@ def pesquisa():
     def resultados():
         """Os resultados da busca que falam da moto, de cima para baixo."""
         r = []
-        for m in re.finditer(r"<node [^>]*>", tela()):
+        for m in re.finditer(r'<node (?:[^>"]|"[^"]*")*>', tela()):
             n = m.group(0); t = " ".join(re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc"))
             b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())); y = (b[1] + b[3]) // 2
             if "shadow" in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and 'clickable="true"' in n and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
