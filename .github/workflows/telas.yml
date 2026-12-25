@@ -7,7 +7,7 @@ on:
     inputs:
       partes:
         description: Quais partes fotografar (vazio = todas)
-        default: '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha"]'
+        default: '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha","pesquisa"]'
   push:
     branches: [telas]
 
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON(inputs.partes || '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha"]') }}
+        parte: ${{ fromJSON(inputs.partes || '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha","pesquisa"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -63,6 +63,8 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
+          # Sem Vulkan: com ele, o celular virtual cai ao mostrar página da internet dentro do app
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 .github/telas/fotografar.py app-debug.apk telas ${{ matrix.parte }}
       - uses: actions/upload-artifact@v4

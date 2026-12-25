@@ -1,6 +1,6 @@
 """Abre o app num celular virtual, passa pelas telas e fotografa cada uma.
 
-Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando, planejar, revisao, cadastro ou ficha.
+Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando, planejar, revisao, cadastro, ficha ou pesquisa.
 """
 import json, re, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
@@ -345,43 +345,16 @@ def cadastro():
     preparar("claro", grande=True, tipo="porto", moto="scooter"); abrir(6); tocar("Mais", 2, exato=True); tocar("Minha moto", 3, rolar=2); foto("k19_letras_grandes"); descer(); foto("k20_letras_grandes2"); caiu("cadastro, letras grandes")
 
 
+def _escrever(t): tocar("Marca ou modelo", 1, exato=True); sh(f"input text '{t}'"); time.sleep(2)
+def _minha_moto(): abrir(6); tocar("Mais", 2, exato=True); tocar("Minha moto", 3, rolar=2); tocar("Trocar", 2, exato=True)
+def _a_mao(nome): _escrever(nome); time.sleep(3); voltar(1); tocar("Não achei a minha", 3, rolar=2)
+
+
 def ficha():
-    """A ficha sem chave de IA: pesquisar dentro do app, ler a página, ler uma foto e dizer que não sabe."""
-    def escrever(t): tocar("Marca ou modelo", 1, exato=True); sh(f"input text '{t}'"); time.sleep(2)
-    def minha_moto(): abrir(6); tocar("Mais", 2, exato=True); tocar("Minha moto", 3, rolar=2); tocar("Trocar", 2, exato=True)
-    def a_mao(nome): escrever(nome); time.sleep(3); voltar(1); tocar("Não achei a minha", 3, rolar=2)
-
-    def resultados():
-        """Os resultados da busca que falam da moto, de cima para baixo."""
-        r = []
-        for m in re.finditer(r"<node [^>]*>", tela()):
-            n = m.group(0); t = " ".join(re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc"))
-            b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())); y = (b[1] + b[3]) // 2
-            if "shadow" in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and 'clickable="true"' in n and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
-        return r
-
+    """A ficha sem chave de IA, na parte que não usa internet: à mão, "não sei" e a foto do manual."""
     adb("push", str(Path(__file__).with_name("ficha.jpg")), "/sdcard/Pictures/ficha.jpg"); sh("content call --uri content://media --method scan_volume --arg external_primary")
-    preparar("claro", tipo="porto", moto="street"); minha_moto()
-    escrever("shadow%s750"); time.sleep(25); voltar(1)
-    if tocar("Honda S", 8, rolar=1): foto("f00_anos"); tocar("20", 4)
-    else: falhas.append("a internet não achou a Shadow"); a_mao("")
-    foto("f01_jeito"); caiu("escolher o jeito")
-    if tocar("Pesquisar na internet", 15, exato=True):
-        foto("f02_busca"); caiu("abrir a pesquisa"); melhor = 0
-        for i in range(5):
-            r = resultados(); print("resultados:", r, flush=True)
-            if i >= 2: sh("input swipe 540 1500 540 900 300"); time.sleep(2); r = resultados()
-            if len(r) <= i % 2: foto(f"f03_sem_resultado{i}"); continue
-            x, y, t = r[i % 2]; sh(f"input tap {x} {y}"); time.sleep(16); foto(f"f03_pagina{i}"); caiu(f"página {t}")
-            m = re.search(r"Achei (\d) dos 6", tela()); achou = int(m.group(1)) if m else 0; print("página", i, t, "->", achou, flush=True); melhor = max(melhor, achou)
-            if achou >= 4 or (i == 4 and achou): break
-            voltar(6)
-        (SAIDA / "ficha_lida.txt").write_text(f"melhor página: {melhor} dos 6")
-        if tocar("Usar esta página", 3, exato=True): foto("f04_lida"); caiu("usar a página"); descer(); foto("f05_lida2")
-        else: falhas.append("não deu para usar nenhuma página")
-        sh("input swipe 540 700 540 2000 150"); time.sleep(1)
     # À mão: tudo em aberto, "não sei" e o que falta
-    preparar("claro", tipo="porto", moto="street"); minha_moto(); a_mao("minha custom 600"); foto("f06_jeito_a_mao")
+    preparar("claro", tipo="porto", moto="street"); _minha_moto(); _a_mao("minha custom 600"); foto("f06_jeito_a_mao")
     if tocar("Preencher à mão", 3, exato=True):
         foto("f07_em_branco")
         if tocar("Freios", 2, exato=True): foto("f08_janela_freios"); tocar("Não sei", 2, exato=True); foto("f09_nao_sei")
@@ -400,14 +373,48 @@ def ficha():
         if not achar("Li 5 dos 6"): falhas.append("a foto da ficha não deu 5 dos 6 dados")
         descer(); foto("f16_foto_lida2")
         if tocar("Usar estes dados", 3, exato=True): foto("f17_da_foto"); caiu("usar a foto")
+    preparar("escuro", tipo="porto", moto="custom"); _minha_moto(); _a_mao("shadow 600"); foto("f18_noite_jeito"); tocar("Preencher à mão", 3, exato=True); foto("f18b_noite_em_branco")
+    preparar("claro", grande=True, tipo="porto", moto="custom"); _minha_moto(); _a_mao("shadow 750"); foto("f21_grande_jeito"); tocar("Preencher à mão", 3, exato=True); foto("f21b_grande_em_branco"); caiu("ficha, letras grandes")
+
+
+def pesquisa():
+    """A pesquisa dentro do app: abrir a busca, entrar numa página, ler e usar. Depois, sem internet e com letras grandes."""
+    def resultados():
+        """Os resultados da busca que falam da moto, de cima para baixo."""
+        r = []
+        for m in re.finditer(r"<node [^>]*>", tela()):
+            n = m.group(0); t = " ".join(re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc"))
+            b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())); y = (b[1] + b[3]) // 2
+            if "shadow" in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and 'clickable="true"' in n and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
+        return r
+
+    preparar("claro", tipo="porto", moto="street"); _minha_moto()
+    _escrever("shadow%s750"); time.sleep(25); voltar(1)
+    if tocar("Honda S", 8, rolar=1): foto("f00_anos"); tocar("20", 4)
+    else: falhas.append("a internet não achou a Shadow"); _a_mao("")
+    foto("f01_jeito"); caiu("escolher o jeito")
+    if tocar("Pesquisar na internet", 15, exato=True):
+        foto("f02_busca"); caiu("abrir a pesquisa"); melhor = 0
+        for i in range(5):
+            r = resultados(); print("resultados:", r, flush=True)
+            if i >= 2: sh("input swipe 540 1500 540 900 300"); time.sleep(2); r = resultados()
+            if len(r) <= i % 2: foto(f"f03_sem_resultado{i}"); continue
+            x, y, t = r[i % 2]; sh(f"input tap {x} {y}"); time.sleep(16); foto(f"f03_pagina{i}"); caiu(f"página {t}")
+            m = re.search(r"Achei (\d) dos 6", tela()); achou = int(m.group(1)) if m else 0; print("página", i, t, "->", achou, flush=True); melhor = max(melhor, achou)
+            if achou >= 4 or (i == 4 and achou): break
+            voltar(6)
+        (SAIDA / "ficha_lida.txt").write_text(f"melhor página: {melhor} dos 6")
+        if tocar("Usar esta página", 3, exato=True): foto("f04_lida"); caiu("usar a página"); descer(); foto("f05_lida2")
+        else: falhas.append("não deu para usar nenhuma página")
+        sh("input swipe 540 700 540 2000 150"); time.sleep(1)
     # Sem internet, à noite e com letras grandes
     sh("cmd connectivity airplane-mode enable"); time.sleep(4)
-    preparar("escuro", tipo="porto", moto="custom"); minha_moto(); a_mao("shadow 600"); foto("f18_noite_jeito")
+    preparar("escuro", tipo="porto", moto="custom"); _minha_moto(); _a_mao("shadow 600"); foto("f18_noite_jeito")
     if tocar("Pesquisar na internet", 8, exato=True): foto("f19_noite_sem_internet"); caiu("pesquisa sem internet"); voltar(3); foto("f20_noite_voltou")
     sh("cmd connectivity airplane-mode disable"); time.sleep(10)
-    preparar("claro", grande=True, tipo="porto", moto="custom"); minha_moto(); a_mao("shadow 750"); foto("f21_grande_jeito")
+    preparar("claro", grande=True, tipo="porto", moto="custom"); _minha_moto(); _a_mao("shadow 750"); foto("f21_grande_jeito")
     if tocar("Pesquisar na internet", 15, exato=True): foto("f22_grande_busca"); voltar(3); caiu("pesquisa, letras grandes")
 
 
-{"cadastro": cadastro, "ficha": ficha, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+{"cadastro": cadastro, "ficha": ficha, "pesquisa": pesquisa, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
 (SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")
