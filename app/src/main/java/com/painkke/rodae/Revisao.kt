@@ -64,7 +64,7 @@ fun TelaRevisao(
     proxima: ResumoPlano?,
     registrar: (Manutencao, List<ItemRevisao>) -> Unit,
     salvarItens: (List<ItemRevisao>) -> Unit,
-    mudarKm: (Int) -> Unit,
+    mudarKm: (Int, Boolean) -> Unit,
     abrirPlano: (String) -> Unit,
     mudarMoto: () -> Unit,
 ) {
@@ -330,6 +330,7 @@ fun JanelaServico(d: DadosDaRevisao, i: ItemRevisao, fechar: () -> Unit) {
     var valorTxt by remember { mutableStateOf("") }
     var quem by remember { mutableStateOf(if (soCalibrar || i.id == "corrente") QuemCuida.EU.id else d.cuidador.quem.id) }
     var erro by remember { mutableStateOf<String?>(null) }
+    val portao = rememberPortaoDoKm()
     AlertDialog(
         onDismissRequest = fechar,
         title = { Text(i.servico.pergunta, style = pixel(22)) },
@@ -357,8 +358,8 @@ fun JanelaServico(d: DadosDaRevisao, i: ItemRevisao, fechar: () -> Unit) {
                 when {
                     km == null -> erro = "Informe o km."
                     ultimo != null && km < ultimo -> erro = "O último registro foi com ${fmtInt(ultimo)} km. Confira o número."
-                    else -> {
-                        concluirServico(context, d, setOf(if (i.id == "freio" && !trocou) "freio_ok" else i.id), km, parseNum(valorTxt) ?: 0.0, quem)
+                    else -> portao.passar(km, d.km, d.store.diasSemKm()) { certo ->
+                        concluirServico(context, d, setOf(if (i.id == "freio" && !trocou) "freio_ok" else i.id), certo, parseNum(valorTxt) ?: 0.0, quem)
                         fechar()
                     }
                 }

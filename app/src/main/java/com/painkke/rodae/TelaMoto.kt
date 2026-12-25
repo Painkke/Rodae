@@ -56,6 +56,7 @@ fun TelaMoto(moto: Moto, cor: CorMoto, voltar: (() -> Unit)?, salvar: (Moto, Per
     val context = LocalContext.current
     val store = remember { Store(context) }
     val primeira = moto.kmAtual == 0
+    val portao = rememberPortaoDoKm()
     var passo by rememberSaveable { mutableStateOf(if (primeira) PassoMoto.ESCOLHER else PassoMoto.FICHA) }
     val minha = remember { FichaMoto(moto.modelo, EstiloMoto.tipo, store.perfilAtual(), moto.tanque, moto.consumoPadrao, origem = OrigemFicha.SALVA) }
     // Se o celular fechar o app enquanto a câmera está aberta, a moto escolhida volta com a foto
@@ -156,10 +157,12 @@ fun TelaMoto(moto: Moto, cor: CorMoto, voltar: (() -> Unit)?, salvar: (Moto, Per
             PassoMoto.PESQUISA, PassoMoto.FOTO -> {}
             PassoMoto.FICHA -> ficha?.let { f ->
                 FichaDaMoto(f, { ficha = it }, corNova, { corNova = it }, km, { km = it }, aviso, ::trocar, { abrir(PassoMoto.PESQUISA) }, { abrir(PassoMoto.FOTO) }) {
-                    salvar(
-                        moto.copy(modelo = f.nome.trim(), tanque = f.tanque ?: moto.tanque, consumoPadrao = f.consumo ?: consumoComum(f.tipo), kmAtual = parseInt(km) ?: moto.kmAtual),
+                    val digitado = parseInt(km) ?: moto.kmAtual
+                    // Trocou de moto: o km de antes não serve para comparar
+                    portao.passar(digitado, if (primeira || f.nome.trim() != moto.modelo) 0 else moto.kmAtual, store.diasSemKm()) { certo -> salvar(
+                        moto.copy(modelo = f.nome.trim(), tanque = f.tanque ?: moto.tanque, consumoPadrao = f.consumo ?: consumoComum(f.tipo), kmAtual = certo),
                         f.perfil, f.tipo, corNova,
-                    )
+                    ) }
                 }
             }
         }
@@ -400,6 +403,7 @@ private fun FichaDaMoto(
         }
     }
     Campo("Km que está no painel", km, { mudarKm(it); falta = null }, KeyboardType.Number, "km")
+    parseInt(km)?.let { Text("Fica ${fmtInt(it)} km. A casa decimal do painel não entra.", style = body(14, Slate)) }
     falta?.let { Recado(it) }
     PixelButton("Salvar", { faltaNaFicha(f, parseInt(km)).let { if (it == null) salvar() else falta = it } }, Modifier.fillMaxWidth())
 

@@ -71,7 +71,11 @@ fun Resultado(label: String, valor: String, grande: Boolean = false, modifier: M
 }
 
 @Composable
-fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) -> Unit, alterar: (List<Abastecimento>) -> Unit) {
+fun TelaConsumo(
+    moto: Moto, lista: List<Abastecimento>, estranhos: List<KmEstranho>, kmInicial: Int, corrigirKms: (Map<Long, Int>) -> Unit, aceitarKm: (Long) -> Unit,
+    /** O abastecimento, e se o km dele foi visto numa foto do painel. */
+    salvar: (Abastecimento, Boolean) -> Unit, alterar: (List<Abastecimento>) -> Unit,
+) {
     val context = LocalContext.current
     var odo by remember { mutableStateOf("") }
     var total by remember { mutableStateOf("") }
@@ -85,8 +89,15 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     var lido by remember { mutableStateOf<String?>(null) }
     var apagar by remember { mutableStateOf<Abastecimento?>(null) }
     var verLido by remember { mutableStateOf(false) }
+    var corrigindo by remember { mutableStateOf<Abastecimento?>(null) }
+    /** Uma foto do painel deu o km deste abastecimento. */
+    var kmDaFoto by remember { mutableStateOf(false) }
 
-    val ultimoOdo = lista.maxOfOrNull { it.odometro }?.takeIf { it > 0 } ?: moto.kmAtual.toDouble()
+    // Um km errado já salvo não pode atrapalhar a conta nem impedir o próximo abastecimento
+    val bons = lista.filter { a -> estranhos.none { it.data == a.data } }
+    val ultimoOdo = bons.maxOfOrNull { it.odometro }?.takeIf { it > 0 } ?: (if (estranhos.isEmpty()) moto.kmAtual else kmInicial).toDouble()
+    val ultimoVisto = if (estranhos.isEmpty()) maxOf(ultimoOdo.toInt(), moto.kmAtual) else ultimoOdo.toInt()
+    val portao = rememberPortaoDoKm()
 
     val store = remember { Store(context) }
 
@@ -106,6 +117,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     fun aplicarPainel(km: Int?, viaIa: Boolean) {
         if (km != null) {
             odo = km.toString()
+            kmDaFoto = true
             status = "Painel lido" + (if (viaIa) " pela IA" else "") + ": ${fmtInt(km)} km. Confira."
         } else {
             status = "Não achei o km no painel. Tente mais perto ou digite."
@@ -177,11 +189,15 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
     // Com algum campo preenchido, o quadro mostra a conta deste abastecimento. Vazio, mostra o que já foi salvo.
     val hoje = LocalDate.now().toEpochDay()
     val preenchendo = listOf(odo, total, litros, preco).any { it.isNotBlank() }
-    val novo = if (o != null && l != null && o >= ultimoOdo) Abastecimento(Long.MAX_VALUE, 0.0, l, p ?: 0.0, o, cheio, t ?: 0.0) else null
-    val quadro = if (preenchendo) novo?.let { quadroDoNovo(lista, it, moto.tanque) } else quadroSalvo(lista, moto.tanque, hoje)
-    val custoDoLitro = if (preenchendo) p ?: if (t != null && l != null) t / l else null else ultimoPreco(lista)
+    val dias = store.diasSemKm()
+    val pulou = o != null && pulouDemais(o.toInt(), ultimoVisto, dias)
+    val novo = if (o != null && l != null && o >= ultimoOdo && !pulou) Abastecimento(Long.MAX_VALUE, 0.0, l, p ?: 0.0, o, cheio, t ?: 0.0) else null
+    val quadro = if (preenchendo) novo?.let { quadroDoNovo(bons, it, moto.tanque) } else quadroSalvo(bons, moto.tanque, hoje)
+    val custoDoLitro = if (preenchendo) p ?: if (t != null && l != null) t / l else null else ultimoPreco(bons)
 
     Titulo("Abastecimento", "Tire as fotos ou digite. O app faz a conta.")
+
+    CartaoKmEstranho(estranhos, corrigirKms, aceitarKm) { e -> corrigindo = lista.firstOrNull { it.data == e.data } }
 
     PixelCard {
         Text("Ler das fotos", style = pixel(19))
@@ -206,7 +222,12 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
 
     PixelCard {
         Campo("Km no painel", odo, { odo = it; aviso = null }, KeyboardType.Number, "km")
-        if (ultimoOdo > 0) Text("Último registro: ${fmtInt(ultimoOdo.toInt())} km", style = body(12, Slate))
+        // Mostra como o app entendeu o número, antes de salvar
+        when {
+            o != null && pulou -> Text("Entendi ${fmtInt(o.toInt())} km. São ${fmtInt(o.toInt() - ultimoVisto)} km a mais: confira.", style = body(14, DarkOrange, androidx.compose.ui.text.font.FontWeight.SemiBold))
+            o != null && ultimoOdo > 0 && o >= ultimoOdo -> Text("${fmtInt(o.toInt())} km. Rodou ${fmtInt((o - ultimoOdo).toInt())} km desde o último registro.", style = body(13, Slate))
+            ultimoOdo > 0 -> Text("Último registro: ${fmtInt(ultimoOdo.toInt())} km", style = body(12, Slate))
+        }
         Campo("Valor pago", total, { total = it; aviso = null }, KeyboardType.Decimal, "R$")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Campo("Litros", litros, { litros = it; aviso = null }, KeyboardType.Decimal, "L", Modifier.weight(1f))
@@ -245,7 +266,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
                     Resultado("Roda com um tanque", "${if (quadro.exato) "" else "uns "}${fmt(quadro.autonomia(moto.tanque), 0)} km", modifier = Modifier.weight(1f))
                 }
             }
-            !preenchendo -> Text(oQueFalta(lista, hoje), style = body(15, Cream))
+            !preenchendo -> Text(oQueFalta(bons, hoje), style = body(15, Cream))
             !cheio -> Text("Abastecimento parcial: entra na conta quando você completar o tanque.", style = body(15, Cream))
             novo == null -> Text("Preencha o km do painel e os litros para ver a conta.", style = body(15, Cream))
             else -> Text("Primeiro tanque cheio: a média aparece no próximo tanque cheio.", style = body(15, Cream))
@@ -259,13 +280,15 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
             lista.any { it.odometro == o && abs(it.litros - l) < 0.001 } ->
                 aviso = "Esse abastecimento já está registrado (mesmo km e mesmos litros)."
             o < ultimoOdo -> aviso = "O km está menor que o último registro (${fmtInt(ultimoOdo.toInt())}). Confira."
-            else -> {
+            else -> portao.passar(o.toInt(), ultimoVisto, dias) { certo ->
                 salvar(
                     Abastecimento(
                         data = System.currentTimeMillis(), km = 0.0, litros = l, preco = p ?: 0.0,
-                        odometro = o, cheio = cheio, valorPago = t ?: 0.0,
-                    )
+                        odometro = certo.toDouble(), cheio = cheio, valorPago = t ?: 0.0,
+                    ),
+                    kmDaFoto,
                 )
+                kmDaFoto = false
                 odo = ""; total = ""; litros = ""; preco = ""; status = null
                 aviso = "Abastecimento salvo!"
             }
@@ -282,9 +305,13 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
         ConfirmarApagar(a, sim = { alterar(lista.filter { it.data != a.data }); apagar = null }, nao = { apagar = null })
     }
 
+    corrigindo?.let { a ->
+        JanelaCorrigirKm(a, lista, estranhos, { corrigindo = null }) { km -> corrigirKms(mapOf(a.data to km)); corrigindo = null }
+    }
+
     if (lista.isNotEmpty()) {
         val df = remember { SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR")) }
-        val porFim = trechos(lista).associateBy { it.fimData }
+        val porFim = trechos(bons).associateBy { it.fimData }
         Text("Últimos abastecimentos", style = pixel(20))
         lista.takeLast(10).reversed().forEach { a ->
             PixelCard {
@@ -294,7 +321,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
                         style = body(13, Slate),
                     )
                     Text(
-                        porFim[a.data]?.let { "${fmt(it.consumo, 1)} km/L" } ?: if (a.cheio) "tanque cheio" else "parcial",
+                        if (estranhos.any { it.data == a.data }) "confira o km" else porFim[a.data]?.let { "${fmt(it.consumo, 1)} km/L" } ?: if (a.cheio) "tanque cheio" else "parcial",
                         style = pixel(16),
                     )
                 }
@@ -308,6 +335,7 @@ fun TelaConsumo(moto: Moto, lista: List<Abastecimento>, salvar: (Abastecimento) 
                     }) {
                         Text(if (a.cheio) "Marcar como parcial" else "Marcar como cheio", style = body(13, DarkOrange))
                     }
+                    if (a.odometro > 0) TextButton(onClick = { corrigindo = a }) { Text("Corrigir km", style = body(13, DarkOrange)) }
                     TextButton(onClick = { apagar = a }) { Text("Apagar", style = body(13, Slate)) }
                 }
             }

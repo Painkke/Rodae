@@ -105,7 +105,8 @@ class DadosDaRevisao(
     /** O hodômetro de cada dia em que ele mudou. */
     val leituras: List<LeituraKm>,
     /** Guarda o km lido do painel, que vale para todas as peças. */
-    val mudarKm: (Int) -> Unit,
+    /** O km novo, e se ele foi visto numa foto do painel. */
+    val mudarKm: (Int, Boolean) -> Unit,
     val registrar: (Manutencao, List<ItemRevisao>) -> Unit,
     val salvarItens: (List<ItemRevisao>) -> Unit,
     /** Alguma coisa guardada mudou: ler de novo. */

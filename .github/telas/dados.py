@@ -174,6 +174,17 @@ def abastecimentos(agora_ms, caso):
     return {"abastecimentos": json.dumps(l[1:] if caso == "falta" else l)}
 
 
+def km_errado(agora_ms):
+    """Digitou 7700.0 no abastecimento de hoje e o app antigo entendeu 77.000: medalhas demais e moto adiantada."""
+    a = lambda ha, km_, l: {"data": agora_ms - ha * 86_400_000 - 3_600_000, "km": 0.0, "litros": l, "preco": 7.0, "odometro": km_, "cheio": True, "valorPago": round(l * 7, 2)}
+    hoje = (agora_ms - 10_800_000) // 86_400_000
+    return {
+        "moto": json.dumps({"modelo": "Pop 110i", "tanque": 4.2, "consumoPadrao": 40.0, "kmAtual": 77000, "intervaloOleo": 1000, "kmUltimaTroca": 0}),
+        "abastecimentos": json.dumps([a(3, 7302.0, 3.8), a(1, 7450.0, 3.6), a(0, 77000.0, 3.7)]), "kmInicial": "7302", "kmDosDias": f"{hoje - 3}:7302,{hoje - 1}:7450,{hoje}:77000",
+        "conquistas": json.dumps({k: agora_ms - 3_600_000 for k in ("primeira_gota", "medidor", "mil_grau", "estradeiro", "volta_brasil", "pe_leve", "madrugador")}),
+    }
+
+
 def xml(d):
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
     return "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n" + "".join(f'    <string name="{k}">{esc(v)}</string>\n' for k, v in d.items()) + "</map>\n"

@@ -37,8 +37,10 @@ data class DadosConquista(
     val documentos: Documentos,
     val viagens: List<Viagem> = emptyList(),
     val carimbos: Map<String, Long> = emptyMap(),
+    /** Até onde o km foi mostrado por foto do painel ou viagem gravada. O que só foi digitado não dá medalha. */
+    val kmProvado: Int = 0,
 ) {
-    val kmComApp: Int get() = if (kmInicial > 0) (moto.kmAtual - kmInicial).coerceAtLeast(0) else 0
+    val kmComApp: Int get() = if (kmInicial > 0) (kmProvado - kmInicial).coerceAtLeast(0) else 0
 }
 
 /**
@@ -65,7 +67,7 @@ val CONQUISTAS = listOf(
     Conquista("estradeiro", "Estradeiro", "5.000 km rodados com o app", "km") { Pair(it.kmComApp, 5000) },
     Conquista("volta_brasil", "Volta ao Brasil", "8.000 km rodados com o app", "km") { Pair(it.kmComApp, 8000) },
     Conquista("pe_leve", "Pé Leve", "Um tanque rendendo 10% acima do consumo cadastrado") {
-        sim(trechos(it.abastecimentos).any { t -> t.consumo >= it.moto.consumoPadrao * 1.1 })
+        sim(trechos(it.abastecimentos).any { t -> t.consumo / it.moto.consumoPadrao in 1.1..1.8 }) // acima disso, faltou anotar algum abastecimento
     },
     Conquista("oleo_em_dia", "Óleo em Dia", "3 trocas de óleo feitas no prazo", "trocas") {
         Pair(it.manutencoes.count { m -> "oleo" in m.noPrazo }, 3)
@@ -95,7 +97,7 @@ val CONQUISTAS = listOf(
 
 /**
  * Confere as conquistas, salva as novas com a data e devolve as recém-desbloqueadas.
- * Conquista desbloqueada nunca volta a ser bloqueada.
+ * Conquista desbloqueada só volta a ser bloqueada quando veio de um km errado (ver [medalhasSemBase]).
  */
 fun sincronizarConquistas(store: Store, dados: DadosConquista): List<Conquista> {
     val salvas = store.loadConquistas().toMutableMap()
@@ -124,7 +126,7 @@ fun TelaConquistas(dados: DadosConquista, desbloqueadas: Map<String, Long>, volt
     PixelBar(feitas.toFloat() / total, Yellow)
     Text(
         "Toque numa medalha desbloqueada para compartilhar." +
-            if (dados.kmInicial > 0) " Os km contam desde ${fmtInt(dados.kmInicial)} km, quando você começou a usar o app." else "",
+            if (dados.kmInicial > 0) " Os km contam desde ${fmtInt(dados.kmInicial)} km, pelas fotos do painel e pelas viagens gravadas." else "",
         style = body(14, Slate),
     )
 

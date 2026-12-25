@@ -135,6 +135,9 @@ fun TelaGaragem(
     salvar: (Moto) -> Unit,
     trocarOleo: (Int) -> Unit,
     fecharNovas: () -> Unit,
+    estranhos: List<KmEstranho>,
+    arrumarKm: (Map<Long, Int>) -> Unit,
+    aceitarKm: (Long) -> Unit,
     irConsumo: () -> Unit,
     irChecklist: () -> Unit,
     irConquistas: () -> Unit,
@@ -165,6 +168,7 @@ fun TelaGaragem(
             Modifier.fillMaxWidth().offset(y = (-8).dp).background(Fundo, FormaFolha).padding(start = 16.dp, end = 16.dp, top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            CartaoKmEstranho(estranhos, arrumarKm, aceitarKm) { irConsumo() }
             if (novas.isNotEmpty()) ConquistaNova(novas, irConquistas, fecharNovas)
             if (avisos.isNotEmpty()) {
                 Row(
@@ -192,20 +196,26 @@ fun TelaGaragem(
 
     if (editarKm) {
         var txt by remember { mutableStateOf(moto.kmAtual.toString()) }
+        val portao = rememberPortaoDoKm()
+        val contextoDoKm = LocalContext.current
         AlertDialog(
             onDismissRequest = { editarKm = false },
             title = { Text("Hodômetro", style = pixel(22)) },
             text = {
-                OutlinedTextField(
-                    value = txt, onValueChange = { txt = it }, singleLine = true,
-                    label = { Text("Km atual") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = txt, onValueChange = { txt = it }, singleLine = true,
+                        label = { Text("Km atual") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    parseInt(txt)?.takeIf { it != moto.kmAtual }?.let { Text("Vai ficar ${fmtInt(it)} km.", style = body(15)) }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    parseInt(txt)?.let { salvar(moto.copy(kmAtual = it)) }
-                    editarKm = false
+                    val km = parseInt(txt)?.takeIf { it > 0 }
+                    if (km == null) editarKm = false
+                    else portao.passar(km, moto.kmAtual, Store(contextoDoKm).diasSemKm()) { salvar(moto.copy(kmAtual = it)); editarKm = false }
                 }) { Text("Salvar") }
             },
             dismissButton = { TextButton(onClick = { editarKm = false }) { Text("Cancelar") } },

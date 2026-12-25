@@ -1,6 +1,6 @@
 """Abre o app num celular virtual, passa pelas telas e fotografa cada uma.
 
-Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando, planejar, revisao, cadastro, ficha ou pesquisa.
+Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tamanhos, gravando, planejar, revisao, cadastro, ficha, pesquisa ou km.
 """
 import json, re, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
@@ -30,10 +30,10 @@ def guardar(caminho, texto):
     subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p {pasta} && cat > {caminho}'"], input=texto.encode(), check=True, timeout=60)
 
 
-def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None):
+def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None, errado=False):
     sh(f"am force-stop {PKG}")
     agora = int(time.time() * 1000)
-    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **(dados.revisao(agora, moto) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {})}))
+    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **(dados.revisao(agora, moto) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {}), **(dados.km_errado(agora) if errado else {})}))
     sh(f"run-as {PKG} rm -rf files/planos")
     if com_plano:
         pl = dados.plano_curto(agora, tipo) if tipo else dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
@@ -423,5 +423,29 @@ def pesquisa():
     if tocar("Pesquisar na internet", 15, exato=True): foto("f22_grande_busca"); voltar(3); caiu("pesquisa, letras grandes")
 
 
-{"cadastro": cadastro, "ficha": ficha, "pesquisa": pesquisa, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+def km():
+    """O km com a casa decimal colada: conserta o que já entrou errado e pergunta antes de salvar outro."""
+    preparar("claro", tipo="porto", moto="street", errado=True); abrir(8); foto("q01_garagem"); caiu("garagem com km errado")
+    tocar("Mais", 2, exato=True); tocar("Medalhas", 3, rolar=1); foto("q02_medalhas_antes")
+    if achar("Volta ao Brasil, desbloqueada"): falhas.append("a medalha do km errado continuou")
+    tocar("Abastecer", 3, exato=True); foto("q03_abastecer")
+    if tocar("Outro km", 2, exato=True): foto("q04_corrigir"); tocar("Cancelar", 2, exato=True)
+    if tocar("Era 7.700 km", 3, exato=True): foto("q05_arrumado"); caiu("arrumar o km")
+    if achar("parece errado"): falhas.append("o aviso do km ficou depois de arrumar")
+    if tocar("Km no painel", 1): sh("input text '7801.0'"); time.sleep(1); foto("q06_com_ponto")
+    if not achar("7.801 km. Rodou 101 km"): falhas.append("7801.0 não virou 7.801")
+    abrir(2); sh(f"am force-stop {PKG}"); abrir(6); tocar("Abastecer", 3, exato=True)
+    if tocar("Km no painel", 1): sh("input text '78010'"); time.sleep(1)
+    if tocar("Litros", 1): sh("input text '3.1'"); time.sleep(1)
+    voltar(1); foto("q07_pulou")
+    if tocar("Salvar abastecimento", 2, exato=True, rolar=2): foto("q08_pergunta"); caiu("pergunta do km")
+    if tocar("São 7.801 km", 3, exato=True): foto("q09_salvo")
+    else: falhas.append("não perguntou sobre o km")
+    abrir(2); sh(f"am force-stop {PKG}"); abrir(6); foto("q10_garagem_certa")
+    if not achar("7.801"): falhas.append("a garagem não ficou com 7.801 km")
+    tocar("Mais", 2, exato=True); tocar("Medalhas", 3, rolar=1); foto("q11_medalhas_depois")
+    preparar("escuro", grande=True, tipo="porto", moto="street", errado=True); abrir(8); foto("q12_noite_grande"); caiu("km errado, letras grandes")
+
+
+{"cadastro": cadastro, "ficha": ficha, "pesquisa": pesquisa, "km": km, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
 (SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")

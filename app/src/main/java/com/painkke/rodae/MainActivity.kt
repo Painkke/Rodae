@@ -74,9 +74,6 @@ fun reais(n: Double) = "R$ " + fmt(n, 2)
 /** "1 dia", "3 dias". */
 fun plural(n: Long, um: String, varios: String): String = "$n ${if (n == 1L) um else varios}"
 
-/** Inteiro aceitando "12.480" ou "12480". */
-fun parseInt(s: String): Int? = s.trim().replace(".", "").replace(",", "").toIntOrNull()
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -160,13 +157,33 @@ fun RodaeApp() {
     var mapaDaGaragem by remember { mutableStateOf(false) }
     var viagens by remember { mutableStateOf(store.loadViagens()) }
 
-    fun dados() = DadosConquista(moto, store.loadKmInicial(), lista, manutencoes, store.checklistJaCompleto(), docs, viagens, store.loadCarimbos())
+    var estranhos by remember { mutableStateOf(store.kmsEstranhos(store.loadAbastecimentos())) }
+
+    fun dados() = DadosConquista(
+        moto, store.loadKmInicial(), lista.filter { a -> estranhos.none { it.data == a.data } }, manutencoes,
+        store.checklistJaCompleto(), docs, viagens, store.loadCarimbos(), store.loadKmProvado() ?: 0,
+    )
+
+    /** Tira as medalhas que só existiam por causa de um km errado. */
+    fun reverMedalhas(quais: Set<String>) {
+        val salvas = store.loadConquistas()
+        val fora = medalhasSemBase(salvas.keys, dados(), quais)
+        if (fora.isEmpty()) return
+        store.saveConquistas(salvas - fora)
+        conquistas = salvas - fora
+        novas = novas.filter { it.id !in fora }
+    }
 
     /** Confere conquistas novas depois de qualquer mudança. */
     fun conferir() {
         if (store.loadKmInicial() == 0 && moto.kmAtual > 0) {
             val menor = (lista.map { it.odometro.toInt() }.filter { it > 0 } + moto.kmAtual).min()
             store.saveKmInicial(menor)
+        }
+        // Quem já usava o app: vale o km que combina com as leituras. Medalha ganha com km errado sai aqui
+        if (store.loadKmProvado() == null && store.loadKmInicial() > 0) {
+            store.saveKmProvado(kmConfiavel(store.loadKmInicial(), store.loadKms() + lista.filter { it.odometro > 0 }.map { diaDe(it.data) to it.odometro.toInt() }))
+            reverMedalhas(MEDALHAS_DE_KM + MEDALHAS_DE_TANQUE)
         }
         carimbos = store.loadCarimbos()
         val n = sincronizarConquistas(store, dados())
@@ -176,7 +193,15 @@ fun RodaeApp() {
         }
     }
 
-    fun salvarMoto(m: Moto) {
+    /** O km apareceu no painel ou veio de uma viagem gravada: conta para as medalhas. */
+    fun provarKm(km: Int) { store.saveKmProvado(km); conferir() }
+
+    /** [outraMoto]: o km menor é de outra moto, e não uma correção. */
+    fun salvarMoto(m: Moto, outraMoto: Boolean = false) {
+        if (m.kmAtual in 1 until (store.loadKmProvado() ?: 0)) {
+            store.saveKmProvado(m.kmAtual)
+            if (!outraMoto) reverMedalhas(MEDALHAS_DE_KM)
+        }
         val primeiraVez = moto.kmAtual == 0 && m.kmAtual > 0
         if (m.kmAtual != moto.kmAtual && m.kmAtual > 0) store.anotarKm(m.kmAtual)
         moto = m
@@ -193,6 +218,31 @@ fun RodaeApp() {
         salvarItens(novosItens)
         if (m.km > moto.kmAtual) salvarMoto(moto.copy(kmAtual = m.km)) else conferir()
     }
+
+    /** Leva a correção de um km a tudo que tinha sido contado em cima dele. */
+    fun consertar(c: Conserto) {
+        if (!c.vazio) {
+            manutencoes = manutencoes.map { it.copy(km = c.novo(it.km)) }
+            store.saveManutencoes(manutencoes)
+            salvarItens(itens.map { it.copy(ultima = c.novo(it.ultima)) })
+            store.saveKms(store.loadKms().map { (d, k) -> d to c.novo(k) })
+            store.loadKmProvado()?.let { store.saveKmProvado(c.novo(it)) }
+            val certo = c.novo(moto.kmAtual)
+            store.loadRevisaoGeral(certo).let { g -> if (c.novo(g.feita) != g.feita) store.saveRevisaoGeral(g.copy(feita = revisaoPassada(certo, g.cada))) }
+            salvarMoto(moto.copy(kmAtual = certo, kmUltimaTroca = c.novo(moto.kmUltimaTroca)))
+        }
+        reverMedalhas(MEDALHAS_DE_KM + MEDALHAS_DE_TANQUE)
+        conferir()
+    }
+    fun corrigirKms(novos: Map<Long, Int>) {
+        val trocas = lista.mapNotNull { a -> novos[a.data]?.let { a.odometro.toInt() to it } }
+        lista = lista.map { a -> novos[a.data]?.let { a.copy(odometro = it.toDouble()) } ?: a }
+        store.saveAbastecimentos(lista)
+        store.conferiuKm(novos.keys)
+        estranhos = store.kmsEstranhos(lista)
+        consertar(Conserto(trocas))
+    }
+    fun aceitarKm(data: Long) { store.conferiuKm(listOf(data)); estranhos = store.kmsEstranhos(lista); conferir() }
 
     val pedirAviso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -283,7 +333,7 @@ fun RodaeApp() {
                     store.guardarCadastro(perfil, tipo)
                     cor = novaCor
                     store.saveCorMoto(novaCor.id)
-                    salvarMoto(m)
+                    salvarMoto(m, outraMoto = m.modelo != moto.modelo)
                     sub = null
                     aba = Aba.GARAGEM
                 }
@@ -319,6 +369,7 @@ fun RodaeApp() {
                             registrarServico(itens, setOf("oleo"), km).let { (m, novos) -> registrarManutencao(m, novos) }
                         },
                         fecharNovas = { novas = emptyList() },
+                        estranhos = estranhos, arrumarKm = ::corrigirKms, aceitarKm = ::aceitarKm,
                         irConsumo = { aba = Aba.CONSUMO },
                         irChecklist = { abrirSub(Sub.CHECKLIST) },
                         irConquistas = { novas = emptyList(); abrirSub(Sub.CONQUISTAS) },
@@ -333,14 +384,24 @@ fun RodaeApp() {
                     Aba.CONSUMO -> Folha(aba) {
                         TelaConsumo(
                             moto, lista,
-                            salvar = { a ->
+                            estranhos = estranhos, kmInicial = store.loadKmInicial(), corrigirKms = ::corrigirKms, aceitarKm = ::aceitarKm,
+                            salvar = { a, daFoto ->
                                 val nova = lista + a
+                                store.conferiuKm(listOf(a.data)) // passou pela pergunta antes de chegar aqui
                                 lista = nova
                                 store.saveAbastecimentos(nova)
                                 val odo = a.odometro.toInt()
                                 if (odo > moto.kmAtual) salvarMoto(moto.copy(kmAtual = odo)) else conferir()
+                                if (daFoto) provarKm(odo)
                             },
-                            alterar = { nova -> lista = nova; store.saveAbastecimentos(nova); conferir() },
+                            alterar = { nova ->
+                                // Apagou um que estava com o km errado: a moto volta para o último km que combina
+                                val sairam = estranhos.filter { e -> nova.none { it.data == e.data } }
+                                lista = nova
+                                store.saveAbastecimentos(nova)
+                                estranhos = store.kmsEstranhos(nova)
+                                consertar(Conserto(sairam.map { it.km to it.antes }))
+                            },
                         )
                     }
                     Aba.MAPA -> TelaMapa(
@@ -352,12 +413,15 @@ fun RodaeApp() {
                         abrirViagens = { abrirSub(Sub.VIAGENS) },
                         abrirChecklist = { abrirSub(Sub.CHECKLIST) },
                         conferirMoto = ::conferirMoto,
-                        somarKm = { km -> salvarMoto(moto.copy(kmAtual = moto.kmAtual + km.toInt())) },
+                        somarKm = { km ->
+                            salvarMoto(moto.copy(kmAtual = moto.kmAtual + km.toInt()))
+                            provarKm((store.loadKmProvado() ?: store.loadKmInicial()) + km.toInt())
+                        },
                         voltar = ::voltarDoMapa,
                     )
                     Aba.REVISAO -> TelaRevisao(
                         moto, cor, itens, manutencoes, lista, proxima, ::registrarManutencao, ::salvarItens,
-                        mudarKm = { km -> salvarMoto(moto.copy(kmAtual = km)) },
+                        mudarKm = { km, daFoto -> salvarMoto(moto.copy(kmAtual = km)); if (daFoto) provarKm(km) },
                         abrirPlano = { abrirPlano(it, daGaragem = false) }, mudarMoto = { abrirSub(Sub.MOTO) },
                     )
                     Aba.MAIS -> Folha(aba) { TelaMais(::abrirSub) }

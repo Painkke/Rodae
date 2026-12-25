@@ -200,14 +200,18 @@ fun TelaPainel(d: DadosDaRevisao) {
         )
     }
 
+    val portao = rememberPortaoDoKm()
     val km = if (digitando) parseInt(txt)?.takeIf { it in 1..999_999 } else lido
     TelaComFolha(
         alto = { if (foto.isEmpty()) AltoEscuro("Km da moto", "Digite o número do painel, sem a casa decimal.") else FotoNoAlto(foto) },
         rodape = {
             PixelButton("Está certo", {
-                // O mesmo km também é uma leitura: marca que hoje ela ainda estava com ele
-                if (km == antes) { d.store.anotarKm(antes); d.mudou() } else d.mudarKm(km!!)
-                Oficina.trocar(TelaRev.PROGRESSO)
+                portao.passar(km!!, antes, d.store.diasSemKm()) { certo ->
+                    // O mesmo km também é uma leitura: marca que hoje ela ainda estava com ele
+                    if (certo == antes) { d.store.anotarKm(antes); d.mudou() }
+                    if (certo != antes || foto.isNotEmpty()) d.mudarKm(certo, foto.isNotEmpty())
+                    Oficina.trocar(TelaRev.PROGRESSO)
+                }
             }, enabled = km != null)
             if (!lendo) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

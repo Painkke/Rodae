@@ -199,12 +199,13 @@ fun TelaRegistrar(d: DadosDaRevisao, assunto: String) {
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) fotoUri = pendente }
     val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) fotoUri = uri }
 
+    val portao = rememberPortaoDoKm()
     fun salvar() {
-        val km = parseInt(kmTxt)
+        val digitado = parseInt(kmTxt)
         when {
             feitos.isEmpty() -> erro = "Marque pelo menos um serviço."
-            km == null -> erro = "Informe o km."
-            else -> {
+            digitado == null -> erro = "Informe o km."
+            else -> portao.passar(digitado, d.km, d.store.diasSemKm()) { km ->
                 val data = if (dia == d.hoje) System.currentTimeMillis() else msDoDia(dia)
                 val foto = fotoUri?.let { guardarFotoNoApp(context, it, "notas", "r$data") } ?: ""
                 val ids = feitos.map { if (it == "freio" && !trocouFreio) "freio_ok" else it }.toSet()

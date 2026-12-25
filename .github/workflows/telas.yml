@@ -7,7 +7,7 @@ on:
     inputs:
       partes:
         description: Quais partes fotografar (vazio = todas)
-        default: '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha","pesquisa"]'
+        default: '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha","pesquisa","km"]'
   push:
     branches: [telas]
 
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON(inputs.partes || '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha","pesquisa"]') }}
+        parte: ${{ fromJSON(inputs.partes || '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha","pesquisa","km"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
