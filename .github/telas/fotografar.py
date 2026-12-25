@@ -13,7 +13,10 @@ falhas = []
 
 
 def adb(*a, entrada=None, binario=False, t=60):
-    r = subprocess.run(["adb", *a], input=entrada, capture_output=True, timeout=t)
+    try:
+        r = subprocess.run(["adb", *a], input=entrada, capture_output=True, timeout=t)
+    except subprocess.TimeoutExpired:  # o celular virtual às vezes engasga com página pesada
+        print("!! o celular virtual não respondeu:", a[:4], flush=True); time.sleep(10); return b"" if binario else ""
     return r.stdout if binario else r.stdout.decode("utf-8", "replace")
 
 
@@ -354,13 +357,13 @@ def ficha():
         for m in re.finditer(r"<node [^>]*>", tela()):
             n = m.group(0); t = " ".join(re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc"))
             b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())); y = (b[1] + b[3]) // 2
-            if "shadow" in t.lower() and 'clickable="true"' in n and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
+            if "shadow" in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and 'clickable="true"' in n and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
         return r
 
     adb("push", str(Path(__file__).with_name("ficha.jpg")), "/sdcard/Pictures/ficha.jpg"); sh("content call --uri content://media --method scan_volume --arg external_primary")
     preparar("claro", tipo="porto", moto="street"); minha_moto()
-    escrever("shadow"); time.sleep(25); voltar(1)
-    if tocar("Honda Shadow", 8, rolar=1): tocar("20", 4)
+    escrever("shadow%s750"); time.sleep(25); voltar(1)
+    if tocar("Honda S", 8, rolar=1): foto("f00_anos"); tocar("20", 4)
     else: falhas.append("a internet não achou a Shadow"); a_mao("")
     foto("f01_jeito"); caiu("escolher o jeito")
     if tocar("Pesquisar na internet", 15, exato=True):

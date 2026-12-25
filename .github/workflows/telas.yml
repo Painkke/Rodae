@@ -4,6 +4,10 @@ name: Fotos das telas
 # As fotos ficam na branch fotos-das-telas (os dados que aparecem nelas são de mentira).
 on:
   workflow_dispatch:
+    inputs:
+      partes:
+        description: Quais partes fotografar (vazio = todas)
+        default: '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha"]'
   push:
     branches: [telas]
 
@@ -39,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [claro, escuro, tamanhos, gravando, planejar, revisao, cadastro, ficha]
+        parte: ${{ fromJSON(inputs.partes || '["claro","escuro","tamanhos","gravando","planejar","revisao","cadastro","ficha"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -57,6 +61,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           script: python3 .github/telas/fotografar.py app-debug.apk telas ${{ matrix.parte }}
       - uses: actions/upload-artifact@v4

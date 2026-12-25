@@ -66,10 +66,12 @@ return [document.title||'',t.slice(0,150000)]}catch(e){return null}})()"""
 
 /** Marca de laranja, só na tela, as linhas que o app leu. Compara sem espaço e sem maiúscula. */
 private const val MARCAR = """(function(ls){try{
-var f=function(s){return (s||'').replace(/\s+/g,'').toLowerCase()};var q=new Set(ls.map(f));
-document.body.querySelectorAll('tr,li,p,dt,dd,td,th,div,span').forEach(function(e){
-if(!q.has(f(e.textContent))||Array.from(e.children).some(function(c){return q.has(f(c.textContent))}))return;
-e.style.backgroundColor='rgba(244,115,43,0.18)';e.style.boxShadow='inset 4px 0 0 #F4732B'})}catch(e){}})"""
+var f=function(s){return s.replace(/\s+/g,'').toLowerCase()};var q=new Set(ls.map(f));
+var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
+while(n=w.nextNode()){if(!n.data.trim()||n.data.length>300)continue;var e=n.parentElement;
+for(var k=0;k<7&&e&&e!==document.body;k++,e=e.parentElement){var s=e.textContent;if(s.length>600)break;
+if(q.has(f(s))){e.style.backgroundColor='rgba(244,115,43,0.18)';e.style.boxShadow='inset 4px 0 0 #F4732B';break}}}
+}catch(e){}})"""
 
 private const val SEM_PAGINA = "A página não abriu. Veja a internet e tente de novo."
 
@@ -94,8 +96,9 @@ fun TelaPesquisa(nome: String, ano: Int?, voltar: () -> Unit, usar: (PaginaLida)
         if (buscando) return@LaunchedEffect
         var chegou = ""
         var feita = ""
+        var olhou = 0
         while (true) {
-            delay(1200)
+            delay(if (olhou++ < 8) 1200L else 4000L) // depois de um tempo a página já não muda: poupa bateria
             tela?.evaluateJavascript(PEGAR_TEXTO) { r -> if (r != null && r != "null") chegou = r }
             delay(300)
             if (chegou == feita) continue
