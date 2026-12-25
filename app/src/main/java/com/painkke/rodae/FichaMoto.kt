@@ -9,7 +9,14 @@ import org.json.JSONObject
  */
 
 /** As linhas da ficha que a pessoa pode corrigir. */
-enum class CampoFicha { TANQUE, CONSUMO, TRANSMISSAO, EMBREAGEM, FREIOS, MOTOR }
+enum class CampoFicha(val nome: String, val comArtigo: String) {
+    TANQUE("Tanque", "o tanque"),
+    CONSUMO("Consumo", "o consumo"),
+    TRANSMISSAO("Transmissão", "a transmissão"),
+    EMBREAGEM("Embreagem", "a embreagem"),
+    FREIOS("Freios", "os freios"),
+    MOTOR("Motor", "o motor"),
+}
 
 /** De onde a ficha veio: muda o que o app promete sobre ela. */
 enum class OrigemFicha(val selo: String) {
@@ -19,6 +26,9 @@ enum class OrigemFicha(val selo: String) {
     INTERNET("Achei na internet"),
     /** A IA respondeu com o que ela sabe, sem abrir página nenhuma. */
     IA("Sugestão da IA"),
+    /** A pessoa abriu a página, e o app leu. */
+    PAGINA("Lido da página"),
+    FOTO("Lido da foto"),
     MAO("Preencha a sua"),
     SALVA("Sua moto"),
 }
@@ -38,8 +48,31 @@ data class FichaMoto(
     val palpites: Set<CampoFicha> = emptySet(),
     /** Título e endereço das páginas. */
     val fontes: List<Pair<String, String>> = emptyList(),
+    /** O que ninguém disse ainda: aparece como "toque para dizer" e segura o Salvar. */
+    val abertos: Set<CampoFicha> = emptySet(),
 ) {
-    fun corrigida(campo: CampoFicha, nova: FichaMoto): FichaMoto = nova.copy(palpites = palpites - campo)
+    /** O ano escolhido na tabela ("modelo 2008"). Na lista do app são vários anos: fica nulo. */
+    val anoDoModelo: Int? get() = Regex("^modelo (\\d{4})$").find(detalhe)?.groupValues?.get(1)?.toInt()
+
+    fun corrigida(campo: CampoFicha, nova: FichaMoto): FichaMoto = nova.copy(palpites = palpites - campo, abertos = abertos - campo)
+
+    /** "Não sei": entra o mais comum nesse tipo de moto, e a ficha diz que é palpite. */
+    fun naoSei(campos: Set<CampoFicha>): FichaMoto {
+        val quais = campos - CampoFicha.TANQUE
+        val comum = perfilPadrao(tipo.id)
+        return copy(
+            consumo = if (CampoFicha.CONSUMO in quais) consumoComum(tipo) else consumo, consumoNoTeste = if (CampoFicha.CONSUMO in quais) null else consumoNoTeste,
+            perfil = PerfilMoto(
+                if (CampoFicha.TRANSMISSAO in quais) comum.transmissao else perfil.transmissao,
+                if (CampoFicha.FREIOS in quais) comum.discoFrente else perfil.discoFrente, if (CampoFicha.FREIOS in quais) comum.discoTras else perfil.discoTras,
+                if (CampoFicha.MOTOR in quais) comum.radiador else perfil.radiador, if (CampoFicha.EMBREAGEM in quais) comum.manete else perfil.manete,
+            ),
+            palpites = palpites + quais, abertos = abertos - quais,
+        )
+    }
+
+    /** Outro tipo de moto: os palpites acompanham; o que a pessoa ou a ficha disse fica. */
+    fun comTipo(t: TipoMoto): FichaMoto = copy(tipo = t).naoSei(palpites)
 }
 
 /** Na rua a moto faz menos do que nos testes. A conta do tanque tem que errar para o lado seguro. */
@@ -66,7 +99,8 @@ fun textoNumero(n: Double): String = if (n == Math.floor(n)) fmt(n, 0) else fmt(
 
 /** O que ainda falta para salvar, em palavras. Nulo: pode salvar. */
 fun faltaNaFicha(f: FichaMoto, km: Int?): String? {
-    val falta = listOfNotNull("o nome da moto".takeIf { f.nome.isBlank() }, "o tanque".takeIf { f.tanque == null }, "o km do painel".takeIf { km == null || km <= 0 })
+    val campos = CampoFicha.values().filter { it in f.abertos || it == CampoFicha.TANQUE && f.tanque == null }.map { it.comArtigo }
+    val falta = listOfNotNull("o nome da moto".takeIf { f.nome.isBlank() }) + campos + listOfNotNull("o km do painel".takeIf { km == null || km <= 0 })
     return if (falta.isEmpty()) null else "Falta dizer ${emLista(falta)}."
 }
 
@@ -212,9 +246,9 @@ fun tipoPeloNome(nome: String): TipoMoto {
     return PISTAS.firstOrNull { (_, l) -> l.split(" ").any { it in inteiras } }?.first ?: TipoMoto.STREET
 }
 
-/** Uma ficha só com o que é comum nesse tipo de moto: tudo é palpite, e o tanque fica em branco. */
+/** Uma ficha por preencher: nada foi dito ainda. */
 fun fichaEmBranco(nome: String, tipo: TipoMoto = tipoPeloNome(nome), detalhe: String = ""): FichaMoto =
-    FichaMoto(nome, tipo, perfilPadrao(tipo.id), null, consumoComum(tipo), null, detalhe, OrigemFicha.MAO, CampoFicha.values().toSet() - CampoFicha.TANQUE)
+    FichaMoto(nome, tipo, perfilPadrao(tipo.id), detalhe = detalhe, origem = OrigemFicha.MAO, abertos = CampoFicha.values().toSet())
 
 // ---------- A ficha pela IA ----------
 

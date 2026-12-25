@@ -94,10 +94,11 @@ class FichaMotoTest {
     fun `so salva com nome, tanque e km`() {
         val f = fichaEmBranco("Honda Shadow 750")
         assertEquals(TipoMoto.CUSTOM, f.tipo)
-        assertEquals("Falta dizer o tanque e o km do painel.", faltaNaFicha(f, null))
-        assertNull(faltaNaFicha(f.copy(tanque = 14.6), 12000))
+        val quase = f.naoSei(f.abertos)
+        assertEquals("Falta dizer o tanque e o km do painel.", faltaNaFicha(quase, null))
+        assertNull(faltaNaFicha(quase.corrigida(CampoFicha.TANQUE, quase.copy(tanque = 14.6)), 12000))
         assertEquals(TipoMoto.TRAIL, tipoPeloNome("Yamaha XTZ 250 Lander"))
         assertEquals(TipoMoto.STREET, tipoPeloNome("Suzuki Yes 125"))
-        assertNotNull(f.corrigida(CampoFicha.FREIOS, f).palpites.takeIf { CampoFicha.FREIOS !in it })
+        assertNotNull(quase.corrigida(CampoFicha.FREIOS, quase).palpites.takeIf { CampoFicha.FREIOS !in it })
     }
 }

@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 em diante: a cópia automática leva tudo, menos a chave da IA -->
+<!-- Android 12 em diante: a cópia automática leva tudo, menos a chave da IA e o que os sites da pesquisa guardam -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="segredo.xml" />
+        <exclude domain="root" path="app_webview" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="segredo.xml" />
+        <exclude domain="root" path="app_webview" />
     </device-transfer>
 </data-extraction-rules>
