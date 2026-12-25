@@ -34,6 +34,10 @@ data class Abastecimento(
 /** Salva tudo no próprio celular (SharedPreferences + JSON). Sem internet, sem servidor. */
 class Store(private val context: Context) {
     private val prefs = context.getSharedPreferences("rodae", Context.MODE_PRIVATE)
+    /** Só a chave da IA. Num arquivo à parte, que a cópia automática do Android pula (res/xml/copia_*.xml). */
+    private val segredo = context.getSharedPreferences("segredo", Context.MODE_PRIVATE)
+
+    init { loadChave() } // quem atualiza o app já tem a chave mudada de lugar ao abrir
 
     fun loadMoto(): Moto {
         val raw = prefs.getString("moto", null) ?: return Moto()
@@ -68,8 +72,15 @@ class Store(private val context: Context) {
     fun salvarTexto(chave: String, valor: String) = prefs.edit().putString(chave, valor).apply()
 
     /** Chave gratuita do Gemini (Google AI Studio). Fica só neste celular. */
-    fun loadChave(): String = prefs.getString("geminiChave", "") ?: ""
-    fun saveChave(chave: String) = prefs.edit().putString("geminiChave", chave.trim()).apply()
+    fun loadChave(): String {
+        // Até a 0.13 ela ficava junto do resto: muda de lugar na primeira leitura
+        prefs.getString("geminiChave", null)?.let { antiga ->
+            if (antiga.isNotBlank() && segredo.getString("geminiChave", null) == null) saveChave(antiga)
+            prefs.edit().remove("geminiChave").apply()
+        }
+        return segredo.getString("geminiChave", "") ?: ""
+    }
+    fun saveChave(chave: String) = segredo.edit().putString("geminiChave", chave.trim()).apply()
 
     fun loadAbastecimentos(): List<Abastecimento> {
         val raw = prefs.getString("abastecimentos", null) ?: return emptyList()
@@ -244,10 +255,9 @@ class Store(private val context: Context) {
         val o = try { JSONObject(texto) } catch (e: Exception) { return false }
         if (o.optString("app") != "rodae") return false
         val dados = o.optJSONObject("dados") ?: return false
-        val chave = loadChave()
+        loadChave() // tira a chave daqui antes de limpar
         val ed = prefs.edit().clear()
-        dados.keys().forEach { k -> ed.putString(k, dados.getString(k)) }
-        if (chave.isNotBlank()) ed.putString("geminiChave", chave)
+        dados.keys().forEach { k -> if (k != "geminiChave") ed.putString(k, dados.getString(k)) }
         ed.apply()
         // Percursos das viagens (backups da versão 1 não têm: tudo bem)
         o.optJSONObject("percursos")?.let { p ->

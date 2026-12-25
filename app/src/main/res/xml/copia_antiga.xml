@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ou mais antigo: a cópia automática leva tudo, menos a chave da IA -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="segredo.xml" />
+</full-backup-content>
