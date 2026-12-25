@@ -136,13 +136,13 @@ fun TelaPesquisa(nome: String, ano: Int?, voltar: () -> Unit, usar: (PaginaLida)
             }
         }
         // Com letra grande o painel rola, para a página não sumir
-        Column(
+        if (recado != SEM_PAGINA) Column(
             Modifier.fillMaxWidth().background(Topo).heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val p = lida
             when {
-                recado != null && recado != SEM_PAGINA -> Guia(recado!!)
+                recado != null -> Guia(recado!!)
                 buscando -> Guia("Entre numa página que tenha a ficha técnica. Eu leio para você.")
                 p == null -> Guia(if (abrindo) "Abrindo a página…" else "Lendo a página…")
                 p.dados.achados.isEmpty() -> Guia("Não achei a ficha nesta página. Volte e tente outra.")

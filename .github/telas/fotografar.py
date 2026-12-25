@@ -4,6 +4,7 @@ Uso: python3 fotografar.py <apk> <pasta> <parte>, com parte = claro, escuro, tam
 """
 import json, re, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
+import xml.etree.ElementTree as ET
 import dados
 
 APK, SAIDA, PARTE = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
@@ -59,12 +60,17 @@ def tela():
     return ""
 
 
+def nos():
+    """Os pedaços da tela que o Android descreve: texto, lugar e se dá para tocar."""
+    x = tela()
+    try: return list(ET.fromstring(x[x.index("<hierarchy"):x.rindex(">") + 1]).iter("node"))
+    except (ValueError, ET.ParseError): return []
+
+
 def achar(texto, exato=False):
-    for m in re.finditer(r'<node (?:[^>"]|"[^"]*")*>', tela()):
-        n = m.group(0)
-        t = [re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc")]
-        if any((x == texto) if exato else (texto in x) for x in t if x):
-            b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+    for n in nos():
+        if any((x == texto) if exato else (texto in x) for x in (n.get("text"), n.get("content-desc")) if x):
+            b = list(map(int, re.findall(r"\d+", n.get("bounds"))))
             if b[2] > b[0] and b[3] > b[1]: return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
 
 
@@ -382,10 +388,9 @@ def pesquisa():
     def resultados():
         """Os resultados da busca que falam da moto, de cima para baixo."""
         r = []
-        for m in re.finditer(r'<node (?:[^>"]|"[^"]*")*>', tela()):
-            n = m.group(0); t = " ".join(re.search(rf' {k}="([^"]*)"', n).group(1) for k in ("text", "content-desc"))
-            b = list(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())); y = (b[1] + b[3]) // 2
-            if "shadow" in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and 'clickable="true"' in n and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
+        for n in nos():
+            t = f"{n.get('text')} {n.get('content-desc')}"; b = list(map(int, re.findall(r"\d+", n.get("bounds")))); y = (b[1] + b[3]) // 2
+            if "shadow" in t.lower() and (".com" in t or "http" in t or len(t) > 45) and not t.strip().lower().startswith("ficha técnica honda shadow 750 2") and n.get('clickable') == 'true' and 420 < y < 1850 and b[2] - b[0] > 300: r.append(((b[0] + b[2]) // 2, y, t[:70]))
         return r
 
     preparar("claro", tipo="porto", moto="street"); _minha_moto()

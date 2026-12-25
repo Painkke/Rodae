@@ -259,8 +259,8 @@ fun nomeParaPesquisar(nome: String): String {
 /** A marca no começo do nome, se for uma conhecida. */
 fun marcaDoNome(nome: String): String = pedacos(nome).let { p -> MARCAS_COMUNS.firstOrNull { m -> pedacos(m).let { p.take(it.size) == it } }.orEmpty() }
 
-/** Onde a pesquisa começa, já em português, que é o que o app sabe ler. Se o primeiro não abrir, vai o outro. */
-enum class Buscador(val base: String) { GOOGLE("https://www.google.com/search?hl=pt-BR&gl=br&lr=lang_pt&q="), OUTRO("https://duckduckgo.com/?kl=br-pt&q=") }
+/** Onde a pesquisa começa: só a lista de sites (udm=14), em português, que é o que o app sabe ler. Se o primeiro não abrir, vai o outro. */
+enum class Buscador(val base: String) { GOOGLE("https://www.google.com/search?udm=14&hl=pt-BR&gl=br&lr=lang_pt&q="), OUTRO("https://duckduckgo.com/?kl=br-pt&q=") }
 
 fun enderecoDaPesquisa(nome: String, ano: Int?, b: Buscador): String =
     b.base + java.net.URLEncoder.encode("ficha técnica ${nomeParaPesquisar(nome)}" + if (ano != null) " $ano" else "", "UTF-8")
