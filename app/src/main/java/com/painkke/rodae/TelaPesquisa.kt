@@ -66,19 +66,30 @@ var t=(b.innerText||'').split('\n').filter(function(l){return !links.has(l.trim(
 document.querySelectorAll('tr').forEach(function(r){if(r.offsetParent===null)t+='\n'+Array.from(r.cells).map(function(c){return c.textContent.replace(/\s+/g,' ').trim()}).join('\t')});
 return [document.title||'',t.slice(0,150000)]}catch(e){return null}})()"""
 
-/** Marca de laranja, só na tela, as linhas que o app leu. Compara sem espaço e sem maiúscula. */
+/**
+ * Marca de laranja, só na tela, as linhas que o app leu. Junta o texto da página inteira, sem espaço e sem
+ * maiúscula, e acha cada linha nele. Se ela é um pedaço inteiro da página (uma linha de tabela), pinta o
+ * pedaço; se está no meio de um texto corrido, pinta só as palavras, sem mexer na página.
+ */
 private const val MARCAR = """(function(ls){try{
-var f=function(s){return s.replace(/\s+/g,'').toLowerCase()};var q=new Set(ls.map(f));
-var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
-while(n=w.nextNode()){if(!n.data.trim()||n.data.length>300)continue;var e=n.parentElement;
-for(var k=0;k<7&&e&&e!==document.body;k++,e=e.parentElement){var s=e.textContent;if(s.length>600)break;
-if(q.has(f(s))){e.style.backgroundColor='rgba(244,115,43,0.18)';e.style.boxShadow='inset 4px 0 0 #F4732B';e.setAttribute('data-rodae','1');break}}}
-}catch(e){}})"""
+var f=function(s){return s.replace(/\s+/g,'').toLowerCase()},w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,t='',ns=[],is=[];
+while(n=w.nextNode()){if(/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement.tagName))continue;var d=f(n.data);if(d){ns.push(n);is.push(t.length);t+=d}}
+var qual=function(p){var a=0,b=is.length-1;while(a<b){var m=(a+b+1)>>1;if(is[m]<=p)a=m;else b=m-1}return a};
+var achar=function(q,de){for(var p=t.indexOf(q,de);p>=0;p=t.indexOf(q,p+1)){var i=qual(p),j=qual(p+q.length-1);
+if(q.length>14||is[i]===p&&is[j]+f(ns[j].data).length===p+q.length)return[i,j,p+q.length]}return null};
+var de=0,ms=[],rs=[];ls.map(f).forEach(function(q){if(!q)return;var r=achar(q,de)||achar(q,0);if(!r)return;de=r[2];
+var g=document.createRange();g.setStart(ns[r[0]],0);g.setEnd(ns[r[1]],ns[r[1]].data.length);if(!g.getClientRects().length)return;
+var e=g.commonAncestorContainer;if(e.nodeType===3)e=e.parentElement;
+if(e!==document.body&&f(e.textContent)===q){e.style.backgroundColor='rgba(244,115,43,0.18)';e.style.boxShadow='inset 4px 0 0 #F4732B'}else rs.push(g);ms.push(g)});
+window.rodaeMarcas=ms;window.rodaeVez=0;
+if(rs.length&&window.CSS&&CSS.highlights){if(!document.getElementById('rodae-cor')){var c=document.createElement('style');c.id='rodae-cor';c.textContent='::highlight(rodae){background-color:#FFD2B0;color:#222}';document.head.appendChild(c)}
+CSS.highlights.set('rodae',new Highlight(...rs))}}catch(e){}})"""
 
 /** Leva até a próxima linha marcada que ainda não está na tela; depois da última, volta para a primeira. */
-private const val MOSTRAR = """(function(){try{var m=Array.from(document.querySelectorAll('[data-rodae]'));if(!m.length)return;
-var i=window.rodaeVez===undefined?0:window.rodaeVez,h=window.innerHeight;if(i>=m.length)i=0;
-m[i].scrollIntoView({block:'start'});window.scrollBy(0,-h/4);
+private const val MOSTRAR = """(function(){try{var m=(window.rodaeMarcas||[]).filter(function(r){return r.getClientRects().length});if(!m.length)return;
+var y=function(r){return r.getBoundingClientRect().top};m.sort(function(a,b){return y(a)-y(b)});
+var i=window.rodaeVez||0,h=window.innerHeight;if(i>=m.length)i=0;
+m[i].startContainer.parentElement.scrollIntoView({block:'start'});window.scrollBy(0,y(m[i])-h/4);
 var k=i+1;while(k<m.length&&m[k].getBoundingClientRect().bottom<h)k++;window.rodaeVez=k}catch(e){}})()"""
 
 private const val SEM_PAGINA = "A página não abriu. Veja a internet e tente de novo."
@@ -204,7 +215,7 @@ private fun lerPagina(resposta: String, url: String, nome: String): PaginaLida? 
     val texto = a.getString(1)
     val dados = lerFicha(texto)
     val todas = texto.lines()
-    val linhas = dados.linhas.mapNotNull { todas.getOrNull(it)?.trim() }.filter { it.length in 2..160 }
+    val linhas = dados.linhas.sorted().mapNotNull { todas.getOrNull(it)?.trim() }.filter { it.length in 2..1500 }
     PaginaLida(titulo.ifEmpty { Uri.parse(url).host.orEmpty() }, url, dados, falaDaMoto("$titulo\n$texto", marcaDoNome(nome), nomeParaPesquisar(nome)), linhas)
 } catch (e: Exception) {
     null
