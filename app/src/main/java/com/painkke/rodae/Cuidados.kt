@@ -340,6 +340,9 @@ data class ItemRevisao(
     val origem: Origem = Origem.SUGESTAO,
     /** O que a pessoa copiou do manual ("10W-30, 0,8 L"). */
     val nota: String = "",
+    /** Só no óleo: olhar o nível a cada tantos km, antes da troca (0 = troca direto). Ver Nivel.kt. */
+    val olhar: Int = 0,
+    val niveis: List<Nivel> = emptyList(),
 ) {
     val servico: Servico get() = peca(id).servico
 }
@@ -376,7 +379,12 @@ fun itemAntigo(id: String, nome: String, intervalo: Int, ultima: Int, manutencoe
     )
 }
 
-enum class Estado { OK, PERTO, AGORA, FALTA_CONTAR }
+enum class Estado {
+    OK, PERTO,
+    /** Hora de olhar o nível do óleo. A troca ainda não venceu. */
+    OLHAR,
+    AGORA, FALTA_CONTAR,
+}
 
 /** Quanto falta, em km. Null quando a peça não conta por km. */
 fun ItemRevisao.faltaKm(km: Int): Int? = if (intervalo > 0) ultima + intervalo - km else null
@@ -407,14 +415,17 @@ fun ItemRevisao.estado(km: Int, hoje: Long): Estado {
     val d = faltaDias(hoje)
     return when {
         k != null && k <= 0 || d != null && d <= 0 -> Estado.AGORA
-        k != null && k <= maxOf(100, intervalo / 10) || d != null && d <= (dias / 10).coerceIn(1, 30) -> Estado.PERTO
+        k != null && k <= maxOf(100, intervalo / 10) -> Estado.PERTO
+        // Antes do aviso por tempo, que dura um mês e esconderia a hora de olhar
+        horaDeOlhar(km) -> Estado.OLHAR
+        d != null && d <= (dias / 10).coerceIn(1, 30) -> Estado.PERTO
         else -> Estado.OK
     }
 }
 
 /** Itens vencidos ou perto de vencer, para os avisos. A calibragem fica só na aba Revisão, para não encher. */
 fun itensPertoDeVencer(itens: List<ItemRevisao>, km: Int, hoje: Long): List<ItemRevisao> =
-    itens.filter { it.id != "calibragem" && it.estado(km, hoje).let { e -> e == Estado.AGORA || e == Estado.PERTO } }
+    itens.filter { it.id != "calibragem" && it.estado(km, hoje).let { e -> e == Estado.AGORA || e == Estado.PERTO || e == Estado.OLHAR } }
 
 // ---------- Em palavras ----------
 
@@ -466,6 +477,7 @@ fun diaPassado(dia: Long, hoje: Long): String {
 fun ItemRevisao.situacao(km: Int, hoje: Long): String {
     if (saber == Saber.FALTA) return "falta contar a última vez"
     if (saber == Saber.NAO_LEMBRA) return "conferir logo"
+    if (estado(km, hoje) == Estado.OLHAR) return "olhar o nível"
     val r = if (mandaOTempo(km, hoje)) faltaDias(hoje)!! else faltaKm(km) ?: return "sem prazo"
     val emDias = mandaOTempo(km, hoje)
     fun quanto(n: Int) = if (emDias) tempo(n) else "${fmtInt(n)} km"
@@ -477,7 +489,8 @@ fun ItemRevisao.situacao(km: Int, hoje: Long): String {
 }
 
 /** A linha dos avisos: "Lubrificar a corrente: faltam 100 km". */
-fun ItemRevisao.aviso(km: Int, hoje: Long): String = "${servico.fazer}: ${situacao(km, hoje)}"
+fun ItemRevisao.aviso(km: Int, hoje: Long): String =
+    if (estado(km, hoje) == Estado.OLHAR) "Hora de olhar o nível do óleo" else "${servico.fazer}: ${situacao(km, hoje)}"
 
 /** O título da ficha: "Passou 52 km do prazo", "Trocar em 400 km", "Calibrar amanhã". */
 fun ItemRevisao.titulo(km: Int, hoje: Long): String {
@@ -567,7 +580,7 @@ fun ItemRevisao.vence(ag: Agenda): Long? = listOfNotNull(
 fun ItemRevisao.urgencia(ag: Agenda): Double {
     if (saber == Saber.FALTA) return 1e6
     val ritmo = if (ag.ritmo > 0) ag.ritmo else 30.0
-    return listOfNotNull(faltaKm(ag.km)?.let { it / ritmo }, faltaDias(ag.hoje)?.toDouble()).minOrNull() ?: 1e5
+    return listOfNotNull(faltaKm(ag.km)?.let { it / ritmo }, proximaOlhada()?.let { (it - ag.km) / ritmo }, faltaDias(ag.hoje)?.toDouble()).minOrNull() ?: 1e5
 }
 
 fun emOrdem(itens: List<ItemRevisao>, ag: Agenda): List<ItemRevisao> = itens.sortedBy { it.urgencia(ag) }
@@ -585,6 +598,7 @@ fun ItemRevisao.venceNaViagem(ag: Agenda): Boolean {
 fun ItemRevisao.resumo(ag: Agenda): String {
     if (saber == Saber.FALTA) return "conte a última vez"
     if (estado(ag.km, ag.hoje) == Estado.AGORA) return "fazer agora"
+    if (estado(ag.km, ag.hoje) == Estado.OLHAR) return "olhar o nível"
     val emDias = mandaOTempo(ag.km, ag.hoje)
     val base = if (emDias) faltaDias(ag.hoje)!!.let { if (it == 1) "amanhã" else "em ${tempo(it)}" } else faltaKm(ag.km)?.let { "em ${fmtInt(it)} km" } ?: return "sem prazo"
     val v = ag.viagem ?: return base
@@ -599,6 +613,7 @@ fun ItemRevisao.resumo(ag: Agenda): String {
 /** O texto da peça escolhida: quanto falta (ou passou), quando deve ser, e a última vez. */
 fun ItemRevisao.explicacao(ag: Agenda): String {
     if (saber == Saber.FALTA) return "${servico.quando} ${fraseDaUltima(ag.hoje)}"
+    if (temNivel) return "${fraseDoNivel(ag.km, ag.hoje)} ${fraseDaOlhada(ag.hoje) ?: fraseDaUltima(ag.hoje)}"
     val frase = when {
         saber == Saber.NAO_LEMBRA -> null
         estado(ag.km, ag.hoje) == Estado.AGORA && mandaOTempo(ag.km, ag.hoje) && faltaDias(ag.hoje)!! < 0 -> "Passou ${tempo(-faltaDias(ag.hoje)!!)} do prazo."
@@ -674,7 +689,7 @@ fun registrarServico(
     val noPrazo = itens.filter { it.id in pecas && it.saber != Saber.FALTA && (it.faltaKm(km) ?: 0) >= 0 && (it.faltaDias(dia) ?: 0) >= 0 }.map { it.id }
     val naOrdem = itens.flatMap { i -> feitos.filter { pecaDoFeito(it) == i.id } } + feitos.filter { f -> itens.none { it.id == pecaDoFeito(f) } }
     return Manutencao(data, km, naOrdem, valor, noPrazo) to
-        itens.map { if (it.id in pecas) it.copy(ultima = km, ultimaData = data, saber = Saber.CERTO) else it }
+        itens.map { if (it.id in pecas) it.copy(ultima = km, ultimaData = data, saber = Saber.CERTO, niveis = emptyList()) else it }
 }
 
 /** Quantos serviços já foram com quem cuida da moto: "já fez 3 serviços nela". */
@@ -772,7 +787,9 @@ fun estradaDaRevisao(itens: List<ItemRevisao>, ag: Agenda, revisao: Int?, parada
         junto.forEach { marcar(it, x, dia) }
     }
     return buildList {
-        if (agora.isNotEmpty()) add(Marco.Agora(agora))
+        // Olhar o nível também é para agora, mas não conta como óleo trocado
+        val olhar = conta.filter { it.estado(ag.km, ag.hoje) == Estado.OLHAR }
+        if (agora.isNotEmpty() || olhar.isNotEmpty()) add(Marco.Agora(agora + olhar))
         val (primeiras, resto) = lista.partition { v != null && it.km <= ag.kmNaSaida }
         addAll(primeiras)
         if (v != null) recadoDaViagem(conta, ag).let { (t, alerta) -> add(Marco.Viagem(v, t, alerta)) }
@@ -829,7 +846,7 @@ fun pedidosDaRevisao(itens: List<ItemRevisao>, alvo: Int, cada: Int, ag: Agenda,
             i.nota.isNotBlank() -> i.nota
             i.id == "freio" -> oqueTrocaNoFreio(perfil).split(" e ").joinToString(" e ") { it.removePrefix("a ") }
             i.id == "corrente" -> "limpar, lubrificar e ver a folga"
-            else -> "a cada ${textoDoPrazo(i.intervalo, i.dias)}"
+            else -> i.prazoPorExtenso()
         }
         Pedido(i.id, i.servico.fazer, detalhe, entra)
     }

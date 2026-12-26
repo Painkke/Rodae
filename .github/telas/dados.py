@@ -174,6 +174,15 @@ def abastecimentos(agora_ms, caso):
     return {"abastecimentos": json.dumps(l[1:] if caso == "falta" else l)}
 
 
+def com_oleo(d, agora_ms, caso):
+    """Troca o óleo da revisão pronta: "vencido" (prazo só de 1.000 km) ou "limite" (completou três vezes e passou dos 2.000)."""
+    dia = 86_400_000
+    itens = json.loads(d["itens"]); o = next(i for i in itens if i["id"] == "oleo")
+    if caso == "vencido": o.update(ultima=6102, ultimaData=agora_ms - 32 * dia, intervalo=1000)
+    else: o.update(ultima=5252, ultimaData=agora_ms - 70 * dia, intervalo=2000, olhar=1000, niveis=",".join(f"{agora_ms - ha * dia}:{km_}:1" for ha, km_ in ((34, 6280), (20, 6760), (6, 7150))))
+    return {**d, "itens": json.dumps(itens)}
+
+
 def km_errado(agora_ms):
     """Digitou 7700.0 no abastecimento de hoje e o app antigo entendeu 77.000: medalhas demais e moto adiantada."""
     a = lambda ha, km_, l: {"data": agora_ms - ha * 86_400_000 - 3_600_000, "km": 0.0, "litros": l, "preco": 7.0, "odometro": km_, "cheio": True, "valorPago": round(l * 7, 2)}

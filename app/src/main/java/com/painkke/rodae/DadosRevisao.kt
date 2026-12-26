@@ -114,6 +114,7 @@ fun Store.saveConferencia(c: Conferencia) = salvarTexto("conferencia", "${c.dia}
 fun itemEmJson(i: ItemRevisao): JSONObject = JSONObject()
     .put("id", i.id).put("nome", i.nome).put("intervalo", i.intervalo).put("ultima", i.ultima)
     .put("dias", i.dias).put("ultimaData", i.ultimaData).put("saber", i.saber.id).put("origem", i.origem.id).put("nota", i.nota)
+    .put("olhar", i.olhar).put("niveis", niveisEmTexto(i.niveis))
 
 /** Lê um item. Os guardados por versões antigas (sem "saber") passam por [itemAntigo]. */
 fun itemDoJson(o: JSONObject, manutencoes: List<Manutencao>, kmInicial: Int): ItemRevisao {
@@ -123,6 +124,7 @@ fun itemDoJson(o: JSONObject, manutencoes: List<Manutencao>, kmInicial: Int): It
     return ItemRevisao(
         id, o.optString("nome", peca(id).nome), o.getInt("intervalo"), o.getInt("ultima"), o.optInt("dias"), o.optLong("ultimaData"),
         saber, Origem.values().firstOrNull { it.id == o.optString("origem") } ?: Origem.SUGESTAO, o.optString("nota"),
+        o.optInt("olhar"), niveisDoTexto(o.optString("niveis")),
     )
 }
 

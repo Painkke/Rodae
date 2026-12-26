@@ -50,7 +50,7 @@ import kotlinx.coroutines.withContext
  */
 
 /** As telas de dentro da revisão. */
-enum class TelaRev { INICIO, FICHA, HISTORICO, MOTO, PRAZOS, QUEM, ACERTAR, GERAL, LISTA, REGISTRAR, CONFERIR, PAINEL, PROGRESSO }
+enum class TelaRev { INICIO, FICHA, HISTORICO, MOTO, PRAZOS, QUEM, ACERTAR, GERAL, LISTA, REGISTRAR, CONFERIR, PAINEL, PROGRESSO, PRAZO_OLEO }
 
 /**
  * Onde a pessoa está na aba Revisão. Fica fora das telas para o plano da viagem abrir direto a conferência,
@@ -134,6 +134,8 @@ val Topo = Color(0xFF121A29)
 val VerdePlaca = Color(0xFF0B6B3A)
 /** Verde dos botões e das marcas de "certo", com letra branca. */
 val VerdeCerto = Color(0xFF1E7A50)
+/** O limite do óleo: passou daqui, é óleo novo. */
+val VermelhoLimite = Color(0xFFC0392B)
 
 // ---------- Desenhos das peças ----------
 
@@ -257,6 +259,7 @@ fun Etiqueta(texto: String, fundo: Color, tinta: Color, modifier: Modifier = Mod
 fun EtiquetaDoEstado(e: Estado) = when (e) {
     Estado.AGORA -> Etiqueta("Fazer agora", Orange, Navy)
     Estado.PERTO -> Etiqueta("Está perto", Yellow, Navy)
+    Estado.OLHAR -> Etiqueta("Olhar o nível", Yellow, Navy)
     Estado.OK -> Etiqueta("Em dia", Areia, Tinta)
     Estado.FALTA_CONTAR -> Etiqueta("Falta contar", Areia, Tinta)
 }

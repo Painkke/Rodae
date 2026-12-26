@@ -135,6 +135,8 @@ fun TelaGaragem(
     salvar: (Moto) -> Unit,
     trocarOleo: (Int) -> Unit,
     fecharNovas: () -> Unit,
+    /** Olhou o nível do óleo; verdadeiro se completou. */
+    anotarNivel: (Boolean) -> Unit,
     estranhos: List<KmEstranho>,
     arrumarKm: (Map<Long, Int>) -> Unit,
     aceitarKm: (Long) -> Unit,
@@ -183,7 +185,7 @@ fun TelaGaragem(
             ProximaViagem(proxima, irViagem, planejar)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Dado("${fmt(autonomia, 0)} km", "com tanque cheio", Modifier.clickable(onClickLabel = "Ver o consumo", onClick = irConsumo))
-                DadoDoOleo(oleo, moto, hoje, Modifier.clickable(onClickLabel = "Registrar troca de óleo") { confirmarOleo = true })
+                DadoDoOleo(oleo, moto, hoje, Modifier.clickable(onClickLabel = "Registrar o óleo") { confirmarOleo = true })
                 Dado(
                     if (vencendo.isEmpty()) "Em dia" else "${vencendo.size} ${if (vencendo.size == 1) "item" else "itens"}",
                     if (vencendo.isEmpty()) "revisões" else "para revisar",
@@ -222,7 +224,9 @@ fun TelaGaragem(
         )
     }
 
-    if (confirmarOleo) {
+    if (confirmarOleo && oleo != null && oleo.temNivel) {
+        JanelaDoNivel({ confirmarOleo = false }, trocou = { trocarOleo(moto.kmAtual) }) { completou -> anotarNivel(completou) }
+    } else if (confirmarOleo) {
         val intervalo = oleo?.intervalo ?: moto.intervaloOleo
         AlertDialog(
             onDismissRequest = { confirmarOleo = false },
@@ -243,6 +247,7 @@ private fun DadoDoOleo(oleo: ItemRevisao?, moto: Moto, hoje: Long, modifier: Mod
     val resta = if (oleo == null) oleoRestante(moto) else if (porTempo) oleo.faltaDias(hoje)!! else oleo.faltaKm(moto.kmAtual) ?: 0
     when {
         oleo?.saber == Saber.FALTA -> Dado("Óleo", "conte a última troca", modifier, DarkOrange)
+        oleo?.estado(moto.kmAtual, hoje) == Estado.OLHAR -> Dado("Olhar", "nível do óleo", modifier)
         oleo?.saber == Saber.NAO_LEMBRA || resta <= 0 -> Dado("Vencida", "troca de óleo", modifier, DarkOrange)
         else -> Dado(if (porTempo) tempo(resta) else "${fmtInt(resta)} km", "até trocar o óleo", modifier)
     }

@@ -224,7 +224,7 @@ fun RodaeApp() {
         if (!c.vazio) {
             manutencoes = manutencoes.map { it.copy(km = c.novo(it.km)) }
             store.saveManutencoes(manutencoes)
-            salvarItens(itens.map { it.copy(ultima = c.novo(it.ultima)) })
+            salvarItens(itens.map { i -> i.copy(ultima = c.novo(i.ultima), niveis = i.niveis.map { it.copy(km = c.novo(it.km)) }) })
             store.saveKms(store.loadKms().map { (d, k) -> d to c.novo(k) })
             store.loadKmProvado()?.let { store.saveKmProvado(c.novo(it)) }
             val certo = c.novo(moto.kmAtual)
@@ -369,6 +369,7 @@ fun RodaeApp() {
                             registrarServico(itens, setOf("oleo"), km).let { (m, novos) -> registrarManutencao(m, novos) }
                         },
                         fecharNovas = { novas = emptyList() },
+                        anotarNivel = { completou -> salvarItens(itens.map { if (it.temNivel) it.comNivel(moto.kmAtual, completou, System.currentTimeMillis()) else it }) },
                         estranhos = estranhos, arrumarKm = ::corrigirKms, aceitarKm = ::aceitarKm,
                         irConsumo = { aba = Aba.CONSUMO },
                         irChecklist = { abrirSub(Sub.CHECKLIST) },

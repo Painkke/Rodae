@@ -53,7 +53,15 @@ fun TelaConferir(d: DadosDaRevisao) {
             d.store.saveConferencia(Conferencia(d.hoje, d.agenda.viagem?.id ?: "", falta))
             d.store.saveChecklist(d.store.loadChecklist() + passos.filter { it.id !in falta }.mapNotNull { NO_CHECKLIST[it.id] })
             // Conferiu a pressão agora: a conta da calibragem recomeça
-            if ("pneus" !in falta) d.itens.firstOrNull { it.id == "calibragem" }?.let { d.trocarItem(it.copy(ultima = d.km, ultimaData = System.currentTimeMillis(), saber = Saber.CERTO)) }
+            // e o nível do óleo também foi olhado
+            val agora = System.currentTimeMillis()
+            d.salvarItens(d.itens.map {
+                when {
+                    it.id == "calibragem" && "pneus" !in falta -> it.copy(ultima = d.km, ultimaData = agora, saber = Saber.CERTO)
+                    it.temNivel && "oleo" !in falta && it.olhadas.none { n -> n.km == d.km } -> it.comNivel(d.km, false, agora)
+                    else -> it
+                }
+            })
         }
         n++
     }

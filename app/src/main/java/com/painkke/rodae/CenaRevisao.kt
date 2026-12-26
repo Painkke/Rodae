@@ -126,7 +126,7 @@ private val INTERROGACAO = listOf(".####.", "##..##", "....##", "...##.", "..##.
 
 private fun Tela.vaga(x: Int, y: Int, v: Vaga, arte: IntArray) {
     val (borda, brilho) = when (v.estado) {
-        Estado.PERTO -> c(0xC9891F) to c(0xFFC94A)
+        Estado.PERTO, Estado.OLHAR -> c(0xC9891F) to c(0xFFC94A)
         Estado.AGORA -> c(0xB94A16) to c(0xF2722B)
         else -> c(0x3A4C68) to c(0x4E6485)
     }
@@ -138,7 +138,7 @@ private fun Tela.vaga(x: Int, y: Int, v: Vaga, arte: IntArray) {
     }
     colar(px, w, h, arte, ARTE_LADO, ARTE_LADO, x + 3, y + 2)
     ret(x + 3, y + 26, 24, 5, PRETO)
-    val cheio = when (v.estado) { Estado.PERTO -> c(0xFFC94A); Estado.AGORA -> c(0xF2722B); else -> c(0x4FB57C) }
+    val cheio = when (v.estado) { Estado.PERTO, Estado.OLHAR -> c(0xFFC94A); Estado.AGORA -> c(0xF2722B); else -> c(0x4FB57C) }
     for (i in 0 until 8) ret(x + 3 + i * 3, y + 27, 2, 3, if (i < v.gomos) cheio else c(0x34415A))
     if (v.estado == Estado.FALTA_CONTAR) {
         ret(x + 18, y + 3, 9, 9, PRETO)

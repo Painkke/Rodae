@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -52,20 +53,27 @@ fun FichaDaPeca(d: DadosDaRevisao, id: String) {
     var fazendo by remember { mutableStateOf(false) }
     var contando by remember { mutableStateOf(false) }
     var prazo by remember { mutableStateOf(false) }
+    var olhando by remember { mutableStateOf(false) }
+    val contexto = LocalContext.current
 
     TelaComFolha(alto = { CenaDaPeca(d, id, p.nome) }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (i.temNivel) ComoEstaOOleo(i, d)
+            else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(i.titulo(d.km, d.hoje), style = pixel(24, if (e == Estado.AGORA) DarkOrange else Tinta), modifier = Modifier.weight(1f))
                 if (e != Estado.AGORA && !i.mandaOTempo(d.km, d.hoje)) i.vence(d.agenda)?.let { Text(laPor(it, d.hoje), style = body(15, Slate)) }
             }
-            Caminho(d.andamento(i))
-            Text(i.fraseDaUltima(d.hoje), style = body(15, Slate))
+            if (!i.temNivel) {
+                Caminho(d.andamento(i))
+                Text(i.fraseDaUltima(d.hoje), style = body(15, Slate))
+            }
             naGarantia(id, d.manutencoes, d.hoje)?.let { TextoDaGarantia(it) }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (e == Estado.FALTA_CONTAR) PixelButton("Contar a última vez", { contando = true })
-            PixelButton(i.servico.botaoLongo, { fazendo = true }, bg = if (e == Estado.FALTA_CONTAR) Areia else Orange)
+            if (e == Estado.OLHAR) BotoesDoNivel(i, d)
+            PixelButton(i.servico.botaoLongo, { fazendo = true }, bg = if (e == Estado.FALTA_CONTAR || i.temNivel && (e == Estado.OK || e == Estado.OLHAR)) Areia else Orange)
+            if (i.temNivel && (e == Estado.OK || e == Estado.PERTO)) PixelButton(if (i.olhadas.isEmpty()) "Olhei o nível" else "Olhei o nível de novo", { olhando = true }, bg = Areia)
             // Corrente e calibragem são do dia a dia; o resto pode ir para quem cuida da moto
             if (d.cuidador.quem != QuemCuida.EU && id != "corrente" && id != "calibragem") {
                 PixelButton("Pedir para ${d.paraQuem}", { Oficina.mandar(mensagemDeServico(d.cuidador, d.moto.modelo, d.agenda, i.servico.fazer + if (i.nota.isBlank()) "" else " (${i.nota})")) }, bg = Areia)
@@ -79,11 +87,12 @@ fun FichaDaPeca(d: DadosDaRevisao, id: String) {
                 passos.forEachIndexed { n, (t, x) -> PassoNumerado(n + 1, t, x) }
             }
         }
-        CartaoDoPrazo(i, d) { prazo = true }
+        CartaoDoPrazo(i, d) { if (id == "oleo") Oficina.ir(TelaRev.PRAZO_OLEO) else prazo = true }
         if (feitas.isNotEmpty()) UltimasVezes(feitas, d.hoje)
     }
     if (fazendo) JanelaServico(d, i) { fazendo = false }
     if (contando) JanelaContar(d, i) { contando = false }
+    if (olhando) JanelaDoNivel({ olhando = false }) { completou -> anotarNivel(contexto, d, i, completou) }
     if (prazo) { if (id == "calibragem") JanelaCalibragem(d, i) { prazo = false } else JanelaPrazo(d, i) { prazo = false } }
 }
 
@@ -120,7 +129,7 @@ private fun CartaoDoPrazo(i: ItemRevisao, d: DadosDaRevisao, mudar: () -> Unit) 
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("A cada ${textoDoPrazo(i.intervalo, i.dias)}, ${if (i.origem == Origem.SUGESTAO) "sugestão do app" else i.origem.texto}", style = body(16, Tinta, FontWeight.Bold))
+            Text("${i.prazoPorExtenso().replaceFirstChar(Char::uppercase)}, ${if (i.origem == Origem.SUGESTAO) "sugestão do app" else i.origem.texto}", style = body(16, Tinta, FontWeight.Bold))
             if (calibrar && d.calibragem.anotada) Text("${d.calibragem.texto}.", style = body(15))
             if (i.nota.isNotBlank()) Text("${peca(i.id).anotar ?: "Anotado"}: ${i.nota}", style = body(15))
             if (i.origem == Origem.SUGESTAO) Text("Anote aqui o que diz o seu manual.", style = body(14, Slate))

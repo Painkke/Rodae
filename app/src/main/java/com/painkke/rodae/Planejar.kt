@@ -621,6 +621,13 @@ fun DetalhesDoPlano(p: PlanoCompleto, moto: Moto, abrirChecklist: () -> Unit, co
             }
         }
         cuidar.forEach { Conferir(IC_ALERTA, DarkOrange, it) }
+        itens.firstOrNull { it.temNivel }?.let { o ->
+            val olhada = o.proximaOlhada()
+            when {
+                o.estado(ag.km, hoje) == Estado.OLHAR -> Conferir(IC_ALERTA, DarkOrange, "Olhe o nível do óleo antes de sair.")
+                olhada != null && olhada in ag.kmNaSaida + 1..ag.kmNaVolta -> Conferir(IC_CHAVE, Slate, "Olhe o nível do óleo no caminho, no km ${fmtInt(olhada - ag.kmNaSaida)} da viagem.")
+            }
+        }
         if (cuidar.isEmpty()) Conferir(IC_CHAVE, Green, "Os cuidados da moto aguentam ${if (ag.viagem?.idaEVolta == true) "a ida e a volta" else "essa distância"}.")
         val ultimoDia = java.time.Instant.ofEpochMilli(r.chegada).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
         val vencidos = listOf("IPVA" to docs.ipva, "Licenciamento" to docs.licenciamento, "CNH" to docs.cnh).filter { (_, d) -> d != null && d < ultimoDia }

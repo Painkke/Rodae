@@ -272,7 +272,7 @@ private fun MudancaDasPecas(d: DadosDaRevisao, antes: Int, km: Int) {
                     Text(i.faltaKm(antes)!!.let { if (it < 0) "passou ${fmtInt(-it)}" else fmtInt(it) }, style = body(14, Slate))
                     Icone(SETINHA, DarkOrange, 14.dp)
                 }
-                Text(textoDaFalta(falta), style = pixel(17, if (falta <= 0) DarkOrange else Tinta))
+                Text(if (i.estado(km, d.hoje) == Estado.OLHAR) "olhar o nível" else textoDaFalta(falta), style = pixel(17, if (falta <= 0) DarkOrange else Tinta))
             }
         }
     }
@@ -365,13 +365,15 @@ fun DesdeOUltimo(i: ItemRevisao, paradas: List<PontoDoCaminho>, d: DadosDaRevisa
         TituloDaParte(if (i.ultima == 0) "Desde o primeiro km" else "Desde a ${s.ultima.replaceFirstChar(Char::lowercase)}")
         paradas.forEachIndexed { n, p ->
             val passou = p.tipo == PontoDoCaminho.Tipo.PROXIMO && p.km <= d.km
-            val quando = p.dia?.let { dia -> if (p.tipo == PontoDoCaminho.Tipo.PROXIMO) laPor(dia, d.hoje) else if (dia == d.hoje) "hoje" else diaPassado(dia, d.hoje) }
+            val quando = p.dia?.let { dia -> if (p.tipo == PontoDoCaminho.Tipo.PROXIMO || p.tipo == PontoDoCaminho.Tipo.OLHAR) laPor(dia, d.hoje) else if (dia == d.hoje) "hoje" else diaPassado(dia, d.hoje) }
             val (nome, detalhe) = when (p.tipo) {
                 PontoDoCaminho.Tipo.SERVICO -> (if (i.ultima == 0) "Moto nova" else s.registro) to listOfNotNull(quando, feito?.porQuem?.ifEmpty { null }?.let { if (it == "Você mesmo") "você mesmo" else it }).joinToString(", ")
-                PontoDoCaminho.Tipo.LEITURA, PontoDoCaminho.Tipo.AGORA -> "Rodou ${fmtInt(p.km - i.ultima)} km" to (quando ?: "")
-                PontoDoCaminho.Tipo.PROXIMO -> (if (passou) "Era a hora de ${s.verbo.lowercase()}" else "${s.verbo} de novo") to (quando ?: "")
+                PontoDoCaminho.Tipo.AGORA, PontoDoCaminho.Tipo.LEITURA -> "Rodou ${fmtInt(p.km - i.ultima)} km" to (quando ?: "")
+                PontoDoCaminho.Tipo.NIVEL -> (if (p.completou) "Completou o óleo" else "Estava no nível") to listOfNotNull(quando, "rodou ${fmtInt(p.km - i.ultima)} km").joinToString(", ")
+                PontoDoCaminho.Tipo.OLHAR -> (if (i.olhadas.isEmpty()) "Olhar o nível" else "Olhar o nível de novo") to (quando ?: "")
+                PontoDoCaminho.Tipo.PROXIMO -> if (i.temNivel) (if (passou) "Era o limite" else s.fazer) to listOfNotNull("no máximo".takeIf { !passou }, quando).joinToString(", ") else (if (passou) "Era a hora de ${s.verbo.lowercase()}" else "${s.verbo} de novo") to (quando ?: "")
             }
-            val cor = when (p.tipo) { PontoDoCaminho.Tipo.SERVICO -> VerdeCerto; PontoDoCaminho.Tipo.LEITURA -> AzulRodado; PontoDoCaminho.Tipo.AGORA -> Orange; PontoDoCaminho.Tipo.PROXIMO -> if (passou) DarkOrange else linha }
+            val cor = when (p.tipo) { PontoDoCaminho.Tipo.SERVICO -> VerdeCerto; PontoDoCaminho.Tipo.LEITURA -> AzulRodado; PontoDoCaminho.Tipo.AGORA -> if (i.temNivel) AzulRodado else Orange; PontoDoCaminho.Tipo.NIVEL -> if (p.completou) Orange else VerdeCerto; PontoDoCaminho.Tipo.OLHAR -> Yellow; PontoDoCaminho.Tipo.PROXIMO -> if (passou) (if (i.temNivel) VermelhoLimite else DarkOrange) else linha }
             Row(
                 Modifier.fillMaxWidth().fioAteAProxima(if (n < paradas.size - 1) linha else null).heightIn(min = 56.dp).padding(vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -381,7 +383,7 @@ fun DesdeOUltimo(i: ItemRevisao, paradas: List<PontoDoCaminho>, d: DadosDaRevisa
                     Text(nome, style = body(16, Tinta, FontWeight.Bold))
                     if (detalhe.isNotEmpty()) Text(detalhe, style = body(14, Slate))
                 }
-                if (p.tipo == PontoDoCaminho.Tipo.PROXIMO) Text("${fmtInt(p.km)} km", style = pixel(18, if (passou) DarkOrange else Slate)) else Hodometro(p.km, 26.dp)
+                if (p.tipo == PontoDoCaminho.Tipo.PROXIMO || p.tipo == PontoDoCaminho.Tipo.OLHAR) Text("${fmtInt(p.km)} km", style = pixel(18, if (passou) DarkOrange else Slate)) else Hodometro(p.km, 26.dp)
             }
         }
     }

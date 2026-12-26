@@ -57,8 +57,9 @@ fun ItemRevisao.fraseDoCaminho(a: Andamento): String? {
 }
 
 /** Uma parada no caminho da peça, com o km do painel nela. */
-class PontoDoCaminho(val tipo: Tipo, val km: Int, val dia: Long?) {
-    enum class Tipo { SERVICO, LEITURA, AGORA, PROXIMO }
+class PontoDoCaminho(val tipo: Tipo, val km: Int, val dia: Long?, val completou: Boolean = false) {
+    /** NIVEL é uma olhada no óleo que já foi; OLHAR é a próxima. */
+    enum class Tipo { SERVICO, LEITURA, NIVEL, AGORA, OLHAR, PROXIMO }
 }
 
 /**
@@ -68,6 +69,7 @@ class PontoDoCaminho(val tipo: Tipo, val km: Int, val dia: Long?) {
 fun ItemRevisao.caminho(leituras: List<LeituraKm>, ag: Agenda): List<PontoDoCaminho> {
     if (intervalo <= 0 || saber == Saber.FALTA || saber == Saber.NAO_LEMBRA) return emptyList()
     val prazo = ultima + intervalo
+    if (temNivel) return caminhoDoOleo(leituras, ag)
     val meio = leituras.filter { it.second in ultima + 1 until ag.km }.sortedBy { it.second }.takeLast(2).map { PontoDoCaminho(PontoDoCaminho.Tipo.LEITURA, it.second, it.first) }
     val agora = leituras.filter { it.second == ag.km }.maxOfOrNull { it.first }
     val fim = PontoDoCaminho(PontoDoCaminho.Tipo.PROXIMO, prazo, if (prazo > ag.km) ag.diaDoKm(prazo) else null)
@@ -75,6 +77,17 @@ fun ItemRevisao.caminho(leituras: List<LeituraKm>, ag: Agenda): List<PontoDoCami
     // Acabou de fazer o serviço: a leitura de agora é a mesma dele
     val andou = meio + if (ag.km > ultima) listOf(PontoDoCaminho(PontoDoCaminho.Tipo.AGORA, ag.km, agora)) else emptyList()
     return listOf(feito) + (andou + fim).sortedWith(compareBy({ it.km }, { it.tipo.ordinal }))
+}
+
+/** O caminho do óleo com dois prazos: a troca, as olhadas no nível, onde a moto está, a próxima olhada e o limite. */
+private fun ItemRevisao.caminhoDoOleo(leituras: List<LeituraKm>, ag: Agenda): List<PontoDoCaminho> {
+    val prazo = ultima + intervalo
+    val feito = PontoDoCaminho(PontoDoCaminho.Tipo.SERVICO, ultima, if (ultimaData > 0) diaDe(ultimaData) else null)
+    val vistas = olhadas.takeLast(4).map { PontoDoCaminho(PontoDoCaminho.Tipo.NIVEL, it.km, diaDe(it.data), it.completou) }
+    val agora = if (ag.km > ultima && vistas.none { it.km == ag.km }) PontoDoCaminho(PontoDoCaminho.Tipo.AGORA, ag.km, leituras.filter { it.second == ag.km }.maxOfOrNull { it.first }) else null
+    val olhar = proximaOlhada()?.takeIf { it > ag.km }?.let { PontoDoCaminho(PontoDoCaminho.Tipo.OLHAR, it, ag.diaDoKm(it)) }
+    val fim = PontoDoCaminho(PontoDoCaminho.Tipo.PROXIMO, prazo, if (prazo > ag.km) ag.diaDoKm(prazo) else null)
+    return listOf(feito) + (vistas + listOfNotNull(agora, olhar, fim)).sortedWith(compareBy({ it.km }, { it.tipo.ordinal }))
 }
 
 /** O número lido parece errado? Compara com o último km que o app conhece. */

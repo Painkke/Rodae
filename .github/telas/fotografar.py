@@ -30,10 +30,10 @@ def guardar(caminho, texto):
     subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p {pasta} && cat > {caminho}'"], input=texto.encode(), check=True, timeout=60)
 
 
-def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None, errado=False):
+def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None, errado=False, oleo=None):
     sh(f"am force-stop {PKG}")
     agora = int(time.time() * 1000)
-    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **(dados.revisao(agora, moto) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {}), **(dados.km_errado(agora) if errado else {})}))
+    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **((dados.com_oleo(dados.revisao(agora, moto), agora, oleo) if oleo else dados.revisao(agora, moto)) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {}), **(dados.km_errado(agora) if errado else {})}))
     sh(f"run-as {PKG} rm -rf files/planos")
     if com_plano:
         pl = dados.plano_curto(agora, tipo) if tipo else dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
@@ -447,5 +447,37 @@ def km():
     preparar("escuro", grande=True, tipo="porto", moto="street", errado=True); abrir(8); foto("q12_noite_grande"); caiu("km errado, letras grandes")
 
 
-{"cadastro": cadastro, "ficha": ficha, "pesquisa": pesquisa, "km": km, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+def oleo():
+    """O óleo com dois prazos: muda o limite, olha o nível, completa, e o aviso de quem completa demais."""
+    def ficha(): tocar("Revisão", 4, exato=True); tocar("Óleo do motor", 2); tocar("Como fazer", 3, exato=True, rolar=2)
+
+    def topo():
+        for _ in range(3): sh("input swipe 540 900 540 2000 120")
+        time.sleep(1)
+
+    preparar("claro", tipo="porto", moto="street", oleo="vencido"); abrir(8); foto("o01_garagem_vencida"); ficha(); foto("o02_ficha_vencida"); caiu("ficha do óleo")
+    if tocar("Mudar", 3, exato=True, rolar=3):
+        foto("o03_prazo"); caiu("prazo do óleo")
+        tocar("Aumentar: trocar no máximo com", 1); tocar("Aumentar: trocar no máximo com", 1); tocar("Diminuir: ou depois de", 1); foto("o04_prazo_mudado")
+        if not (achar("2.000 km", True) and achar("11 meses", True)): falhas.append("os botões do prazo não mudaram os números")
+        descer(); foto("o05_prazo_fim"); tocar("Salvar", 3, exato=True)
+    topo(); foto("o06_hora_de_olhar"); caiu("hora de olhar")
+    if not achar("Hora de olhar o nível"): falhas.append("não ficou na hora de olhar o nível")
+    descer(); foto("o07_hora_de_olhar2"); topo(); voltar(3); foto("o08_pecas"); tocar("Estrada", 3, exato=True); foto("o09_estrada")
+    tocar("Garagem", 4, exato=True); foto("o10_garagem_olhar"); tocar("nível do óleo", 2, exato=True); foto("o11_janela_garagem"); tocar("Cancelar", 2, exato=True)
+    ficha()
+    if tocar("Completei", 3, exato=True): foto("o12_conferido"); caiu("completar")
+    if not (achar("Nível conferido") and achar("Olhar de novo em 500 km")): falhas.append("completar não deixou em dia")
+    descer(); foto("o13_linha_do_tempo"); topo()
+    sh(f"am force-stop {PKG}"); abrir(6); foto("o14_garagem_em_dia"); ficha(); foto("o15_guardado")
+    if not achar("Completou hoje"): falhas.append("a olhada não ficou guardada")
+    if tocar("Anotei errado, apagar", 2, exato=True): foto("o16_apagado")
+    if not achar("Hora de olhar o nível"): falhas.append("apagar não voltou para a hora de olhar")
+    preparar("claro", tipo="porto", moto="street", oleo="limite"); abrir(8); ficha(); foto("o17_limite"); caiu("limite"); descer(); foto("o18_limite2")
+    if not achar("Completou o óleo"): falhas.append("as olhadas não estão na linha do tempo")
+    preparar("escuro", tipo="porto", moto="bigtrail", oleo="limite"); abrir(8); ficha(); foto("o19_noite_limite"); tocar("Mudar", 3, exato=True, rolar=4); foto("o20_noite_prazo"); caiu("prazo, noite")
+    preparar("escuro", grande=True, tipo="porto", moto="scooter", oleo="limite"); abrir(8); ficha(); foto("o21_grande"); descer(); foto("o22_grande2"); tocar("Mudar", 3, exato=True, rolar=5); foto("o23_grande_prazo"); descer(); foto("o24_grande_prazo2"); caiu("óleo, letras grandes")
+
+
+{"cadastro": cadastro, "ficha": ficha, "pesquisa": pesquisa, "km": km, "oleo": oleo, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
 (SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")

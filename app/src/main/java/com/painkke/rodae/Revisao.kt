@@ -98,6 +98,7 @@ fun TelaRevisao(
             TelaRev.HISTORICO -> TelaHistorico(d)
             TelaRev.MOTO -> TelaSuaMoto(d)
             TelaRev.PRAZOS -> TelaPrazos(d)
+            TelaRev.PRAZO_OLEO -> TelaPrazoDoOleo(d)
             TelaRev.QUEM -> TelaQuemCuida(d)
             TelaRev.ACERTAR -> TelaAcertar(d)
             TelaRev.GERAL -> TelaRevisaoGeral(d)
@@ -167,6 +168,7 @@ private fun AbaPecas(d: DadosDaRevisao) {
 private fun estadoEmPalavras(e: Estado) = when (e) {
     Estado.OK -> "em dia"
     Estado.PERTO -> "está perto da hora"
+    Estado.OLHAR -> "olhar o nível"
     Estado.AGORA -> "fazer agora"
     Estado.FALTA_CONTAR -> "falta contar a última vez"
 }
@@ -202,7 +204,7 @@ private fun CenaDasPecas(d: DadosDaRevisao, escolhida: String) {
             ids.forEachIndexed { i, id ->
                 val e = d.estado(porId.getValue(id))
                 val on = id == escolhida
-                val tinta = when (e) { Estado.AGORA -> Color(0xFFFFB48A); Estado.PERTO, Estado.FALTA_CONTAR -> Yellow; Estado.OK -> if (on) Cream else Color(0xFFE3EAF2) }
+                val tinta = when (e) { Estado.AGORA -> Color(0xFFFFB48A); Estado.PERTO, Estado.OLHAR, Estado.FALTA_CONTAR -> Yellow; Estado.OK -> if (on) Cream else Color(0xFFE3EAF2) }
                 Box(
                     Modifier.offset { IntOffset((x - 3) * esc + dx, (CenaPecas.TOPO - 1 + i * CenaPecas.PASSO) * esc + dy) }.size(lado(36), lado(CenaPecas.PASSO))
                         .clickable(role = Role.Button, onClickLabel = "Ver esta peça") { Oficina.escolhida = id }
@@ -224,14 +226,15 @@ private fun PainelDaPeca(d: DadosDaRevisao, i: ItemRevisao, fazer: () -> Unit, c
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(peca(i.id).nome, style = pixel(28), modifier = Modifier.weight(1f))
-                EtiquetaDoEstado(e)
+                if (i.temNivel) EtiquetaDoNivel(i, d) else EtiquetaDoEstado(e)
             }
-            Caminho(d.andamento(i))
+            if (i.temNivel && !i.mandaOTempo(d.km, d.hoje)) CaminhoDoNivel(i, d) else Caminho(d.andamento(i))
             Text(i.explicacao(d.agenda), style = body(15, Slate))
             naGarantia(i.id, d.manutencoes, d.hoje)?.let { TextoDaGarantia(it) }
         }
+        if (e == Estado.OLHAR) BotoesDoNivel(i, d)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (e == Estado.FALTA_CONTAR) PixelButton("Contar", contar, Modifier.weight(1f)) else PixelButton(i.servico.botao, fazer, Modifier.weight(1f))
+            if (e == Estado.FALTA_CONTAR) PixelButton("Contar", contar, Modifier.weight(1f)) else PixelButton(i.servico.botao, fazer, Modifier.weight(1f), bg = if (e == Estado.OLHAR) Areia else Orange)
             PixelButton("Como fazer", { Oficina.ir(TelaRev.FICHA, i.id) }, Modifier.weight(1f), bg = Areia)
         }
     }
@@ -540,18 +543,18 @@ private fun CartaoAgora(itens: List<ItemRevisao>, d: DadosDaRevisao, fazer: (Ite
                 Box(Modifier.background(PapelClaro, FormaPixel).padding(4.dp)) { ArteDaPeca(arteDaPeca(i.id, d.perfil), if (um != null) 48.dp else 40.dp) }
                 Column(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Ver a ficha") { Oficina.ir(TelaRev.FICHA, i.id) }) {
                     if (um != null) {
-                        Text("Agora, ${i.situacao(d.km, d.hoje).removeSuffix(" do prazo")}", style = body(14, Navy, FontWeight.Bold))
-                        Text(i.servico.fazer, style = pixel(21, Navy))
+                        Text(if (d.estado(i) == Estado.OLHAR) "Agora, com ${fmtInt(d.km - i.ultima)} km rodados" else "Agora, ${i.situacao(d.km, d.hoje).removeSuffix(" do prazo")}", style = body(14, Navy, FontWeight.Bold))
+                        Text(i.fazerAgora(d.km, d.hoje), style = pixel(21, Navy))
                     } else {
-                        Text(i.servico.fazer, style = body(16, Navy, FontWeight.Bold))
-                        Text(i.situacao(d.km, d.hoje), style = body(14, Navy))
+                        Text(i.fazerAgora(d.km, d.hoje), style = body(16, Navy, FontWeight.Bold))
+                        Text(if (d.estado(i) == Estado.OLHAR) "rodou ${fmtInt(d.km - i.ultima)} km" else i.situacao(d.km, d.hoje), style = body(14, Navy))
                     }
                 }
-                if (um == null) BotaoCurto("Fiz", { fazer(i) }, fundo = Navy, tinta = Cream)
+                if (um == null) BotaoCurto(if (d.estado(i) == Estado.OLHAR) "Ver" else "Fiz", { if (d.estado(i) == Estado.OLHAR) Oficina.ir(TelaRev.FICHA, i.id) else fazer(i) }, fundo = Navy, tinta = Cream)
             }
         }
         if (itens.size > 4) Text("e mais ${itens.size - 4}, em Peças", style = body(14, Navy, FontWeight.SemiBold))
-        if (um != null) BotaoCurto(um.servico.botao, { fazer(um) }, Modifier.fillMaxWidth(), fundo = Navy, tinta = Cream)
+        if (um != null) BotaoCurto(if (d.estado(um) == Estado.OLHAR) "Olhar agora" else um.servico.botao, { if (d.estado(um) == Estado.OLHAR) Oficina.ir(TelaRev.FICHA, um.id) else fazer(um) }, Modifier.fillMaxWidth(), fundo = Navy, tinta = Cream)
     }
 }
 

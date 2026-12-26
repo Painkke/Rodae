@@ -121,8 +121,8 @@ fun TelaPrazos(d: DadosDaRevisao) {
                 val calibrada = i.id == "calibragem" && d.calibragem.anotada
                 val manual = i.origem != Origem.SUGESTAO || calibrada
                 LinhaDePeca(
-                    arteDaPeca(i.id, d.perfil), i.nome, listOfNotNull(if (calibrada) d.calibragem.texto else null, "a cada ${textoDoPrazo(i.intervalo, i.dias)}", i.nota.ifBlank { null }).joinToString("; "),
-                    tocar = { mudando = i }, acao = "Mudar o prazo", forte = manual,
+                    arteDaPeca(i.id, d.perfil), i.nome, listOfNotNull(if (calibrada) d.calibragem.texto else null, i.prazoPorExtenso(), i.nota.ifBlank { null }).joinToString("; "),
+                    tocar = { if (i.id == "oleo") Oficina.ir(TelaRev.PRAZO_OLEO) else mudando = i }, acao = "Mudar o prazo", forte = manual,
                 ) { TagDoPrazo(if (calibrada && i.origem == Origem.SUGESTAO) Origem.MANUAL else i.origem) }
             }
             LinhaDePeca(
@@ -148,7 +148,7 @@ private fun TagDoPrazo(o: Origem) = when (o) {
 
 /** "Do manual" ou "Eu que decidi": de onde veio o prazo. */
 @Composable
-private fun EscolherOrigem(o: Origem, mudar: (Origem) -> Unit) {
+fun EscolherOrigem(o: Origem, mudar: (Origem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("De onde veio esse prazo?", style = body(15, Tinta, FontWeight.Bold))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,8 +159,8 @@ private fun EscolherOrigem(o: Origem, mudar: (Origem) -> Unit) {
 }
 
 /** Meses digitados em dias: 12 meses são um ano certinho. */
-private fun mesesEmDias(m: Int) = if (m % 12 == 0) m / 12 * 365 else m * 30
-private fun diasEmMeses(dias: Int) = if (dias % 365 == 0) dias / 365 * 12 else (dias / 30f).roundToInt()
+fun mesesEmDias(m: Int) = if (m % 12 == 0) m / 12 * 365 else m * 30
+fun diasEmMeses(dias: Int) = if (dias % 365 == 0) dias / 365 * 12 else (dias / 30f).roundToInt()
 
 @Composable
 fun JanelaPrazo(d: DadosDaRevisao, i: ItemRevisao, fechar: () -> Unit) {
