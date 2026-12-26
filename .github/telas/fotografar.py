@@ -449,7 +449,7 @@ def km():
 
 def oleo():
     """O óleo com dois prazos: muda o limite, olha o nível, completa, e o aviso de quem completa demais."""
-    def ficha(): tocar("Revisão", 4, exato=True); tocar("Óleo do motor", 2); tocar("Como fazer", 3, exato=True, rolar=2)
+    def ficha(): tocar("Revisão", 4, exato=True); tocar("Peças", 2, exato=True); tocar("Óleo do motor", 2); tocar("Como fazer", 3, exato=True, rolar=2)
 
     def topo():
         for _ in range(3): sh("input swipe 540 900 540 2000 120")
@@ -464,7 +464,7 @@ def oleo():
     topo(); foto("o06_hora_de_olhar"); caiu("hora de olhar")
     if not achar("Hora de olhar o nível"): falhas.append("não ficou na hora de olhar o nível")
     descer(); foto("o07_hora_de_olhar2"); topo(); voltar(3); foto("o08_pecas"); tocar("Estrada", 3, exato=True); foto("o09_estrada")
-    tocar("Garagem", 4, exato=True); foto("o10_garagem_olhar"); tocar("nível do óleo", 2, exato=True); foto("o11_janela_garagem"); tocar("Cancelar", 2, exato=True)
+    tocar("Garagem", 4, exato=True); foto("o10_garagem_olhar"); tocar("nível do óleo", 2, exato=True, rolar=2); foto("o11_janela_garagem"); tocar("Cancelar", 2, exato=True)
     ficha()
     if tocar("Completei", 3, exato=True): foto("o12_conferido"); caiu("completar")
     if not (achar("Nível conferido") and achar("Olhar de novo em 500 km")): falhas.append("completar não deixou em dia")

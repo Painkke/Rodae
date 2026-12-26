@@ -24,12 +24,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -172,7 +174,7 @@ fun TelaPrazoDoOleo(d: DadosDaRevisao) {
             Escolha("Ou depois de", "De 1 em 1 mês. Vale o que chegar primeiro.", if (meses == 0) "não contar" else plural(meses.toLong(), "mês", "meses"), meses, "meses", { meses = (meses - 1).coerceAtLeast(0) }, { meses = (meses + 1).coerceAtMost(60) }) { meses = it.coerceIn(0, 60) }
         }
         Text(
-            if (p.olhar == p.trocar) "Os dois estão iguais: o app avisa só da troca, aos ${fmtInt(p.trocar)} km." else "Prefere trocar direto, sem completar? Deixe os dois primeiros iguais.",
+            if (p.olhar == p.trocar) "Os dois estão iguais: o app avisa só da troca, aos ${fmtInt(p.trocar)}\u00A0km." else "Prefere trocar direto, sem completar? Deixe os dois primeiros iguais.",
             style = body(15, Slate),
         )
         peca("oleo").anotar?.let { Campo("$it (opcional)", nota, { nota = it }, KeyboardType.Text) }
@@ -183,6 +185,14 @@ fun TelaPrazoDoOleo(d: DadosDaRevisao) {
     }
 }
 
+@Composable
+private fun Sinal(sinal: String, oque: String, tocar: () -> Unit) {
+    Box(
+        Modifier.width(60.dp).clip(FormaPixel).background(Areia).clickable(role = Role.Button, onClick = tocar).heightIn(min = 54.dp).clearAndSetSemantics { contentDescription = oque },
+        contentAlignment = Alignment.Center,
+    ) { Text(sinal, style = pixel(34)) }
+}
+
 /** Um número com − e +. Tocar nele abre para digitar. */
 @Composable
 private fun Escolha(titulo: String, texto: String, valor: String, numero: Int, unidade: String, menos: () -> Unit, mais: () -> Unit, digitou: (Int) -> Unit) {
@@ -191,9 +201,9 @@ private fun Escolha(titulo: String, texto: String, valor: String, numero: Int, u
         Text(titulo, style = body(17, Tinta, FontWeight.Bold))
         Text(texto, style = body(14, Slate))
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelButton("−", menos, Modifier.width(60.dp).semantics { contentDescription = "Diminuir: ${titulo.lowercase()}" }, bg = Areia)
+            Sinal("−", "Diminuir: ${titulo.lowercase()}", menos)
             Box(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Digitar o número") { digitando = true }.heightIn(min = 48.dp), contentAlignment = Alignment.Center) { Text(valor, style = pixel(28), textAlign = TextAlign.Center) }
-            PixelButton("+", mais, Modifier.width(60.dp).semantics { contentDescription = "Aumentar: ${titulo.lowercase()}" }, bg = Areia)
+            Sinal("+", "Aumentar: ${titulo.lowercase()}", mais)
         }
     }
     if (digitando) {
