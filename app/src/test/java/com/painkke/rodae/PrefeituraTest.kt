@@ -81,6 +81,16 @@ class PrefeituraTest {
         assertNull(lerPrefeituras(j, "Outra").centro)
     }
 
+    @Test fun oQueDaParaSaberSemInternetNaoEspera() {
+        val oiapoque = lugarNoApp("Oiapoque", "AP")!!
+        // Longe demais: nem precisa saber a rua da prefeitura
+        assertEquals(Veredito.NAO_VALEU, conferirLugar(bairro, 10, lugarNaHora(null, oiapoque, bairro), false).veredito)
+        // Na cidade: a prefeitura pode estar no mapa, então pergunta antes
+        assertNull(lugarNaHora(null, oiapoque, Ponto(3.8430, -51.8350)))
+        assertEquals(macapa, lugarNaHora(macapa, null, bairro))
+        assertNull(lugarNaHora(null, null, bairro))
+    }
+
     @Test fun carimboDeCidadeVisitadaFica() {
         // Estava em Macapá, só longe da prefeitura
         val p = prova("Macapá", Veredito.NAO_VALEU)

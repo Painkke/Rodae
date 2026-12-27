@@ -488,6 +488,8 @@ def desafio():
     """A selfie só na frente da prefeitura, as provas antigas conferidas de novo e o aviso de problema."""
     sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
     ir = lambda: (tocar("Mais", 3, exato=True), tocar("Desafios", 3, exato=True), tocar("Desafio Amapá 16", 3))
+    # Tudo isto sem internet: uma cidade demorada no mapa não pode segurar o que o app já sabe
+    sh("svc wifi disable"); sh("svc data disable"); time.sleep(4)
     lugar(0.0349, -51.0794); preparar("claro", desafio=True); abrir(12); foto("y01_aviso"); caiu("aviso das selfies")
     for t in ("Conferi suas selfies", "Saiu do passaporte: Oiapoque", "Turista"):
         if not achar(t): falhas.append(f"o aviso não falou de: {t}")
@@ -521,7 +523,8 @@ def desafio():
         if tocar("Ver foto", 4, exato=True): foto("y14_foto"); voltar()
     preparar("escuro", desafio=True, grande=True); abrir(12); foto("y15_noite_aviso"); tocar("Entendi", 3, exato=True, rolar=2); ir(); foto("y16_noite_lista"); caiu("desafio, noite e letras grandes")
     # O que o mapa sabe das cidades do Amapá que o app não traz prontas
-    preparar("claro", desafio="centro"); abrir(80); foto("y17_outras_cidades"); tocar("Entendi", 3, exato=True) if achar("Entendi") else None; ir(); foto("y18_outras_lista"); caiu("cidades sem prefeitura no app")
+    sh("svc wifi enable"); sh("svc data enable"); time.sleep(15)
+    preparar("claro", desafio="centro"); abrir(150); foto("y17_outras_cidades"); tocar("Entendi", 3, exato=True) if achar("Entendi") else None; ir(); foto("y18_outras_lista"); caiu("cidades sem prefeitura no app")
     x = sh(f"run-as {PKG} cat shared_prefs/rodae.xml"); m = re.search(r'name="prefeituras">(.*?)</string>', x, re.S)
     (SAIDA / "prefeituras.txt").write_text(m[1].replace("&quot;", '"') if m else "nada"); print("PREFEITURAS", m[1].replace("&quot;", '"') if m else "nada")
 

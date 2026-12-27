@@ -106,7 +106,7 @@ fun Prova.motivo(): String {
             peloCentro -> "A foto foi tirada a $d do centro da cidade. Não conta no desafio."
             else -> "A foto foi tirada a $d da prefeitura. Não conta no desafio."
         }
-        Veredito.CONFERIR -> "Falta internet para conferir o lugar. Ainda não conta."
+        Veredito.CONFERIR -> "O app ainda não conseguiu conferir o lugar. Por enquanto não conta."
     }
 }
 
@@ -221,9 +221,9 @@ private fun buscarPrefeitura(cidade: String, uf: String): LugarDaCidade {
     val predio = { onde: String -> "nwr($onde)[\"amenity\"=\"townhall\"];nwr($onde)[\"office\"=\"government\"][\"name\"~\"^Prefeitura\",i];" }
     val achado = lerPrefeituras(
         Rede.overpass(
-            "[out:json][timeout:40];area[\"ISO3166-2\"=\"BR-$uf\"]->.e;" +
+            "[out:json][timeout:18];area[\"ISO3166-2\"=\"BR-$uf\"]->.e;" +
                 "rel(area.e)[\"boundary\"=\"administrative\"][\"admin_level\"=\"8\"][\"name\"=\"$nome\"];map_to_area->.c;" +
-                "(${predio("area.c")}node(area.c)[\"place\"~\"^(city|town|village)$\"][\"name\"=\"$nome\"];);out center tags 60;",
+                "(${predio("area.c")}node(area.c)[\"place\"~\"^(city|town|village)$\"][\"name\"=\"$nome\"];);out center tags 60;", 20,
         ),
         cidade,
     )
@@ -231,7 +231,7 @@ private fun buscarPrefeitura(cidade: String, uf: String): LugarDaCidade {
     // O nome no mapa pode ser um pouco diferente do nome do IBGE (Luís e Luiz): acha o município pela busca
     val limite = Rede.limiteDoMunicipio(cidade, uf) ?: return achado
     return lerPrefeituras(
-        Rede.overpass("[out:json][timeout:40];rel($limite)->.r;.r map_to_area->.c;(${predio("area.c")}node(r.r:\"admin_centre\")[\"place\"];node(r.r:\"label\")[\"place\"];);out center tags 60;"),
+        Rede.overpass("[out:json][timeout:18];rel($limite)->.r;.r map_to_area->.c;(${predio("area.c")}node(r.r:\"admin_centre\")[\"place\"];node(r.r:\"label\")[\"place\"];);out center tags 60;", 20),
         null,
     )
 }
@@ -250,54 +250,66 @@ internal fun lugarDoJson(o: JSONObject): LugarDaCidade {
     )
 }
 
+private fun Store.guardadas(): JSONObject = try { JSONObject(prefsTexto("prefeituras") ?: "{}") } catch (e: Exception) { JSONObject() }
+
+/** O que dá para saber sem internet: o que vem no app e o que já foi perguntado. Null quando é preciso perguntar. */
+fun Store.lugarSemInternet(cidade: String, uf: String): LugarDaCidade? {
+    lugarNoApp(cidade, uf)?.takeIf { it.prefeituras.isNotEmpty() }?.let { return it }
+    val g = guardadas().optJSONObject("$cidade/$uf") ?: return null
+    return if (System.currentTimeMillis() - g.optLong("t") < VALIDADE_MS) lugarDoJson(g) else null
+}
+
 /**
  * Onde fica a prefeitura: primeiro o que vem no app, depois o que já foi perguntado, depois a internet.
  * Null só quando ninguém sabe e não deu para perguntar. Roda fora da tela.
  */
 fun Store.lugarDaCidade(cidade: String, uf: String): LugarDaCidade? {
+    lugarSemInternet(cidade, uf)?.let { return it }
     val doApp = lugarNoApp(cidade, uf)
-    if (doApp != null && doApp.prefeituras.isNotEmpty()) return doApp
-    val tudo = try { JSONObject(prefsTexto("prefeituras") ?: "{}") } catch (e: Exception) { JSONObject() }
-    val chave = "$cidade/$uf"
-    val guardado = tudo.optJSONObject(chave)
-    if (guardado != null && System.currentTimeMillis() - guardado.optLong("t") < VALIDADE_MS) return lugarDoJson(guardado)
     return try {
         val novo = buscarPrefeitura(cidade, uf).let { it.copy(centro = doApp?.centro ?: it.centro) }
-        tudo.put(chave, lugarEmJson(novo, System.currentTimeMillis()))
-        salvarTexto("prefeituras", tudo.toString())
+        salvarTexto("prefeituras", guardadas().put("$cidade/$uf", lugarEmJson(novo, System.currentTimeMillis())).toString())
         novo
     } catch (e: Exception) {
-        guardado?.let { lugarDoJson(it) } ?: doApp
+        guardadas().optJSONObject("$cidade/$uf")?.let { lugarDoJson(it) } ?: doApp
     }
 }
+
+/** Tão longe do centro que nem precisa saber em que rua fica a prefeitura. */
+private const val OUTRA_CIDADE_KM = 20.0
+
+/** O lugar para conferir uma prova na hora, sem internet; null se for preciso perguntar. */
+internal fun lugarNaHora(guardado: LugarDaCidade?, doApp: LugarDaCidade?, p: Ponto): LugarDaCidade? =
+    guardado ?: doApp?.takeIf { l -> l.centro?.let { distanciaKm(it, p) > OUTRA_CIDADE_KM } ?: false }
 
 /**
  * Confere de novo as provas que ainda não têm resultado: as de antes desta versão e as tiradas sem internet.
  * Usa o GPS que ficou guardado em cada uma. Roda fora da tela.
+ * Sem [perguntar], resolve na hora só o que já dá para saber. Com ele, vai à internet atrás do resto: uma cidade
+ * demorada não pode segurar as outras, por isso são duas voltas e cada prova é guardada assim que sai.
  */
-fun Store.conferirProvas(): RevisaoDeProvas {
+fun Store.conferirProvas(perguntar: Boolean): RevisaoDeProvas {
     val viagens = loadViagens().associate { it.inicio to cidadesDaViagem(it.id) }
-    var carimbos = loadCarimbos()
-    val original = carimbos
     val provas = mutableListOf<Prova>(); val sairam = mutableListOf<Prova>(); val tirados = mutableListOf<String>(); val novos = mutableListOf<String>()
     loadDesafios().forEach { d ->
-        val antes = loadProvas(d.id).values.filter { it.veredito == Veredito.CONFERIR }
-        if (antes.isEmpty()) return@forEach
-        val depois = antes.mapNotNull { p ->
-            val lugar = lugarDaCidade(p.cidade, d.uf)
+        loadProvas(d.id).values.filter { it.veredito == Veredito.CONFERIR }.forEach { p ->
+            val onde = Ponto(p.lat, p.lon)
+            val lugar = if (perguntar) lugarDaCidade(p.cidade, d.uf) else lugarNaHora(lugarSemInternet(p.cidade, d.uf), lugarNoApp(p.cidade, d.uf), onde)
             // Para tirar um carimbo é preciso saber em que cidade a pessoa estava
-            val detectada = p.detectada ?: if (lugar == null) null else try { Rede.nomeDaCidade(Ponto(p.lat, p.lon)) } catch (e: Exception) { null }
-            val c = conferirLugar(Ponto(p.lat, p.lon), p.precisaoM, lugar, detectada?.let { mesmaCidade(it, p.cidade, d.uf) }, p.problema)
-            if (c.veredito == Veredito.CONFERIR || c.veredito == Veredito.NAO_VALEU && detectada == null) null
-            else p.copy(veredito = c.veredito, metros = c.metros, peloCentro = c.peloCentro, detectada = detectada)
+            val detectada = p.detectada ?: if (lugar == null || !perguntar) null else try { Rede.nomeDaCidade(onde) } catch (e: Exception) { null }
+            val c = conferirLugar(onde, p.precisaoM, lugar, detectada?.let { mesmaCidade(it, p.cidade, d.uf) }, p.problema)
+            if (c.veredito == Veredito.CONFERIR || c.veredito == Veredito.NAO_VALEU && detectada == null) return@forEach
+            // A foto pode ter sido refeita ou apagada enquanto a internet respondia
+            if (loadProvas(d.id)[p.cidade]?.let { it.quando == p.quando && it.veredito == Veredito.CONFERIR } != true) return@forEach
+            val nova = p.copy(veredito = c.veredito, metros = c.metros, peloCentro = c.peloCentro, detectada = detectada)
+            saveProva(d.id, nova)
+            val antes = loadCarimbos()
+            val r = acertarCarimbos(d.uf, listOf(nova), listOf(p), antes, viagens)
+            if (r.carimbos != antes) saveCarimbos(r.carimbos)
+            // A selfie tirada sem internet só agora ganha o carimbo
+            if (nova.veredito.naCidade) carimbar(listOf("${p.cidade}/${d.uf}"), p.quando)
+            provas += nova; sairam += r.sairam; tirados += r.carimbosTirados; novos += r.carimbosNovos
         }
-        depois.forEach { saveProva(d.id, it) }
-        val r = acertarCarimbos(d.uf, depois, antes, carimbos, viagens)
-        carimbos = r.carimbos
-        provas += depois; sairam += r.sairam; tirados += r.carimbosTirados; novos += r.carimbosNovos
     }
-    // Quem conta agora ganha o carimbo que faltava (a selfie sem internet)
-    if (carimbos != original) saveCarimbos(carimbos)
-    loadDesafios().forEach { d -> provas.filter { p -> p.veredito.naCidade && loadProvas(d.id)[p.cidade]?.quando == p.quando }.forEach { carimbar(listOf("${it.cidade}/${d.uf}"), it.quando) } }
-    return RevisaoDeProvas(provas, carimbos, sairam, tirados.distinct(), novos.distinct())
+    return RevisaoDeProvas(provas, loadCarimbos(), sairam, tirados.distinct(), novos.distinct())
 }

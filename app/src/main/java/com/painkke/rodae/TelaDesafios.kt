@@ -141,7 +141,7 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, versao: Int, recon
         reconferir { quantas ->
             trabalhando = false
             provas = store.loadProvas(d.id)
-            status = if (quantas > 0) "Conferido. Veja o resultado na lista." else "Ainda não deu para conferir. Tente de novo quando a internet estiver boa."
+            status = if (quantas > 0) "Conferido. Veja o resultado na lista." else "Ainda não deu: ou falta internet, ou o serviço do mapa está ocupado. O app tenta de novo sozinho quando for aberto."
         }
     }
     fun reler() { provas = store.loadProvas(d.id); mudou() }

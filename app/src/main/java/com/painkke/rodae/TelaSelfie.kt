@@ -150,7 +150,7 @@ fun TelaSelfie(store: Store, d: Desafio, cidade: String, salvou: (Prova) -> Unit
                 falso -> AVISO_GPS_FALSO
                 posicao == null -> "Fique em lugar aberto. Costuma levar alguns segundos."
                 fraco -> "Vá para um lugar aberto. Se não melhorar, confira se o app tem a localização exata liberada."
-                procurando -> "Falta só o mapa dizer onde ela fica."
+                procurando -> "Falta só o mapa dizer onde ela fica. Pode levar até 1 minuto."
                 semMapa -> "Pode tirar a selfie. Ela fica guardada com o GPS e só conta depois que o app conseguir conferir."
                 c!!.veredito == Veredito.AVISO -> "Mostre na foto o que você encontrou: a fachada, a placa ou o prédio novo. Vai no dossiê com o seu aviso, e quem homologa decide se vale."
                 c.veredito.vale && c.peloCentro -> "O mapa não tem a prefeitura daqui, então vale estar na cidade. Capriche para ela aparecer na foto: o dossiê avisa que é preciso conferir."

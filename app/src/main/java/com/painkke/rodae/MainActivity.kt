@@ -249,21 +249,23 @@ fun RodaeApp() {
     var versaoProvas by remember { mutableIntStateOf(0) }
     var avisoProvas by remember { mutableStateOf(store.prefsTexto("avisoProvas")?.takeIf { it.isNotBlank() }) }
     /** Confere as selfies que faltam, as antigas também. O que saiu do desafio leva junto o carimbo e a medalha que vieram dele. */
-    fun conferirProvas(fim: (Int) -> Unit = {}) = Rede.fundo(
-        { store.conferirProvas() },
+    fun conferirProvas(fim: (Int) -> Unit = {}, antes: Int = 0, perguntar: Boolean = false): Unit = Rede.fundo(
+        { store.conferirProvas(perguntar) },
         ok = { r ->
             if (r.provas.isNotEmpty()) {
                 val medalhas = if (r.carimbosTirados.isEmpty()) emptySet() else reverMedalhas(MEDALHAS_DE_CIDADE)
                 conferir()
                 avisoDaRevisao(r.sairam, r.carimbosTirados, r.carimbosNovos, CONQUISTAS.filter { it.id in medalhas }.map { it.nome })?.let {
-                    store.salvarTexto("avisoProvas", it)
-                    avisoProvas = it
+                    // O primeiro aviso ainda pode estar na tela quando o resto chega
+                    avisoProvas = listOfNotNull(avisoProvas, it.takeIf { n -> n != avisoProvas }?.let { n -> if (avisoProvas == null) n else n.substringAfter("\n\n") }).joinToString("\n\n")
+                    store.salvarTexto("avisoProvas", avisoProvas ?: "")
                 }
                 versaoProvas++
             }
-            fim(r.provas.size)
+            // Primeiro o que sai na hora; depois, o que depende da internet
+            if (perguntar) fim(antes + r.provas.size) else conferirProvas(fim, r.provas.size, true)
         },
-        erro = { fim(0) },
+        erro = { fim(antes) },
     )
     avisoProvas?.let { texto ->
         AlertDialog(
@@ -376,7 +378,7 @@ fun RodaeApp() {
                     CartaoBackup()
                 }
                 Sub.PASSAPORTE -> Folha(sub) { TelaPassaporte(store, mudou = { conferir() }, voltar = fechar) }
-                Sub.DESAFIOS -> Folha(sub) { TelaDesafios(store, moto, versaoProvas, ::conferirProvas, mudou = { conferir() }, voltar = fechar) }
+                Sub.DESAFIOS -> Folha(sub) { TelaDesafios(store, moto, versaoProvas, { fim -> conferirProvas(fim) }, mudou = { conferir() }, voltar = fechar) }
                 Sub.VIAGENS -> Folha(sub) {
                     TelaViagens(
                         viagens, cor, store,

@@ -122,11 +122,12 @@ object Rede {
     /**
      * Pergunta ao Overpass. Quando ele está ocupado, às vezes responde uma página de erro
      * em vez de JSON: aí tenta o outro servidor e, se nada der, avisa com uma mensagem clara.
+     * [espera]: quantos segundos aguardar cada servidor.
      */
-    fun overpass(consulta: String): JSONObject {
+    fun overpass(consulta: String, espera: Int = 90): JSONObject {
         for (s in SERVIDORES_OVERPASS + SERVIDORES_OVERPASS.first()) {
             try {
-                val t = texto(s, "data=" + codificar(consulta), timeoutSeg = 90).trim()
+                val t = texto(s, "data=" + codificar(consulta), timeoutSeg = espera).trim()
                 if (t.startsWith("{")) return JSONObject(t)
             } catch (e: Exception) {
                 Thread.sleep(1500) // dá um respiro antes de tentar o próximo
