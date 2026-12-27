@@ -5,8 +5,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +45,14 @@ import java.util.Locale
 
 /** Lista de desafios e o desafio aberto. */
 @Composable
-fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit) {
+fun TelaDesafios(
+    store: Store, moto: Moto,
+    /** Muda quando o app termina de conferir as provas em segundo plano. */
+    versao: Int,
+    /** Confere agora as provas que faltam; no fim diz quantas foram conferidas. */
+    reconferir: ((Int) -> Unit) -> Unit,
+    mudou: () -> Unit, voltar: () -> Unit,
+) {
     var desafios by remember { mutableStateOf(store.loadDesafios()) }
     var aberto by remember { mutableStateOf<Desafio?>(null) }
     var escolherUf by remember { mutableStateOf(false) }
@@ -54,17 +60,17 @@ fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit
     var baixando by remember { mutableStateOf(false) }
 
     aberto?.let { d ->
-        TelaDesafio(store, d, moto, mudou, voltar = { aberto = null; desafios = store.loadDesafios() })
+        TelaDesafio(store, d, moto, versao, reconferir, mudou, voltar = { aberto = null; desafios = store.loadDesafios() })
         return
     }
 
     Titulo("Desafios", "Selfie com a moto em frente à prefeitura de cada cidade.", voltar)
     Text(
-        "O app guarda cada foto com data, hora e GPS gravados nela e monta um dossiê em PDF para você mandar a quem homologa o desafio.",
+        "A selfie só vale na frente da prefeitura: o app confere pelo GPS. Data, hora e lugar ficam gravados na foto, e no fim sai um dossiê em PDF para você mandar a quem homologa o desafio.",
         style = body(13, Slate),
     )
     desafios.forEach { d ->
-        val feitas = store.loadProvas(d.id).keys.count { it in d.cidades }
+        val feitas = remember(d.id, versao) { store.loadProvas(d.id).valendo(d).size }
         PixelCard(Modifier.clickable(role = Role.Button) { aberto = d }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(d.nome, style = pixel(18))
@@ -117,11 +123,10 @@ fun TelaDesafios(store: Store, moto: Moto, mudou: () -> Unit, voltar: () -> Unit
 }
 
 @Composable
-private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit, voltar: () -> Unit) {
+private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, versao: Int, reconferir: ((Int) -> Unit) -> Unit, mudou: () -> Unit, voltar: () -> Unit) {
     val context = LocalContext.current
     var provas by remember { mutableStateOf(store.loadProvas(d.id)) }
-    var cidadeAlvo by remember { mutableStateOf<String?>(null) }
-    var fotoUri by remember { mutableStateOf<Uri?>(null) }
+    var tirando by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var trabalhando by remember { mutableStateOf(false) }
     var filtro by remember { mutableStateOf("") }
@@ -130,64 +135,43 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
     var piloto by remember { mutableStateOf(store.prefsTexto("nomePiloto") ?: "") }
     var apagar by remember { mutableStateOf<Prova?>(null) }
 
-    /** Depois da foto: pega o GPS, confere a cidade, grava a faixa na foto e salva a prova. */
-    fun processar(uri: Uri, cidade: String) {
+    fun conferirAgora() {
         trabalhando = true
-        status = "Conferindo onde você está…"
-        localizacaoAtual(context) { l ->
-            if (l == null) {
-                trabalhando = false
-                status = "Sem localização: ligue o GPS e tire de novo. A prova precisa do GPS."
-                return@localizacaoAtual
-            }
-            val quando = System.currentTimeMillis()
-            Rede.fundo(
-                {
-                    val detectada = try { Rede.nomeDaCidade(l.ponto()) } catch (e: Exception) { null }
-                    val confere = mesmaCidade(detectada, cidade, d.uf)
-                    val arq = salvarFotoDeProva(context, uri, d, cidade, quando, l.latitude, l.longitude, confere)
-                        ?: throw IllegalStateException("não consegui salvar a foto")
-                    Prova(cidade, arq, quando, l.latitude, l.longitude, detectada, confere, l.accuracy.toInt())
-                },
-                ok = { p ->
-                    trabalhando = false
-                    store.saveProva(d.id, p)
-                    provas = store.loadProvas(d.id)
-                    store.carimbar(listOf("$cidade/${d.uf}"), quando)
-                    mudou()
-                    status = if (p.confere) "Prova de $cidade salva! GPS confere." else
-                        "Prova salva, mas o GPS indicou ${p.detectada ?: "outro lugar"}. Se estiver mesmo em $cidade, tudo bem: fica anotado no dossiê."
-                },
-                erro = { trabalhando = false; status = it },
-            )
+        status = "Conferindo…"
+        reconferir { quantas ->
+            trabalhando = false
+            provas = store.loadProvas(d.id)
+            status = if (quantas > 0) "Conferido. Veja o resultado na lista." else "Ainda não deu para conferir. Tente de novo quando a internet estiver boa."
         }
     }
+    fun reler() { provas = store.loadProvas(d.id); mudou() }
+    LaunchedEffect(versao) { provas = store.loadProvas(d.id) }
 
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val u = fotoUri; val c = cidadeAlvo
-        if (ok && u != null && c != null) processar(u, c)
-    }
-    val comLocal = lembrarComLocalizacao { status = "A prova precisa do GPS: libere a localização para tirar a selfie." }
-    fun tirarSelfie(cidade: String) = comLocal {
-        cidadeAlvo = cidade
-        val u = novaFoto(context)
-        fotoUri = u
-        camera.launch(u)
+    tirando?.let { cidade ->
+        TelaSelfie(store, d, cidade, voltar = { tirando = null }, salvou = { p ->
+            tirando = null
+            reler()
+            status = if (p.veredito.naCidade) "Prova de $cidade salva. ${p.motivo()}" else "Selfie guardada. ${p.motivo()}"
+        })
+        return
     }
 
     BackHandler(onBack = voltar)
-    val feitas = d.cidades.count { it in provas }
-    Titulo(d.nome, "$feitas de ${d.cidades.size} cidades com prova", voltar)
+    val valendo = provas.valendo(d)
+    val feitas = valendo.size
+    val comAviso = provas.paraODossie(d).size - feitas
+    val faltaConferir = provas.values.count { it.veredito == Veredito.CONFERIR }
+    Titulo(d.nome, "$feitas de ${d.cidades.size} cidades com prova" + if (comAviso > 0) ", mais $comAviso com aviso" else "", voltar)
     PixelBar(feitas.toFloat() / d.cidades.size.coerceAtLeast(1), Green)
-    PixelButton("Gerar dossiê (PDF)", { pedirPiloto = true }, bg = Areia, enabled = provas.isNotEmpty() && !trabalhando)
-    status?.let { Text(it, style = body(14, if (it.contains("confere")) Green else DarkOrange)) }
-    if (trabalhando) Text("Processando a prova…", style = body(13, Slate))
+    PixelButton("Gerar dossiê (PDF)", { pedirPiloto = true }, bg = Areia, enabled = feitas + comAviso > 0 && !trabalhando)
+    status?.let { Text(it, style = body(14, if (it.startsWith("Prova de")) Green else DarkOrange)) }
 
+    if (faltaConferir > 1) BotaoCurto("Conferir as $faltaConferir que faltam", ::conferirAgora, Modifier.fillMaxWidth(), fundo = Areia)
     if (d.cidades.size > 20) Campo("Procurar cidade", filtro, { filtro = it }, KeyboardType.Text)
     val df = remember { SimpleDateFormat("dd/MM/yy HH:mm", Locale("pt", "BR")) }
     d.cidades
         .filter { filtro.isBlank() || semAcento(it).contains(semAcento(filtro)) }
-        .sortedBy { if (it in provas) 1 else 0 }
+        .sortedBy { if (provas[it]?.veredito?.naCidade == true) 1 else 0 }
         .forEach { cid ->
             val p = provas[cid]
             Column(
@@ -195,20 +179,22 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(cid, style = pixel(16))
-                    Text(
-                        if (p == null) "falta" else if (p.confere) "✓ GPS ok" else "✓ sem GPS",
-                        style = body(12, if (p == null) Slate else if (p.confere) Green else DarkOrange),
-                    )
+                    Text(cid, style = pixel(19), modifier = Modifier.weight(1f))
+                    EtiquetaDaProva(p)
                 }
-                if (p != null) Text(df.format(Date(p.quando)), style = body(12, Slate))
+                if (p != null) Text("${df.format(Date(p.quando))}. ${p.motivo()}", style = body(14, Slate))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (p == null) {
-                        TextButton(onClick = { tirarSelfie(cid) }, enabled = !trabalhando) { Text("Tirar selfie aqui", style = body(13, DarkOrange)) }
+                        TextButton(onClick = { status = null; tirando = cid }, enabled = !trabalhando) { Text("Tirar selfie aqui", style = body(13, DarkOrange)) }
                         TextButton(onClick = { abrirPrefeitura(context, cid, d.uf) }) { Text("Achar a prefeitura", style = body(13, Slate)) }
                     } else {
-                        TextButton(onClick = { vendo = p }) { Text("Ver foto", style = body(13, DarkOrange)) }
-                        TextButton(onClick = { apagar = p }) { Text("Refazer", style = body(13, Slate)) }
+                        when (p.veredito) {
+                            Veredito.NAO_VALEU -> TextButton(onClick = { status = null; tirando = cid }) { Text("Refazer lá", style = body(13, DarkOrange)) }
+                            Veredito.CONFERIR -> TextButton(onClick = ::conferirAgora, enabled = !trabalhando) { Text("Conferir agora", style = body(13, DarkOrange)) }
+                            else -> Unit
+                        }
+                        TextButton(onClick = { vendo = p }) { Text("Ver foto", style = body(13, if (p.veredito.naCidade) DarkOrange else Slate)) }
+                        TextButton(onClick = { apagar = p }) { Text(if (p.veredito.naCidade) "Refazer" else "Apagar", style = body(13, Slate)) }
                     }
                 }
             }
@@ -245,7 +231,7 @@ private fun TelaDesafio(store: Store, d: Desafio, moto: Moto, mudou: () -> Unit,
     apagar?.let { p ->
         AlertDialog(
             onDismissRequest = { apagar = null },
-            title = { Text("Refazer a prova de ${p.cidade}?", style = pixel(18)) },
+            title = { Text(if (p.veredito.naCidade) "Refazer a prova de ${p.cidade}?" else "Apagar a foto de ${p.cidade}?", style = pixel(18)) },
             text = { Text("A foto atual será apagada. Você tira outra quando estiver lá.") },
             confirmButton = {
                 TextButton(onClick = {

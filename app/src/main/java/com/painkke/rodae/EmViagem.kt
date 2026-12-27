@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -128,6 +129,9 @@ private fun Gravando(store: Store, ativo: PlanoAtivo?, encerrarPlano: () -> Unit
     var agora by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { agora = System.currentTimeMillis(); delay(3000) } }
     val pos = TrajetoAtual.pontos.lastOrNull()
+    val pausada = TrajetoAtual.pausada
+    var terminando by remember { mutableStateOf(false) }
+    if (terminando) JanelaTerminar(agora) { terminando = false }
 
     // Onde a pessoa está na viagem planejada: pela posição na estrada; sem ela, pelos km gravados
     val rota by produceState<RotaPlano?>(null, ativo?.id) { value = ativo?.id?.let { id -> withContext(Dispatchers.IO) { rotaDoPlano(context, id) } } }
@@ -148,18 +152,18 @@ private fun Gravando(store: Store, ativo: PlanoAtivo?, encerrarPlano: () -> Unit
                 if (cabe && !ruas) MapaDaViagem(r!!, ativo!!.paradas, kmAgora, partida!!, cor, visitados)
                 else MapaOsm(
                     Modifier.fillMaxSize(), pos ?: Perto.minhaPos, emptyList(),
-                    listOfNotNull(
-                        r?.let { Linha(it.pontos, 0xFF15202E.toInt(), 4f) },
-                        if (TrajetoAtual.pontos.size >= 2) Linha(TrajetoAtual.pontos.toList(), 0xFFF2722B.toInt(), 6f) else null,
-                    ),
+                    listOfNotNull(r?.let { Linha(it.pontos, 0xFF15202E.toInt(), 4f) }) +
+                        trechosDoPercurso(TrajetoAtual.pontos.toList(), TrajetoAtual.quebras.toList()).map { Linha(it, 0xFFF2722B.toInt(), 6f) },
                     pos ?: Perto.minhaPos,
                 )
+                // Pausada, o mapa escurece
+                if (pausada) Box(Modifier.fillMaxSize().background(Color(0x8015202E)))
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.background(Navy, FormaPixel).padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         BotaoVoltar(voltar, Cream)
                         // O quadradinho vermelho pisca enquanto grava
-                        Box(Modifier.size(12.dp).background(if ((agora / 3000) % 2 == 0L) Color(0xFFFF5A47) else Color(0xFF7A2E28)))
-                        Text("Gravando", style = body(16, Cream, FontWeight.SemiBold), modifier = Modifier.padding(start = 10.dp))
+                        Box(Modifier.size(12.dp).background(if (pausada) Yellow else if ((agora / 3000) % 2 == 0L) Color(0xFFFF5A47) else Color(0xFF7A2E28)))
+                        Text(if (pausada) "Pausada" else "Gravando", style = body(16, Cream, FontWeight.SemiBold), modifier = Modifier.padding(start = 10.dp))
                     }
                     Box(Modifier.weight(1f))
                     BotaoSos(sos)
@@ -172,21 +176,26 @@ private fun Gravando(store: Store, ativo: PlanoAtivo?, encerrarPlano: () -> Unit
             Box(Modifier.subir(22.dp).heightIn(max = maxPainel)) {
                 Prancheta {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        if (prox != null) ProximaParada(prox, prox.km - kmAgora)
+                        if (pausada) Pausada(agora) else if (prox != null) ProximaParada(prox, prox.km - kmAgora)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Dado("${fmt(TrajetoAtual.km, 1)} km", "rodados", tamanho = 28)
-                            Dado(duracaoTexto(((agora - TrajetoAtual.inicio) / 3_600_000.0).coerceAtLeast(0.0)), "de viagem", tamanho = 28)
-                            Dado("${fmt(TrajetoAtual.velMax, 0)} km/h", "vel. máx.", tamanho = 28)
+                            Dado(duracaoTexto(tempoRodando(TrajetoAtual.inicio, agora, TrajetoAtual.parado, TrajetoAtual.desde) / 3_600_000.0), "rodando", tamanho = 28)
+                            if (pausada) Dado(duracaoTexto(tempoParado(agora, TrajetoAtual.parado, TrajetoAtual.desde) / 3_600_000.0), "parado", tamanho = 28)
+                            else Dado("${fmt(TrajetoAtual.velMax, 0)} km/h", "vel. máx.", tamanho = 28)
                         }
-                        if (TrajetoAtual.semSinal) Text("Esperando sinal do GPS. Fique em lugar aberto.", style = body(15, DarkOrange, FontWeight.SemiBold))
+                        if (TrajetoAtual.gpsFalso) Text(AVISO_GPS_FALSO, style = body(15, DarkOrange, FontWeight.SemiBold))
+                        else if (TrajetoAtual.semSinal && !pausada) Text("Esperando sinal do GPS. Fique em lugar aberto.", style = body(15, DarkOrange, FontWeight.SemiBold))
                         var anotadas by remember { mutableIntStateOf(0) }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.weight(0.8f)) { BotaoAnotar(store, "Anotar") { anotadas++ } }
-                            PixelButton("Parar e salvar", { TrajetoService.parar(context) }, Modifier.weight(1f), bg = if (Tema.escuro) Orange else Navy)
+                            if (!pausada) PixelButton("Pausar", { TrajetoService.pausar(context) }, Modifier.weight(1f))
+                            Box(Modifier.weight(1f)) { BotaoAnotar(store, "Anotar") { anotadas++ } }
+                            if (pausada) PixelButton("Terminar", { terminando = true }, Modifier.weight(1f), bg = if (Tema.escuro) Areia else Navy)
                         }
+                        if (!pausada) PixelButton("Parar e salvar", { terminando = true }, bg = if (Tema.escuro) Areia else Navy)
                         if (anotadas > 0) Text(plural(anotadas.toLong(), "nota", "notas") + " no diário desta viagem.", style = body(14, Green, FontWeight.SemiBold))
                         // Recado só do começo: depois do primeiro km a pessoa já sabe
-                        if (TrajetoAtual.km < 1) Text("Pode desligar a tela e guardar o celular: a gravação continua.", style = body(14, Slate))
+                        if (pausada) Text("Pode fechar o app ou dormir no caminho. A viagem fica guardada e continua de onde parou.", style = body(14, Slate))
+                        else if (TrajetoAtual.km < 1) Text("Pode desligar a tela e guardar o celular: a gravação continua.", style = body(14, Slate))
                         if (ativo != null) Text(
                             "Encerrar o plano", style = body(15, Slate, FontWeight.SemiBold),
                             modifier = Modifier.clickable(role = Role.Button, onClick = encerrarPlano).padding(vertical = 10.dp),
@@ -196,6 +205,58 @@ private fun Gravando(store: Store, ativo: PlanoAtivo?, encerrarPlano: () -> Unit
             }
         }
     }
+}
+
+/** O alto da prancheta com a viagem parada. */
+@Composable
+private fun Pausada(agora: Long) {
+    val context = LocalContext.current
+    var negada by remember { mutableStateOf(false) }
+    val comLocal = lembrarComLocalizacao { negada = true }
+    val ha = (agora - TrajetoAtual.desde).coerceAtLeast(0) / 3_600_000.0
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (TrajetoAtual.caiu) "A gravação parou" else "Viagem pausada", style = pixel(28), modifier = Modifier.weight(1f))
+            Etiqueta("há ${duracaoTexto(ha)}", Yellow, Navy)
+        }
+        Text(
+            if (TrajetoAtual.caiu) "O celular fechou o app. O que você rodou até ali está guardado, e dá para continuar."
+            else "O GPS está desligado para poupar bateria. O que você rodar agora não entra na viagem.",
+            style = body(15, Slate),
+        )
+        PixelButton("Continuar viagem", { comLocal { TrajetoService.iniciar(context) } }, Modifier.fillMaxWidth())
+        if (negada) Text("Para continuar, o app precisa da sua localização. Libere nos ajustes do celular.", style = body(15, DarkOrange, FontWeight.SemiBold))
+    }
+}
+
+@Composable
+private fun JanelaTerminar(agora: Long, fechar: () -> Unit) {
+    val context = LocalContext.current
+    val t = TrajetoAtual
+    val da = t.km >= Gravacao.KM_MINIMO
+    var descartar by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = fechar,
+        title = { Text(if (descartar) "Descartar a viagem?" else "Terminar a viagem?", style = pixel(24)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val parado = tempoParado(agora, t.parado, t.desde)
+                Text(
+                    when {
+                        descartar -> "${fmt(t.km, 1)} km gravados vão ser apagados. Não dá para desfazer."
+                        !da -> "Você rodou menos de 200 metros, então não tem viagem para salvar."
+                        else -> "${fmt(t.km, 1)} km em ${duracaoTexto(tempoRodando(t.inicio, agora, t.parado, t.desde) / 3_600_000.0)}" + (if (parado >= 60_000) ", com ${duracaoTexto(parado / 3_600_000.0)} parado." else ".")
+                    },
+                    style = body(16, Slate),
+                )
+                if (descartar) PixelButton("Descartar", { TrajetoService.descartar(context); fechar() }, Modifier.fillMaxWidth(), bg = Areia)
+                else PixelButton(if (da) "Salvar viagem" else "Terminar", { TrajetoService.parar(context); fechar() }, Modifier.fillMaxWidth())
+                PixelButton("Voltar", { if (descartar) descartar = false else fechar() }, Modifier.fillMaxWidth(), bg = if (descartar) Orange else Areia)
+                if (da && !descartar) TextButton(onClick = { descartar = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Descartar sem salvar", style = body(16, DarkOrange, FontWeight.SemiBold)) }
+            }
+        },
+        confirmButton = {},
+    )
 }
 
 private fun iconeDaParada(tipo: String): List<String> = when (tipo) {

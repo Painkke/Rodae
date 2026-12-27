@@ -192,7 +192,7 @@ fun TelaGaragem(
                     Modifier.clickable(onClickLabel = "Abrir a revisão", onClick = irRevisao), if (vencendo.isEmpty()) Green else DarkOrange,
                 )
             }
-            PixelButton(if (TrajetoAtual.gravando) "Gravando: ${fmt(TrajetoAtual.km, 1)} km" else "Gravar viagem", irGravar)
+            PixelButton(if (TrajetoAtual.pausada) "Viagem pausada: ${fmt(TrajetoAtual.km, 1)} km" else if (TrajetoAtual.gravando) "Gravando: ${fmt(TrajetoAtual.km, 1)} km" else "Gravar viagem", irGravar)
         }
     }
 

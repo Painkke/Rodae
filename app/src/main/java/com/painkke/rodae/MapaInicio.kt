@@ -169,7 +169,7 @@ fun MapaInicio(
             Modifier.fillMaxWidth().offset(y = (-8).dp).background(Fundo, FormaFolha).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (TrajetoAtual.gravando) PixelButton("Gravando: ${fmt(TrajetoAtual.km, 1)} km", gravar)
+            if (TrajetoAtual.gravando) PixelButton(if (TrajetoAtual.pausada) "Viagem pausada: ${fmt(TrajetoAtual.km, 1)} km" else "Gravando: ${fmt(TrajetoAtual.km, 1)} km", gravar)
             fun buscar() { if (destino.isNotBlank()) planejar(destino.trim()) }
             Row(
                 Modifier.fillMaxWidth().background(CartaoFundo, FormaPixel).heightIn(min = 54.dp).padding(start = 12.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),

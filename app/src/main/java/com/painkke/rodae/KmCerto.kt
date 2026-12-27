@@ -86,6 +86,9 @@ class Conserto(trocas: List<Pair<Int, Int>>) {
 val MEDALHAS_DE_KM = setOf("mil_grau", "estradeiro", "volta_brasil")
 val MEDALHAS_DE_TANQUE = setOf("medidor", "pe_leve")
 
+/** Dependem dos carimbos do passaporte. */
+val MEDALHAS_DE_CIDADE = setOf("turista", "desbravador_ap")
+
 /** As que foram ganhas com um km errado: estão guardadas, mas a conta certa não chega nelas. */
 fun medalhasSemBase(salvas: Set<String>, dados: DadosConquista, quais: Set<String>): Set<String> =
     CONQUISTAS.filter { it.id in quais && it.id in salvas && it.progresso(dados).let { (atual, meta) -> atual < meta } }.map { it.id }.toSet()

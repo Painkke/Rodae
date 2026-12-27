@@ -48,12 +48,14 @@ fun Store.carimbar(cidades: Collection<String>, quando: Long = System.currentTim
     val atual = loadCarimbos().toMutableMap()
     val novos = cidades.filter { it.isNotBlank() && it !in atual }.distinct()
     novos.forEach { atual[it] = quando }
-    if (novos.isNotEmpty()) {
-        val o = JSONObject()
-        atual.forEach { (k, v) -> o.put(k, v) }
-        salvarTexto("carimbos", o.toString())
-    }
+    if (novos.isNotEmpty()) saveCarimbos(atual)
     return novos
+}
+
+fun Store.saveCarimbos(c: Map<String, Long>) {
+    val o = JSONObject()
+    c.forEach { (k, v) -> o.put(k, v) }
+    salvarTexto("carimbos", o.toString())
 }
 
 /** Cidades por onde cada viagem passou (id da viagem -> lista). */
@@ -94,11 +96,14 @@ fun cidadesDoPercurso(pontos: List<Ponto>): Set<String> {
     return cidades
 }
 
+const val AVISO_GPS_FALSO = "Tem um aplicativo de localização falsa ligado. Desligue para o app saber onde você está."
+
 /** Carimba a cidade onde a pessoa está agora. */
 fun carimbarAqui(context: Context, store: Store, resposta: (String) -> Unit) {
     if (!temLocalizacao(context)) { resposta("O app precisa da sua localização para carimbar."); return }
     localizacaoAtual(context) { l ->
         if (l == null) { resposta("Não consegui sua localização. Ligue o GPS."); return@localizacaoAtual }
+        if (l.falsa) { resposta(AVISO_GPS_FALSO); return@localizacaoAtual }
         Rede.fundo(
             { Rede.nomeDaCidade(l.ponto()) },
             ok = { c ->

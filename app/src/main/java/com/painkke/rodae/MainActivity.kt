@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -165,13 +166,14 @@ fun RodaeApp() {
     )
 
     /** Tira as medalhas que só existiam por causa de um km errado. */
-    fun reverMedalhas(quais: Set<String>) {
+    fun reverMedalhas(quais: Set<String>): Set<String> {
         val salvas = store.loadConquistas()
         val fora = medalhasSemBase(salvas.keys, dados(), quais)
-        if (fora.isEmpty()) return
+        if (fora.isEmpty()) return fora
         store.saveConquistas(salvas - fora)
         conquistas = salvas - fora
         novas = novas.filter { it.id !in fora }
+        return fora
     }
 
     /** Confere conquistas novas depois de qualquer mudança. */
@@ -244,6 +246,34 @@ fun RodaeApp() {
     }
     fun aceitarKm(data: Long) { store.conferiuKm(listOf(data)); estranhos = store.kmsEstranhos(lista); conferir() }
 
+    var versaoProvas by remember { mutableIntStateOf(0) }
+    var avisoProvas by remember { mutableStateOf(store.prefsTexto("avisoProvas")?.takeIf { it.isNotBlank() }) }
+    /** Confere as selfies que faltam, as antigas também. O que saiu do desafio leva junto o carimbo e a medalha que vieram dele. */
+    fun conferirProvas(fim: (Int) -> Unit = {}) = Rede.fundo(
+        { store.conferirProvas() },
+        ok = { r ->
+            if (r.provas.isNotEmpty()) {
+                val medalhas = if (r.carimbosTirados.isEmpty()) emptySet() else reverMedalhas(MEDALHAS_DE_CIDADE)
+                conferir()
+                avisoDaRevisao(r.sairam, r.carimbosTirados, r.carimbosNovos, CONQUISTAS.filter { it.id in medalhas }.map { it.nome })?.let {
+                    store.salvarTexto("avisoProvas", it)
+                    avisoProvas = it
+                }
+                versaoProvas++
+            }
+            fim(r.provas.size)
+        },
+        erro = { fim(0) },
+    )
+    avisoProvas?.let { texto ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Conferi suas selfies", style = pixel(24)) },
+            text = { Text(texto, style = body(16), modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { store.salvarTexto("avisoProvas", ""); avisoProvas = null }) { Text("Entendi", style = body(16, DarkOrange, FontWeight.Bold)) } },
+        )
+    }
+
     val pedirAviso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         // Grava os itens e a revisão geral na primeira vez (senão a conta andaria junto com o km).
@@ -252,7 +282,9 @@ fun RodaeApp() {
             store.loadRevisaoGeral(moto.kmAtual)
             if (store.loadKms().isEmpty()) store.anotarKm(moto.kmAtual)
         }
+        Gravacao.recuperar(context)
         conferir()
+        conferirProvas()
         agendarAvisos(context)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -344,7 +376,7 @@ fun RodaeApp() {
                     CartaoBackup()
                 }
                 Sub.PASSAPORTE -> Folha(sub) { TelaPassaporte(store, mudou = { conferir() }, voltar = fechar) }
-                Sub.DESAFIOS -> Folha(sub) { TelaDesafios(store, moto, mudou = { conferir() }, voltar = fechar) }
+                Sub.DESAFIOS -> Folha(sub) { TelaDesafios(store, moto, versaoProvas, ::conferirProvas, mudou = { conferir() }, voltar = fechar) }
                 Sub.VIAGENS -> Folha(sub) {
                     TelaViagens(
                         viagens, cor, store,

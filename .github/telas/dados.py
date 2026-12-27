@@ -174,6 +174,16 @@ def abastecimentos(agora_ms, caso):
     return {"abastecimentos": json.dumps(l[1:] if caso == "falta" else l)}
 
 
+def desafio(agora_ms):
+    """Provas da versão antiga, sem resultado: uma na prefeitura, uma longe dela (o caso do colega) e uma de outra cidade, que carimbou e deu medalha."""
+    dia = 86_400_000; t = {"Santana": agora_ms - 5 * dia, "Macapá": agora_ms - 4 * dia, "Oiapoque": agora_ms - 3 * dia, "Porto Grande": agora_ms - 2 * dia}
+    onde = {"Santana": (-0.03060, -51.17800), "Macapá": (0.0349, -51.0794), "Oiapoque": (0.0349, -51.0794), "Porto Grande": (0.7050, -51.4060)}
+    prova = lambda c: {"arquivo": "/data/data/com.painkke.rodae/files/provas/x.jpg", "quando": t[c], "lat": onde[c][0], "lon": onde[c][1], "detectada": ("Macapá" if c == "Oiapoque" else c) + "/AP", "confere": c != "Oiapoque", "precisao": 9}
+    return {"provas": json.dumps({"amapa16": {c: prova(c) for c in t}}),
+            "carimbos": json.dumps({**{f"{c}/AP": q for c, q in t.items()}, "Mazagão/AP": agora_ms - 40 * dia}),
+            "conquistas": json.dumps({"primeira_gota": agora_ms - 90 * dia, "turista": agora_ms - 2 * dia})}
+
+
 def com_oleo(d, agora_ms, caso):
     """Troca o óleo da revisão pronta: "vencido" (prazo só de 1.000 km) ou "limite" (completou três vezes e passou dos 2.000)."""
     dia = 86_400_000

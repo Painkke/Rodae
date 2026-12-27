@@ -50,6 +50,7 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
             val qtdNotas = notasDaViagem(v, notas).size
             if (qtdNotas > 0) Text(plural(qtdNotas.toLong(), "nota", "notas") + " no diário", style = body(14, DarkOrange, FontWeight.SemiBold))
             Text("${duracaoTexto(v.horas)}, média ${fmt(media, 0)} km/h, máx. ${fmt(v.velMaxKmh, 0)} km/h", style = body(15))
+            if (v.paradoMs >= 60_000) Text("Mais ${duracaoTexto(v.paradoMs / 3_600_000.0)} de pausa", style = body(14, Slate))
             if (v.velMaxKmh > 130) Text("Velocidade bem alta para moto: talvez parte foi de carro ou ônibus.", style = body(14, DarkOrange))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BotaoCurto("Postar imagem", {
@@ -73,7 +74,7 @@ fun TelaViagens(viagens: List<Viagem>, cor: CorMoto, store: Store, apagar: (Viag
                             Marcador(pontos.first(), "Saída", cor = 0xFF2E9E6A.toInt(), tamanhoDp = 18),
                             Marcador(pontos.last(), "Chegada", cor = 0xFFC0392B.toInt(), tamanhoDp = 18),
                         ) + marcadoresDasNotas(notasDaViagem(v, notas)),
-                        listOf(Linha(pontos, 0xFFC9521A.toInt(), 6f)),
+                        remember(v.id) { lerTrechos(context, v.id) }.map { Linha(it, 0xFFC9521A.toInt(), 6f) },
                         enquadrar = v.id,
                     )
                 } else {

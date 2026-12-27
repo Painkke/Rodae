@@ -77,6 +77,12 @@ object Rede {
         return Ponto(o.getString("lat").toDouble(), o.getString("lon").toDouble()) to o.optString("display_name", nome)
     }
 
+    /** O número do município no OpenStreetMap, mesmo com o nome escrito um pouco diferente. */
+    fun limiteDoMunicipio(cidade: String, uf: String): Long? {
+        val arr = JSONArray(texto("https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&q=${codificar("$cidade, $uf")}"))
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("osm_type") == "relation" && it.optString("class") == "boundary" }?.optLong("osm_id")
+    }
+
     /** Nome curto da cidade mais perto de um ponto. */
     fun nomeDaCidade(p: Ponto): String? {
         val t = texto("https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat=${p.lat}&lon=${p.lon}")
@@ -159,16 +165,23 @@ fun temLocalizacao(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-/** Pega a localização atual (até 20 s). Se não vier uma nova, usa a última conhecida. */
+/** A localização veio de um aplicativo que finge estar em outro lugar? */
+@Suppress("DEPRECATION")
+val Location.falsa: Boolean get() = if (android.os.Build.VERSION.SDK_INT >= 31) isMock else isFromMockProvider
+
+/**
+ * Pega a localização atual (até 20 s). Se não vier uma nova, usa a última conhecida.
+ * [validade]: até quanto tempo atrás uma posição ainda serve. [soNova]: na dúvida, prefere não responder com uma velha.
+ */
 @SuppressLint("MissingPermission")
-fun localizacaoAtual(context: Context, resposta: (Location?) -> Unit) {
+fun localizacaoAtual(context: Context, validade: Long = 120_000, soNova: Boolean = false, resposta: (Location?) -> Unit) {
     if (!temLocalizacao(context)) { resposta(null); return }
     val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val ultima = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
         .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (e: Exception) { null } }
         .maxByOrNull { it.time }
-    // Recente (até 2 min)? Já serve.
-    if (ultima != null && System.currentTimeMillis() - ultima.time < 120_000) { resposta(ultima); return }
+    // Recente? Já serve.
+    if (ultima != null && System.currentTimeMillis() - ultima.time < validade) { resposta(ultima); return }
 
     val main = Handler(Looper.getMainLooper())
     var respondeu = false
@@ -185,7 +198,7 @@ fun localizacaoAtual(context: Context, resposta: (Location?) -> Unit) {
             if (lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, 1000L, 0f, ouvinte, Looper.getMainLooper())
         } catch (e: Exception) { }
     }
-    main.postDelayed({ fim(ultima) }, 20_000)
+    main.postDelayed({ fim(ultima.takeIf { !soNova }) }, 20_000)
 }
 
 /**

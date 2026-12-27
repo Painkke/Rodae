@@ -30,10 +30,11 @@ def guardar(caminho, texto):
     subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p {pasta} && cat > {caminho}'"], input=texto.encode(), check=True, timeout=60)
 
 
-def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None, errado=False, oleo=None):
+def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None, errado=False, oleo=None, desafio=False):
     sh(f"am force-stop {PKG}")
     agora = int(time.time() * 1000)
-    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **((dados.com_oleo(dados.revisao(agora, moto), agora, oleo) if oleo else dados.revisao(agora, moto)) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {}), **(dados.km_errado(agora) if errado else {})}))
+    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **((dados.com_oleo(dados.revisao(agora, moto), agora, oleo) if oleo else dados.revisao(agora, moto)) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {}), **(dados.km_errado(agora) if errado else {}), **(dados.desafio(agora) if desafio else {})}))
+    sh(f"run-as {PKG} rm -f files/gravacao.json")
     sh(f"run-as {PKG} rm -rf files/planos")
     if com_plano:
         pl = dados.plano_curto(agora, tipo) if tipo else dados.plano(agora); guardar(f"files/planos/{pl['id']}.json", json.dumps(pl))
@@ -179,8 +180,8 @@ def gravando():
         sh("input swipe 540 1500 540 2000 200"); time.sleep(1)
         if tocar("Ver as ruas", 12): foto(f"{k}41_gravando_ruas")
         tocar("Garagem", 5, exato=True); foto(f"{k}42_garagem_gravando"); tocar("Gravando", 5, rolar=2); foto(f"{k}43_voltou")
-        if tocar("Parar e salvar", 6, rolar=2): foto(f"{k}44_salva"); caiu("salvar")
-    preparar("claro", com_plano=False); abrir(6); tocar("Gravar viagem", 6, rolar=2); foto("c46_gravar"); tocar("Começar a gravar", 15, rolar=1); foto("c47_gravando_sem_plano"); caiu("gravando sem plano"); tocar("Parar e salvar", 5, rolar=2)
+        if tocar("Parar e salvar", 3, rolar=2) and tocar("Salvar viagem", 6, exato=True): foto(f"{k}44_salva"); caiu("salvar")
+    preparar("claro", com_plano=False); abrir(6); tocar("Gravar viagem", 6, rolar=2); foto("c46_gravar"); tocar("Começar a gravar", 15, rolar=1); foto("c47_gravando_sem_plano"); caiu("gravando sem plano"); tocar("Parar e salvar", 3, rolar=2); tocar("Salvar viagem", 5, exato=True)
     tocar("Mapa", 3, exato=True); tocar("Postos", 30, exato=True); foto("c45_perto"); caiu("perto"); andando[0] = False
 
 
@@ -479,5 +480,83 @@ def oleo():
     preparar("escuro", grande=True, tipo="porto", moto="scooter", oleo="limite"); abrir(8); ficha(); foto("o21_grande"); descer(); foto("o22_grande2"); tocar("Mudar", 3, exato=True, rolar=5); foto("o23_grande_prazo"); descer(); foto("o24_grande_prazo2"); caiu("óleo, letras grandes")
 
 
-{"cadastro": cadastro, "ficha": ficha, "pesquisa": pesquisa, "km": km, "oleo": oleo, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
+def lugar(la, lo, vezes=4):
+    for _ in range(vezes): adb("emu", "geo", "fix", f"{lo:.6f}", f"{la:.6f}"); time.sleep(1.5)
+
+
+def desafio():
+    """A selfie só na frente da prefeitura, as provas antigas conferidas de novo e o aviso de problema."""
+    sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
+    ir = lambda: (tocar("Mais", 3, exato=True), tocar("Desafios", 3, exato=True), tocar("Desafio Amapá 16", 3))
+    lugar(0.0349, -51.0794); preparar("claro", desafio=True); abrir(12); foto("y01_aviso"); caiu("aviso das selfies")
+    for t in ("Conferi suas selfies", "Saiu do passaporte: Oiapoque", "Turista"):
+        if not achar(t): falhas.append(f"o aviso não falou de: {t}")
+    tocar("Entendi", 3, exato=True); foto("y02_garagem"); ir(); foto("y03_lista"); caiu("lista do desafio")
+    if not achar("2 de 16 cidades"): falhas.append("a contagem do desafio não ficou em 2 de 16")
+    if not achar("não valeu"): falhas.append("a selfie longe da prefeitura continuou valendo")
+    lugar(0.0349, -51.0794); tocar("Refazer lá", 8, exato=True, rolar=3); foto("y04_longe"); caiu("longe da prefeitura")
+    if not achar("Você está longe"): falhas.append("não disse que está longe")
+    if tocar("Problema com a prefeitura?", 3, exato=True, rolar=1):
+        foto("y05_problema"); tocar("Em reforma ou interditada", 2, exato=True); foto("y06_reforma"); tocar("Usar este aviso", 3, exato=True); foto("y07_reforma_longe")
+        if not achar("Você está longe"): falhas.append("em reforma liberou longe do prédio")
+        tocar("Mudar", 3, exato=True); tocar("Mudou de endereço", 2, exato=True); tocar("Usar este aviso", 2, exato=True); foto("y08_falta_explicar")
+        if tocar("Onde ela fica agora?", 2): sh("input text 'Agora%sfica%sna%spraca'"); time.sleep(2); foto("y09_explicou"); voltar()
+        tocar("Usar este aviso", 5, exato=True); foto("y10_com_aviso"); caiu("aviso de problema")
+        if not achar("com aviso"): falhas.append("mudou de endereço não liberou com aviso")
+        tocar("Tirar o aviso", 2, exato=True, rolar=1)
+    lugar(0.0408, -51.0576, 8); time.sleep(4); foto("y11_chegou"); caiu("na prefeitura")
+    if not achar("Você chegou"): falhas.append("na frente da prefeitura não liberou")
+    if tocar("Tirar selfie", 8, exato=True, rolar=1):
+        foto("y12_camera")
+        for alvo in ("Shutter", "Take photo", "Shutter button"):
+            if tocar(alvo, 6): break
+        for alvo in ("Done", "OK"):
+            if tocar(alvo, 4, exato=True): break
+        lugar(0.0408, -51.0576, 6); time.sleep(12); foto("y13_depois_da_foto"); caiu("tirar a selfie")
+        if not achar("3 de 16 cidades"): falhas.append("a selfie na frente não contou")
+        if tocar("Ver foto", 4, exato=True, rolar=4): foto("y14_foto"); voltar()
+    preparar("escuro", desafio=True, grande=True); abrir(12); foto("y15_noite_aviso"); tocar("Entendi", 3, exato=True, rolar=2); ir(); foto("y16_noite_lista"); caiu("desafio, noite e letras grandes")
+
+
+def pausa():
+    """Pausar, continuar, fechar o app no meio, terminar e descartar."""
+    sh(f"pm grant {PKG} android.permission.ACCESS_FINE_LOCATION"); sh(f"pm grant {PKG} android.permission.ACCESS_COARSE_LOCATION")
+    r, _ = dados.rota_oiapoque(); ac = dados.acumulado(r); i0 = next(i for i, x in enumerate(ac) if x >= 94); passo = [0]; andando = [True]
+
+    def andar():
+        while andando[0]:
+            k = passo[0]; a, b, f = r[i0 + k // 8], r[i0 + 1 + k // 8], (k % 8) / 8
+            subprocess.run(["adb", "emu", "geo", "fix", f"{a[1] + (b[1] - a[1]) * f:.6f}", f"{a[0] + (b[0] - a[0]) * f:.6f}"], capture_output=True); passo[0] += 1; time.sleep(2)
+
+    def km():
+        m = [x for x in (re.match(r"([0-9]+),([0-9]) km$", n.get("text") or "") for n in nos()) if x]
+        return float(f"{m[0][1]}.{m[0][2]}") if m else None
+
+    threading.Thread(target=andar, daemon=True).start(); time.sleep(4)
+    preparar("claro"); abrir(6); tocar("Ver plano", 4); tocar("Começar a viagem", 40); foto("w01_gravando"); caiu("gravando")
+    tocar("Pausar", 4, exato=True, rolar=2); topo_prancheta(); foto("w02_pausada"); caiu("pausar"); antes = km()
+    if not achar("Viagem pausada"): falhas.append("não pausou")
+    time.sleep(15); depois = km(); print("km na pausa", antes, depois)
+    if antes != depois: falhas.append(f"andou durante a pausa: {antes} para {depois}")
+    tocar("Garagem", 4, exato=True); foto("w03_garagem_pausada"); sh("cmd statusbar expand-notifications"); time.sleep(2); foto("w04_notificacao"); sh("cmd statusbar collapse"); time.sleep(1)
+    sh(f"am force-stop {PKG}"); time.sleep(2); abrir(7); tocar("Viagem pausada", 5, rolar=2); foto("w05_abriu_de_novo"); caiu("abrir de novo pausada")
+    if not achar("Viagem pausada"): falhas.append("a pausa se perdeu quando o app fechou")
+    tocar("Continuar viagem", 30, exato=True); topo_prancheta(); foto("w06_continuou"); caiu("continuar")
+    if not achar("Gravando"): falhas.append("não continuou")
+    time.sleep(70); sh(f"am force-stop {PKG}"); time.sleep(2); abrir(7); tocar("Viagem pausada", 5, rolar=2); foto("w07_caiu"); caiu("app fechado gravando")
+    if not achar("A gravação parou"): falhas.append("o app fechado no meio da gravação perdeu a viagem")
+    if tocar("Terminar", 3, exato=True, rolar=2): foto("w08_terminar"); caiu("terminar")
+    if tocar("Descartar sem salvar", 2, exato=True): foto("w09_descartar"); tocar("Voltar", 2, exato=True)
+    if tocar("Salvar viagem", 6, exato=True): foto("w10_salva"); caiu("salvar depois da pausa")
+    if tocar("Ver minhas viagens", 4, exato=True, rolar=2): foto("w11_minhas_viagens"); tocar("Ver no mapa", 12, rolar=1); foto("w12_no_mapa")
+    preparar("escuro"); abrir(6); tocar("Ver plano", 4); tocar("Começar a viagem", 25); tocar("Pausar", 4, exato=True, rolar=2); topo_prancheta(); foto("w13_noite_pausada"); caiu("pausada, noite")
+    if tocar("Terminar", 3, exato=True, rolar=2): foto("w14_noite_terminar"); tocar("Descartar sem salvar", 2, exato=True); tocar("Descartar", 4, exato=True); foto("w15_descartada"); caiu("descartar")
+    andando[0] = False
+
+
+def topo_prancheta():
+    sh("input swipe 540 1500 540 2050 200"); time.sleep(1)
+
+
+{"cadastro": cadastro, "ficha": ficha, "pesquisa": pesquisa, "km": km, "oleo": oleo, "desafio": desafio, "pausa": pausa, "revisao": revisao, "planejar": planejar, "claro": lambda: telas("claro"), "escuro": lambda: telas("escuro"), "tamanhos": tamanhos, "gravando": gravando}[PARTE]()
 (SAIDA / f"falhas_{PARTE}.txt").write_text("\n".join(falhas) or "nenhuma"); print("\nFALHAS:", falhas or "nenhuma")
