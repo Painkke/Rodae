@@ -164,7 +164,10 @@ internal val PREFEITURAS_AP: Map<String, List<Prefeitura>> = mapOf(
     "Amapá" to listOf(Prefeitura(Ponto(2.05197, -50.79154))),
     "Calçoene" to listOf(Prefeitura(Ponto(2.49333, -50.95162))),
     "Cutias" to listOf(Prefeitura(Ponto(0.97248, -50.79962))),
+    "Itaubal" to listOf(Prefeitura(Ponto(0.60295, -50.69906))),
     "Laranjal do Jari" to listOf(Prefeitura(Ponto(-0.84113, -52.52044))),
+    "Porto Grande" to listOf(Prefeitura(Ponto(0.70525, -51.40947))),
+    "Serra do Navio" to listOf(Prefeitura(Ponto(0.90133, -52.00265))),
     "Tartarugalzinho" to listOf(Prefeitura(Ponto(1.50615, -50.91038))),
     "Vitória do Jari" to listOf(Prefeitura(Ponto(-0.92914, -52.42167))),
 )

@@ -40,10 +40,10 @@ class PrefeituraTest {
     }
 
     @Test fun semAPrefeituraNoMapaValeOCentro() {
-        val porto = lugarNoApp("Porto Grande", "AP")!!
-        assertTrue(porto.prefeituras.isEmpty())
-        assertEquals(Veredito.CIDADE, conferirLugar(Ponto(0.7060, -51.4100), 10, porto).veredito)
-        val longe = conferirLugar(bairro, 10, porto, false)
+        val mazagao = lugarNoApp("Mazagão", "AP")!!
+        assertTrue(mazagao.prefeituras.isEmpty())
+        assertEquals(Veredito.CIDADE, conferirLugar(Ponto(-0.1150, -51.2850), 10, mazagao).veredito)
+        val longe = conferirLugar(bairro, 10, mazagao, false)
         assertEquals(Veredito.NAO_VALEU, longe.veredito)
         assertTrue(longe.peloCentro)
         val nada = LugarDaCidade(emptyList(), null)
@@ -114,7 +114,7 @@ class PrefeituraTest {
         // Longe demais, nem com aviso, mesmo sendo a cidade certa
         assertEquals(Veredito.NAO_VALEU, conferirLugar(Ponto(0.0850, -51.0750), 100, macapa, true, Problema.MUDOU).veredito)
         // Onde o mapa não tem a prefeitura, avisar não piora nada
-        assertEquals(Veredito.CIDADE, conferirLugar(Ponto(0.7060, -51.4100), 10, lugarNoApp("Porto Grande", "AP"), true, Problema.NAO_EXISTE).veredito)
+        assertEquals(Veredito.CIDADE, conferirLugar(Ponto(-0.1150, -51.2850), 10, lugarNoApp("Mazagão", "AP"), true, Problema.NAO_EXISTE).veredito)
         // De outra cidade não vale, com aviso ou sem
         val santana = PREFEITURAS_AP.getValue("Santana")[0].ponto
         assertEquals(Veredito.NAO_VALEU, conferirLugar(santana, 10, macapa, false, Problema.NAO_EXISTE).veredito)

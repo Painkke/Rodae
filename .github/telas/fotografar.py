@@ -520,8 +520,8 @@ def desafio():
         foto("y13b_fim_da_lista")
         if tocar("Ver foto", 4, exato=True): foto("y14_foto"); voltar()
     preparar("escuro", desafio=True, grande=True); abrir(12); foto("y15_noite_aviso"); tocar("Entendi", 3, exato=True, rolar=2); ir(); foto("y16_noite_lista"); caiu("desafio, noite e letras grandes")
-    # O que o mapa sabe das outras oito cidades do Amapá
-    preparar("claro", desafio="centro"); abrir(100); foto("y17_oito_cidades"); tocar("Entendi", 3, exato=True) if achar("Entendi") else None; ir(); foto("y18_oito_lista"); caiu("oito cidades")
+    # O que o mapa sabe das cidades do Amapá que o app não traz prontas
+    preparar("claro", desafio="centro"); abrir(80); foto("y17_outras_cidades"); tocar("Entendi", 3, exato=True) if achar("Entendi") else None; ir(); foto("y18_outras_lista"); caiu("cidades sem prefeitura no app")
     x = sh(f"run-as {PKG} cat shared_prefs/rodae.xml"); m = re.search(r'name="prefeituras">(.*?)</string>', x, re.S)
     (SAIDA / "prefeituras.txt").write_text(m[1].replace("&quot;", '"') if m else "nada"); print("PREFEITURAS", m[1].replace("&quot;", '"') if m else "nada")
 

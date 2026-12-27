@@ -174,7 +174,7 @@ def abastecimentos(agora_ms, caso):
     return {"abastecimentos": json.dumps(l[1:] if caso == "falta" else l)}
 
 
-SEM_PREFEITURA_NO_APP = ("Porto Grande", "Mazagão", "Ferreira Gomes", "Oiapoque", "Pedra Branca do Amapari", "Serra do Navio", "Itaubal", "Pracuúba")
+SEM_PREFEITURA_NO_APP = ("Mazagão", "Ferreira Gomes", "Oiapoque", "Pedra Branca do Amapari", "Pracuúba")
 
 
 def provas_no_centro(agora_ms):
