@@ -140,7 +140,7 @@ class PrefeituraTest {
     @Test fun oAvisoExplicaOQueMudou() {
         assertNull(avisoDaRevisao(emptyList(), emptyList(), emptyList(), emptyList()))
         val t = avisoDaRevisao(listOf(prova("Oiapoque", Veredito.NAO_VALEU, m = 420_000)), listOf("Oiapoque/AP"), listOf("Macapá/AP"), listOf("Turista"))!!
-        assertTrue(t, "Oiapoque: a foto foi tirada a 420 km da prefeitura." in t)
+        assertTrue(t, "Oiapoque: a foto foi tirada a 420 km da prefeitura.\nEla não conta mais no desafio." in t)
         assertTrue(t, "Saiu do passaporte: Oiapoque. Entrou: Macapá." in t)
         assertTrue(t, "A medalha Turista contava" in t)
     }

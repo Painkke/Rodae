@@ -33,7 +33,7 @@ def guardar(caminho, texto):
 def preparar(tema="claro", grande=False, muitas=False, com_plano=True, tipo=None, moto=None, consumo=None, errado=False, oleo=None, desafio=False):
     sh(f"am force-stop {PKG}")
     agora = int(time.time() * 1000)
-    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **((dados.com_oleo(dados.revisao(agora, moto), agora, oleo) if oleo else dados.revisao(agora, moto)) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {}), **(dados.km_errado(agora) if errado else {}), **(dados.desafio(agora) if desafio else {})}))
+    guardar("shared_prefs/rodae.xml", dados.xml({**dados.prefs(agora, tema, grande, muitas), **((dados.com_oleo(dados.revisao(agora, moto), agora, oleo) if oleo else dados.revisao(agora, moto)) if moto else {}), **(dados.abastecimentos(agora, consumo) if consumo else {}), **(dados.km_errado(agora) if errado else {}), **(dados.provas_no_centro(agora) if desafio == "centro" else dados.desafio(agora) if desafio else {})}))
     sh(f"run-as {PKG} rm -f files/gravacao.json")
     sh(f"run-as {PKG} rm -rf files/planos")
     if com_plano:
@@ -492,7 +492,8 @@ def desafio():
     for t in ("Conferi suas selfies", "Saiu do passaporte: Oiapoque", "Turista"):
         if not achar(t): falhas.append(f"o aviso não falou de: {t}")
     tocar("Entendi", 3, exato=True); foto("y02_garagem"); ir(); foto("y03_lista"); caiu("lista do desafio")
-    if not achar("2 de 16 cidades"): falhas.append("a contagem do desafio não ficou em 2 de 16")
+    # Só Santana vale: em Porto Grande a foto foi no centro, a 387 m da prefeitura que o mapa mostra
+    if not achar("1 de 16 cidades"): falhas.append("a contagem do desafio não ficou em 1 de 16")
     if not achar("não valeu"): falhas.append("a selfie longe da prefeitura continuou valendo")
     lugar(0.0349, -51.0794); tocar("Refazer lá", 8, exato=True, rolar=3); foto("y04_longe"); caiu("longe da prefeitura")
     if not achar("Você está longe"): falhas.append("não disse que está longe")
@@ -513,9 +514,16 @@ def desafio():
         for alvo in ("Done", "OK"):
             if tocar(alvo, 4, exato=True): break
         lugar(0.0408, -51.0576, 6); time.sleep(12); foto("y13_depois_da_foto"); caiu("tirar a selfie")
-        if not achar("3 de 16 cidades"): falhas.append("a selfie na frente não contou")
-        if tocar("Ver foto", 4, exato=True, rolar=4): foto("y14_foto"); voltar()
+        if not achar("2 de 16 cidades"): falhas.append("a selfie na frente não contou")
+        # As que valem ficam no fim da lista
+        for _ in range(9): descer()
+        foto("y13b_fim_da_lista")
+        if tocar("Ver foto", 4, exato=True): foto("y14_foto"); voltar()
     preparar("escuro", desafio=True, grande=True); abrir(12); foto("y15_noite_aviso"); tocar("Entendi", 3, exato=True, rolar=2); ir(); foto("y16_noite_lista"); caiu("desafio, noite e letras grandes")
+    # O que o mapa sabe das outras oito cidades do Amapá
+    preparar("claro", desafio="centro"); abrir(100); foto("y17_oito_cidades"); tocar("Entendi", 3, exato=True) if achar("Entendi") else None; ir(); foto("y18_oito_lista"); caiu("oito cidades")
+    x = sh(f"run-as {PKG} cat shared_prefs/rodae.xml"); m = re.search(r'name="prefeituras">(.*?)</string>', x, re.S)
+    (SAIDA / "prefeituras.txt").write_text(m[1].replace("&quot;", '"') if m else "nada"); print("PREFEITURAS", m[1].replace("&quot;", '"') if m else "nada")
 
 
 def pausa():

@@ -148,7 +148,7 @@ fun avisoDaRevisao(sairam: List<Prova>, tirados: List<String>, novos: List<Strin
     fun nomes(l: List<String>) = l.map { it.substringBefore("/") }.let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString(", ") + " e " + it.last() }
     return listOfNotNull(
         "O app agora confere se a selfie foi tirada na frente da prefeitura, e olhou de novo as suas pelo GPS de cada foto.",
-        sairam.takeIf { it.isNotEmpty() }?.joinToString("\n") { "${it.cidade}: ${it.motivo().replaceFirstChar(Char::lowercase)}" },
+        sairam.takeIf { it.isNotEmpty() }?.joinToString("\n") { "${it.cidade}: ${it.motivo().removeSuffix(" Não conta no desafio.").replaceFirstChar(Char::lowercase)}" }?.let { "$it\n" + if (sairam.size == 1) "Ela não conta mais no desafio." else "Elas não contam mais no desafio." },
         tirados.takeIf { it.isNotEmpty() }?.let { "Saiu do passaporte: ${nomes(it)}." + if (novos.isNotEmpty()) " Entrou: ${nomes(novos)}." else "" },
         medalhas.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) "A medalha ${it[0]} contava com esse carimbo e ficou bloqueada de novo." else "As medalhas ${nomes(it)} contavam com esse carimbo e ficaram bloqueadas de novo." },
         "As fotos continuam guardadas. É só refazer quando passar lá.",

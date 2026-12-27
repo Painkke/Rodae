@@ -217,7 +217,7 @@ private fun Pausada(agora: Long) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (TrajetoAtual.caiu) "A gravação parou" else "Viagem pausada", style = pixel(28), modifier = Modifier.weight(1f))
-            Etiqueta("há ${duracaoTexto(ha)}", Yellow, Navy)
+            Etiqueta(if (ha < 1 / 60.0) "agora" else "há ${duracaoTexto(ha)}", Yellow, Navy)
         }
         Text(
             if (TrajetoAtual.caiu) "O celular fechou o app. O que você rodou até ali está guardado, e dá para continuar."

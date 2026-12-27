@@ -174,6 +174,15 @@ def abastecimentos(agora_ms, caso):
     return {"abastecimentos": json.dumps(l[1:] if caso == "falta" else l)}
 
 
+SEM_PREFEITURA_NO_APP = ("Porto Grande", "Mazagão", "Ferreira Gomes", "Oiapoque", "Pedra Branca do Amapari", "Serra do Navio", "Itaubal", "Pracuúba")
+
+
+def provas_no_centro(agora_ms):
+    """Uma prova no centro de cada cidade que o app não traz pronta: obriga a perguntar ao mapa onde fica a prefeitura."""
+    _, sedes = ler_mapa()
+    return {"provas": json.dumps({"amapa16": {c: {"arquivo": "x", "quando": agora_ms - k * 3_600_000, "lat": sedes[c][0], "lon": sedes[c][1], "detectada": c + "/AP", "precisao": 9} for k, c in enumerate(SEM_PREFEITURA_NO_APP)}})}
+
+
 def desafio(agora_ms):
     """Provas da versão antiga, sem resultado: uma na prefeitura, uma longe dela (o caso do colega) e uma de outra cidade, que carimbou e deu medalha."""
     dia = 86_400_000; t = {"Santana": agora_ms - 5 * dia, "Macapá": agora_ms - 4 * dia, "Oiapoque": agora_ms - 3 * dia, "Porto Grande": agora_ms - 2 * dia}
